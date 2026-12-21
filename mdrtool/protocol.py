@@ -172,7 +172,13 @@ class Link:
         msg = f'No reply to {payload.hex(" ")}.'
         raise TimeoutError(msg)
 
-    def send(self, table: int, payload: bytes, retries: int = 3) -> list[tuple[int, bytes]]:
+    def send(self,
+             table: int,
+             payload: bytes,
+             retries: int = 3,
+             *,
+             ack_timeout: float = 1.0,
+             data_type: int | None = None) -> list[tuple[int, bytes]]:
         """
         Send one payload, wait for its acknowledgement, and return frames seen meanwhile.
 
@@ -184,6 +190,11 @@ class Link:
             Message payload.
         retries : int
             Number of send attempts before giving up.
+        ack_timeout : float
+            Seconds to wait for the acknowledgement on each attempt.
+        data_type : int | None
+            Data type byte to send. Defaults to the table's normal data type. Pass
+            :py:data:`~mdrtool.constants.LARGE_DATA_MDR` for a large-data frame.
 
         Returns
         -------
@@ -195,18 +206,18 @@ class Link:
         TimeoutError
             When no acknowledgement arrives after ``retries`` attempts.
         """
-        frame = encode(DATA_TYPE[table], self._seq, payload)
+        frame = encode(data_type if data_type is not None else DATA_TYPE[table], self._seq, payload)
         received: list[tuple[int, bytes]] = []
         for _ in range(retries):
             self._transport.send(frame)
-            for data_type, seq, rx in self._frames(1.0):
-                if data_type == ACK:
+            for data_type_rx, seq, rx in self._frames(ack_timeout):
+                if data_type_rx == ACK:
                     self._seq = seq
                     return received
                 self._transport.send(encode(ACK, 1 - seq, b''))
                 if seq != self._last_rx:
                     self._last_rx = seq
-                    received.append((TABLE_OF.get(data_type, data_type), rx))
+                    received.append((TABLE_OF.get(data_type_rx, data_type_rx), rx))
         msg = 'No acknowledgement from the headphones.'
         raise TimeoutError(msg)
 

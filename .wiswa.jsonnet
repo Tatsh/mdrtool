@@ -19,6 +19,7 @@ local utils = import 'utils.libjsonnet';
             'mdrtool/firmware.py': ['magic-value-comparison'],
             'mdrtool/protocol.py': ['magic-value-comparison'],
             'mdrtool/transport.py': ['start-process-with-partial-path'],
+            'tests/conftest.py': ['unused-class-method-parameter', 'unused-self'],
             'tests/test_protocol.py': ['unused-class-method-parameter', 'unused-self'],
           },
         },

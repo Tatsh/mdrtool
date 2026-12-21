@@ -4,18 +4,36 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from mdrtool.constants import ACK, DATA_TYPE, LARGE_DATA_MDR
 from mdrtool.firmware import (
     InfoXMLDecryptionError,
     MalformedContainerError,
+    TandemFotaError,
     decrypt_info_xml,
     fetch_info_file,
     info_xml_url,
     parse_container,
     parse_update_params,
+    tandem_fota_update,
 )
+from mdrtool.protocol import decode, encode
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from requests_mock import Mocker
+
+    from mdrtool.protocol import Link
+
+    from .conftest import ScriptedTransport
+
+
+def _data_frame(payload: bytes, seq: int) -> bytes:
+    return encode(DATA_TYPE[1], seq, payload)
+
+
+def _ack() -> bytes:
+    return encode(ACK, 0, b'')
 
 
 def _container() -> bytes:
@@ -76,3 +94,56 @@ def test_decrypt_info_xml_not_implemented(requests_mock: Mocker) -> None:
     requests_mock.get(url, content=_info_content((b'eaid:ENC0003',), b'cipherbytes'))
     with pytest.raises(InfoXMLDecryptionError):
         decrypt_info_xml(fetch_info_file(url))
+
+
+def test_tandem_fota_update_transfers(
+        make_link: Callable[[list[bytes]], tuple[Link, ScriptedTransport]]) -> None:
+    start = b'\x39\x12\x03\x00' + (4).to_bytes(4, 'big') + (0).to_bytes(4, 'big')
+    execute = b'\x39\x13\x06\x00' + (30).to_bytes(2, 'big')
+    link, transport = make_link([
+        _ack(),
+        _data_frame(b'\x33\x10\x01', 0),
+        b'',
+        _ack(),
+        _data_frame(b'\x39\x11\x01\x00', 1),
+        b'',
+        _ack(),
+        _data_frame(start, 0),
+        b'',
+        _ack(),
+        _ack(),
+        _ack(),
+        _data_frame(b'\x39\x11\x04\x00', 1),
+        b'',
+        _ack(),
+        _data_frame(execute, 0),
+        b'',
+    ])
+    required = tandem_fota_update(link,
+                                  b'ABCDEFG',
+                                  fw_version='2.5.1',
+                                  file_name='fw.bin',
+                                  mac_type='none')
+    assert required == 30
+    transfers = [p for dt, _seq, p in (decode(f) for f in transport.sent) if dt == LARGE_DATA_MDR]
+    assert len(transfers) == 2
+    assert transfers[0][:10] == b'\x3e\x12' + (0).to_bytes(4, 'big') + (4).to_bytes(4, 'big')
+    assert transfers[1][:10] == b'\x3e\x12' + (4).to_bytes(4, 'big') + (3).to_bytes(4, 'big')
+
+
+def test_tandem_fota_update_enter_error(
+        make_link: Callable[[list[bytes]], tuple[Link, ScriptedTransport]]) -> None:
+    link, _ = make_link([
+        _ack(),
+        _data_frame(b'\x33\x10\x01', 0),
+        b'',
+        _ack(),
+        _data_frame(b'\x39\x11\x01\x02', 1),
+        b'',
+    ])
+    with pytest.raises(TandemFotaError):
+        tandem_fota_update(link,
+                           b'ABCDEFG',
+                           fw_version='2.5.1',
+                           file_name='fw.bin',
+                           mac_type='none')

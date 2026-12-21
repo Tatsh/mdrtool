@@ -2,11 +2,18 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import NoReturn
+from typing import TYPE_CHECKING, NoReturn, Self
 import os
 
 from click.testing import CliRunner
+from typing_extensions import override
 import pytest
+
+from mdrtool.protocol import Link
+from mdrtool.transport import Transport
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 if os.getenv('_PYTEST_RAISE', '0') != '0':  # pragma no cover
 
@@ -39,3 +46,49 @@ def recover_stale_process_cwd(request: pytest.FixtureRequest) -> None:
 @pytest.fixture
 def runner() -> CliRunner:
     return CliRunner()
+
+
+class ScriptedTransport(Transport):
+    """A transport that replays scripted receive chunks and records what is sent."""
+    name = 'scripted'
+
+    def __init__(self, chunks: list[bytes]) -> None:
+        self._chunks = list(chunks)
+        self.sent: list[bytes] = []
+        """Every frame written to the transport."""
+
+    @classmethod
+    @override
+    def connect(cls, address: str, channel: int) -> Self:
+        raise NotImplementedError
+
+    @classmethod
+    @override
+    def discover_channel(cls, address: str) -> tuple[int, int] | None:
+        raise NotImplementedError
+
+    @classmethod
+    @override
+    def is_available(cls) -> bool:
+        return True
+
+    @override
+    def close(self) -> None:
+        return
+
+    @override
+    def recv(self, size: int, timeout: float | None = None) -> bytes:
+        return self._chunks.pop(0) if self._chunks else b''
+
+    @override
+    def send(self, data: bytes) -> None:
+        self.sent.append(data)
+
+
+@pytest.fixture
+def make_link() -> Callable[[list[bytes]], tuple[Link, ScriptedTransport]]:
+    def factory(chunks: list[bytes]) -> tuple[Link, ScriptedTransport]:
+        transport = ScriptedTransport(chunks)
+        return Link(transport), transport
+
+    return factory

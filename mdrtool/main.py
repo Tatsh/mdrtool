@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal, cast
 import json
 import re
 
@@ -25,12 +25,14 @@ from .features import (
 )
 from .firmware import (
     MalformedContainerError,
+    TandemFotaError,
     decrypt_info_xml,
     fetch_info_file,
     format_container,
     info_xml_url,
     parse_container,
     read_update_params,
+    tandem_fota_update,
 )
 from .protocol import Link, encode
 from .transport import (
@@ -928,28 +930,57 @@ def firmware_fetch_info(category_id: str | None, service_id: str | None, inquire
 @click.option('--force',
               is_flag=True,
               help='Required. Acknowledge that flashing may damage the device.')
+@click.option('--fw-version', required=True, help='Firmware version string of the image.')
+@click.option('--file-name', help='File name reported to the device (default: the file basename).')
+@click.option('--mac-type',
+              type=click.Choice(('none', 'md5', 'sha1')),
+              default='md5',
+              help='Digest algorithm for the message authentication code.')
 @_with_connection
-def firmware_update(path: Path, address: str | None, backend: str | None, channel: int | None, *,
-                    force: bool, dry_run: bool, v1: bool, wait: float) -> None:
+def firmware_update(path: Path, fw_version: str, file_name: str | None, mac_type: str,
+                    address: str | None, backend: str | None, channel: int | None, *, force: bool,
+                    dry_run: bool, v1: bool, wait: float) -> None:
     """
-    Flash a firmware .bin you provide. Requires --force.
+    Flash a firmware .bin you provide over the MDR link (Tandem FOTA). Requires --force.
+
+    The transfer sequence is unverified against hardware. Flashing may permanently damage the
+    device.
 
     Raises
     ------
     click.UsageError
         When --force is not given.
     click.ClickException
-        When the file cannot be parsed as a firmware container.
-    click.exceptions.Exit
-        With code 2, because firmware transfer is not implemented.
+        When the file cannot be parsed or the transfer fails.
     """
     if not force:
         msg = ('Firmware flashing may permanently damage the device and is unverified. '
                'Pass --force to proceed. You must provide the .bin file yourself.')
         raise click.UsageError(msg)
+    data = path.read_bytes()
     try:
-        parse_container(path.read_bytes())
+        parse_container(data)
     except MalformedContainerError as e:
         raise click.ClickException(str(e)) from e
-    click.echo('Firmware transfer is not implemented.', err=True)
-    raise click.exceptions.Exit(2)
+    conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
+    if conn.dry_run:
+        click.echo(f'Would transfer {len(data)} bytes via Tandem FOTA (mac {mac_type}).')
+        return
+    cast_mac_type = cast('Literal["none", "md5", "sha1"]', mac_type)
+    link, _ = _connect(conn)
+    try:
+        required = tandem_fota_update(link,
+                                      data,
+                                      file_name=file_name or path.name,
+                                      fw_version=fw_version,
+                                      mac_type=cast_mac_type,
+                                      progress=_transfer_progress)
+    except (CommandError, TandemFotaError, TimeoutError) as e:
+        raise click.ClickException(str(e)) from e
+    finally:
+        link.close()
+    click.echo(f'\nTransfer complete. The device reports about {required} seconds to install.')
+
+
+def _transfer_progress(sent: int, total: int) -> None:
+    click.echo(f'\rTransferred {sent} of {total} bytes ({100 * sent // total}%).', nl=False)

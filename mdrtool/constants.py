@@ -10,10 +10,10 @@ from __future__ import annotations
 from typing import Final
 
 __all__ = ('ACK', 'APO', 'CHARGING', 'CODECS', 'DATA_TYPE', 'ENABLE', 'END', 'EQ_BAND_INFO',
-           'EQ_PRESETS', 'ESC', 'LANGUAGES', 'MODE_OUT', 'NA_SENSITIVITY', 'NCASM_ENUMS',
-           'NCASM_FIELDS', 'NCASM_V1_FIELDS', 'NC_CYCLES', 'NC_VALUES', 'OFF_ON', 'ON_OFF',
-           'PERI_ACTIONS', 'PERI_RESULT_FT', 'PRESETS', 'RESET_RESULT', 'SENSITIVITY', 'SERIES',
-           'SERVICE_UUIDS', 'START', 'TABLE_OF', 'ULT', 'UPSCALING', 'UPSCALING_STATUS',
+           'EQ_PRESETS', 'ESC', 'LANGUAGES', 'LARGE_DATA_MDR', 'MODE_OUT', 'NA_SENSITIVITY',
+           'NCASM_ENUMS', 'NCASM_FIELDS', 'NCASM_V1_FIELDS', 'NC_CYCLES', 'NC_VALUES', 'OFF_ON',
+           'ON_OFF', 'PERI_ACTIONS', 'PERI_RESULT_FT', 'PRESETS', 'RESET_RESULT', 'SENSITIVITY',
+           'SERIES', 'SERVICE_UUIDS', 'START', 'TABLE_OF', 'ULT', 'UPSCALING', 'UPSCALING_STATUS',
            'V1_ON_OFF', 'VOICE_ASSISTANTS')
 
 START: Final = 0x3E
@@ -41,6 +41,11 @@ DATA_TYPE: Final = {1: 0x0C, 2: 0x0E}
 """Command table number to the data type byte (``DATA_MDR`` / ``DATA_MDR_NO2``)."""
 TABLE_OF: Final = {v: k for k, v in DATA_TYPE.items()}
 """Inverse of :py:data:`DATA_TYPE`: data type byte to command table number."""
+LARGE_DATA_MDR: Final = 0x2C
+"""Data type for a large-data frame on table 1, used by ``UPDT_TRANSFER_DATA``.
+
+:meta hide-value:
+"""
 
 SERVICE_UUIDS: Final = (('956C7B26-D49A-4BA8-B03F-B17D393CB6E2', 2),
                         ('96CC203E-5068-46AD-B32D-E316F5E069BA', 1))

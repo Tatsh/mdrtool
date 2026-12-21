@@ -11,20 +11,24 @@ keys are in the Sony app and are not reproduced. :py:func:`decrypt_info_xml` rai
 """
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING, Literal, NamedTuple
+import hashlib
 import logging
 
 import requests
 
+from .constants import LARGE_DATA_MDR
+
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Callable, Mapping
 
     from .protocol import Link
     from .typing import UpdateParams
 
 __all__ = ('FirmwareContainer', 'FirmwareRecord', 'InfoFile', 'InfoXMLDecryptionError',
-           'MalformedContainerError', 'decrypt_info_xml', 'fetch_info_file', 'format_container',
-           'info_xml_url', 'parse_container', 'parse_update_params', 'read_update_params')
+           'MalformedContainerError', 'TandemFotaError', 'decrypt_info_xml', 'fetch_info_file',
+           'format_container', 'info_xml_url', 'parse_container', 'parse_update_params',
+           'read_update_params', 'tandem_fota_update')
 
 log = logging.getLogger(__name__)
 
@@ -39,10 +43,31 @@ _SEGMENT_COLUMNS = 3
 _INFO_URL = 'https://info.update.sony.net/{category_id}/{service_id}/info/info.xml'
 _ENCRYPTION_NAMES = {'ENC0001': 'none', 'ENC0002': '3DES', 'ENC0003': 'AES'}
 _DIGEST_NAMES = {'HAS0001': 'none', 'HAS0002': 'MD5', 'HAS0003': 'SHA-1'}
+_MAC_TYPES: dict[str, tuple[int, int]] = {
+    'none': (0x00, 0x00),
+    'md5': (0x01, 0x20),
+    'sha1': (0x02, 0x28)
+}
+_STRING_MAX = 128
+_TANDEM_RESULTS = {
+    0x00: 'OK',
+    0x01: 'error (other)',
+    0x02: 'error (illegal state)',
+    0x03: 'error (illegal arguments)',
+    0x04: 'no data transfer needed',
+    0x05: 'error (firmware transfer incomplete)',
+    0x06: 'error (needs power cable and enough battery)',
+    0x07: 'error (temperature too high)'
+}
+_RESULT_FILE_PRESENT = 0x04
 
 
 class MalformedContainerError(ValueError):
     """Raised when a firmware container cannot be parsed."""
+
+
+class TandemFotaError(Exception):
+    """Raised when the Tandem FOTA firmware transfer fails."""
 
 
 class InfoXMLDecryptionError(NotImplementedError):
@@ -223,6 +248,125 @@ def read_update_params(link: Link, inquired_type: int = 0x10) -> UpdateParams:
         The category and service identifiers.
     """
     return parse_update_params(link.request(1, bytes((0x36, inquired_type))))
+
+
+def tandem_fota_update(link: Link,
+                       data: bytes,
+                       *,
+                       fw_version: str,
+                       file_name: str,
+                       mac_type: Literal['none', 'md5', 'sha1'] = 'md5',
+                       progress: Callable[[int, int], None] | None = None) -> int:
+    """
+    Transfer and install a firmware image over the MDR link using Tandem FOTA.
+
+    This follows the documented ``UPDT`` Tandem FOTA sequence: enter update mode, start a transfer,
+    send the image in ``UPDT_TRANSFER_DATA`` frames, finish, and execute the update. The message
+    authentication code is the file digest as an ASCII hex string, computed here from ``data``. The
+    sequence is unverified against hardware.
+
+    Parameters
+    ----------
+    link : Link
+        Connected link to the headphones.
+    data : bytes
+        Full firmware image to transfer.
+    fw_version : str
+        Firmware version string for the start and execute commands.
+    file_name : str
+        File name reported to the device.
+    mac_type : Literal['none', 'md5', 'sha1']
+        Digest algorithm for the message authentication code.
+    progress : Callable[[int, int], None] | None
+        Called with the bytes sent and the total after each transfer frame.
+
+    Returns
+    -------
+    int
+        The required-time estimate in seconds from the execute step.
+
+    Raises
+    ------
+    TandemFotaError
+        When any step returns an error result or the expected reply is absent.
+    """
+    mac_type_byte, mac_len = _MAC_TYPES[mac_type]
+    mac = _fota_mac(data, mac_type)
+    fw, name = _fota_string(fw_version), _fota_string(file_name)
+    link.request(1, b'\x32\x10')
+    _require_ok(_exchange(link, b'\x38\x11\x01', 20.0), command=0x01)
+    start = bytes((0x38, 0x12, 0x03)) + fw + bytes((0x00, 0x01)) + name + bytes(
+        (mac_type_byte, mac_len)) + mac
+    reply = _find(_exchange(link, start, 150.0), 0x39, 0x12)
+    if reply is None or reply[2] != 0x03:
+        msg = 'No START_TRANSFER reply from the headphones.'
+        raise TandemFotaError(msg)
+    if reply[3] != 0x00 and reply[3] != _RESULT_FILE_PRESENT:
+        raise TandemFotaError(_TANDEM_RESULTS.get(reply[3], f'result {reply[3]:#04x}'))
+    if reply[3] != _RESULT_FILE_PRESENT:
+        max_packet = int.from_bytes(reply[4:8], 'big')
+        _transfer(link, data, int.from_bytes(reply[8:12], 'big'), max_packet, progress)
+    _require_ok(_exchange(link, b'\x38\x11\x04', 20.0), command=0x04)
+    execute = bytes((0x38, 0x13, 0x06)) + fw + bytes((0x01,)) + name
+    reply = _find(_exchange(link, execute, 20.0), 0x39, 0x13)
+    if reply is None or reply[3] != 0x00:
+        msg = 'EXECUTE_FW_UPDATE was not accepted.'
+        raise TandemFotaError(msg)
+    return int.from_bytes(reply[4:6], 'big')
+
+
+def _fota_mac(data: bytes, mac_type: str) -> bytes:
+    if mac_type == 'none':
+        return b''
+    if mac_type == 'md5':
+        digest = hashlib.md5(data, usedforsecurity=False).hexdigest()
+    else:
+        digest = hashlib.sha1(data, usedforsecurity=False).hexdigest()
+    return digest.encode('ascii')
+
+
+def _fota_string(text: str) -> bytes:
+    encoded = text.encode('utf-8')
+    if not 1 <= len(encoded) <= _STRING_MAX:
+        msg = f'String must be 1 to {_STRING_MAX} bytes: {text!r}.'
+        raise TandemFotaError(msg)
+    return bytes((len(encoded),)) + encoded
+
+
+def _exchange(link: Link, payload: bytes, timeout: float) -> list[tuple[int, bytes]]:
+    return [*link.send(1, payload), *link.receive(timeout)]
+
+
+def _find(frames: list[tuple[int, bytes]], opcode: int, type_byte: int) -> bytes | None:
+    for table, rx in frames:
+        if table == 1 and len(rx) >= 2 and rx[0] == opcode and rx[1] == type_byte:
+            return rx
+    return None
+
+
+def _require_ok(frames: list[tuple[int, bytes]], *, command: int) -> None:
+    reply = _find(frames, 0x39, 0x11)
+    if reply is None or reply[2] != command:
+        msg = f'No reply to Tandem FOTA command {command:#04x}.'
+        raise TandemFotaError(msg)
+    if reply[3] != 0x00:
+        raise TandemFotaError(_TANDEM_RESULTS.get(reply[3], f'result {reply[3]:#04x}'))
+
+
+def _transfer(link: Link, data: bytes, offset: int, max_packet: int,
+              progress: Callable[[int, int], None] | None) -> None:
+    if max_packet <= 0:
+        msg = 'The headphones reported a zero maximum packet size.'
+        raise TandemFotaError(msg)
+    total = len(data)
+    while offset < total:
+        chunk = data[offset:offset + max_packet]
+        payload = bytes((0x3E, 0x12)) + offset.to_bytes(4, 'big') + len(chunk).to_bytes(4, 'big') \
+            + chunk
+        link.send(1, payload, retries=3, ack_timeout=5.0, data_type=LARGE_DATA_MDR)
+        offset += len(chunk)
+        if progress is not None:
+            progress(offset, total)
 
 
 def fetch_info_file(url: str, *, timeout: float = 30.0) -> InfoFile:

@@ -56,15 +56,18 @@ def test_firmware_header(runner: CliRunner, tmp_path: Path) -> None:
 def test_firmware_update_requires_force(runner: CliRunner, tmp_path: Path) -> None:
     path = tmp_path / 'fw.bin'
     path.write_bytes(bytes(range(32)) + b'\xff' * (0x100 - 32) + b'\x00\x01\x00\x00body')
-    result = runner.invoke(main, ['firmware', 'update', str(path)])
+    result = runner.invoke(main, ['firmware', 'update', str(path), '--fw-version', '2.5.1'])
     assert result.exit_code == 2
 
 
-def test_firmware_update_force_not_implemented(runner: CliRunner, tmp_path: Path) -> None:
+def test_firmware_update_dry_run(runner: CliRunner, tmp_path: Path) -> None:
     path = tmp_path / 'fw.bin'
     path.write_bytes(bytes(range(32)) + b'\xff' * (0x100 - 32) + b'\x00\x01\x00\x00body')
-    result = runner.invoke(main, ['firmware', 'update', str(path), '--force'])
-    assert result.exit_code == 2
+    result = runner.invoke(
+        main, ['firmware', 'update',
+               str(path), '--force', '--fw-version', '2.5.1', '-n'])
+    assert result.exit_code == 0
+    assert 'Would transfer' in result.output
 
 
 def test_firmware_fetch_info_with_ids(runner: CliRunner, requests_mock: Mocker) -> None:
