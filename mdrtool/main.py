@@ -1,0 +1,899 @@
+"""Command-line interface."""
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+from pathlib import Path
+from typing import TYPE_CHECKING
+import json
+import re
+
+from bascom import setup_logging
+import click
+import requests
+
+from .constants import APO, DATA_TYPE, EQ_PRESETS, LANGUAGES, NC_VALUES, PRESETS, SENSITIVITY, ULT
+from .features import BACKUP_ITEMS, TOGGLES, CommandError, Request, build, decode_protocol, query
+from .firmware import (
+    MalformedContainerError,
+    decrypt_info_xml,
+    fetch_info_file,
+    format_container,
+    info_xml_url,
+    parse_container,
+    read_update_params,
+)
+from .protocol import Link, encode
+from .transport import (
+    UnknownBackendError,
+    available_backends,
+    default_backend,
+    get_backend,
+)
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping
+
+    from .typing import UpdateParams
+
+__all__ = ('main',)
+
+_ADDRESS_RE = re.compile(r'([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}')
+_MODE_OUT = {'fast': 0, 'mid': 1, 'slow': 2, 'none': 3}
+_APO_SELECTABLE_MAX = 0x10
+_APO_TIMED = tuple(k for k, v in APO.items() if v < _APO_SELECTABLE_MAX)
+
+
+class _IntBase0(click.ParamType[int]):
+    """Integer parameter that accepts decimal, hexadecimal, and octal literals."""
+    name = 'integer'
+
+    def convert(self, value: str | int, param: click.Parameter | None,
+                ctx: click.Context | None) -> int:
+        """
+        Convert a literal to an integer.
+
+        Parameters
+        ----------
+        value : str | int
+            The raw value.
+        param : click.Parameter | None
+            The parameter being converted.
+        ctx : click.Context | None
+            The current context.
+
+        Returns
+        -------
+        int
+            The parsed integer.
+        """
+        try:
+            return int(value, 0) if isinstance(value, str) else int(value)
+        except ValueError:
+            self.fail(f'{value!r} is not a valid integer.', param, ctx)
+
+
+_INT = _IntBase0()
+
+
+@dataclass(frozen=True)
+class Connection:
+    """Connection options shared by every device command."""
+
+    address: str
+    """Device Bluetooth address."""
+    backend: str | None
+    """Backend name, or ``None`` to use the first available backend."""
+    channel: int | None
+    """RFCOMM channel, or ``None`` to discover it."""
+    dry_run: bool
+    """Whether to print messages instead of sending them."""
+    explicit_v1: bool
+    """Whether the user requested v1 explicitly."""
+    wait: float
+    """Seconds to collect replies after a command."""
+
+
+def _address(_ctx: click.Context, _param: click.Parameter, value: str | None) -> str | None:
+    if value is not None and not _ADDRESS_RE.fullmatch(value):
+        msg = f'Not a Bluetooth address: {value}.'
+        raise click.BadParameter(msg)
+    return value
+
+
+def _byte_or_name(table: Mapping[str, int]) -> Callable[[click.Context, click.Parameter, str], int]:
+    def convert(_ctx: click.Context, _param: click.Parameter, value: str) -> int:
+        key = value.lower().replace('-', '_')
+        if key in table:
+            return table[key]
+        try:
+            return int(value, 0)
+        except ValueError as e:
+            msg = f'Expected one of {", ".join(table)} or a number.'
+            raise click.BadParameter(msg) from e
+
+    return convert
+
+
+def _bytes_or_names(
+    table: Mapping[str, int]
+) -> (Callable[[click.Context, click.Parameter, tuple[str, ...]], tuple[int, ...]]):
+    one = _byte_or_name(table)
+
+    def convert(ctx: click.Context, param: click.Parameter, value: tuple[str,
+                                                                         ...]) -> tuple[int, ...]:
+        return tuple(one(ctx, param, item) for item in value)
+
+    return convert
+
+
+def _connect(conn: Connection) -> tuple[Link, int]:
+    backend = get_backend(conn.backend) if conn.backend else default_backend()
+    channel, version = conn.channel, 2
+    if channel is None:
+        found = backend.discover_channel(conn.address)
+        if found is None:
+            msg = f'No MDR service found on {conn.address}. Pass --channel.'
+            raise click.ClickException(msg)
+        channel, version = found
+    return Link(backend.connect(conn.address, channel)), version
+
+
+def _execute(conn: Connection, req: Request) -> None:
+    if conn.dry_run:
+        _print_dry_run(req)
+        return
+    link, version = _connect(conn)
+    if version == 1 and not req.v1 and not conn.explicit_v1:
+        click.echo('Headphones advertise only the v1 service: using v1 message forms.', err=True)
+        req = replace(req, v1=True)
+    try:
+        if queries := query(req):
+            for table, payload, decoder in queries:
+                try:
+                    click.echo(decoder(link.request(table, payload)))
+                except (CommandError, TimeoutError) as exc:
+                    click.echo(str(exc), err=True)
+            return
+        for table, payload in build(req):
+            for t, rx in [*link.send(table, payload), *link.receive(conn.wait)]:
+                click.echo(f'table {t}: {rx.hex(" ")}')
+    finally:
+        link.close()
+
+
+def _print_dry_run(req: Request) -> None:
+    messages = [(t, p) for t, p, _ in query(req)] or build(req)
+    for table, payload in messages:
+        frame = encode(DATA_TYPE[table], 0, payload).hex(' ')
+        click.echo(f'table {table}: {payload.hex(" ")}  frame {frame}')
+
+
+def _run(conn: Connection, req: Request) -> None:
+    try:
+        _execute(conn, req)
+    except (CommandError, MalformedContainerError, UnknownBackendError, FileNotFoundError) as e:
+        raise click.ClickException(str(e)) from e
+
+
+_connection_options = (
+    click.option('-a', '--address', callback=_address, help='Headphones Bluetooth address.'),
+    click.option('--backend', help='Bluetooth backend name (default: first available).'),
+    click.option('--channel', type=int, help='RFCOMM channel (default: discover with SDP).'),
+    click.option('-n', '--dry-run', is_flag=True, help='Print the frames instead of sending them.'),
+    click.option('--v1', 'v1', is_flag=True, help='Use protocol v1 message forms.'),
+    click.option('--wait',
+                 default=1.5,
+                 type=float,
+                 help='Seconds to collect replies after a command.'),
+)
+
+
+def _with_connection(func: Callable[..., None]) -> Callable[..., None]:
+    for option in reversed(_connection_options):
+        func = option(func)
+    return func
+
+
+def _connection_from(address: str | None, backend: str | None, channel: int | None, *,
+                     dry_run: bool, v1: bool, wait: float) -> Connection:
+    if address is None and not dry_run:
+        msg = 'An address is required unless --dry-run is given.'
+        raise click.UsageError(msg)
+    return Connection(address=address or '00:00:00:00:00:00',
+                      backend=backend,
+                      channel=channel,
+                      dry_run=dry_run,
+                      explicit_v1=v1,
+                      wait=wait)
+
+
+@click.group(context_settings={'help_option_names': ('-h', '--help')})
+@click.option('-d', '--debug', is_flag=True, help='Enable debug level logging.')
+def main(*, debug: bool = False) -> None:
+    """Control Sony MDR Bluetooth headphones from the command line."""
+    setup_logging(debug=debug, loggers={'mdrtool': {}})
+
+
+@main.command()
+def backends() -> None:
+    """List the Bluetooth backends available in this environment."""
+    names = available_backends()
+    click.echo('\n'.join(names) if names else 'No Bluetooth backend is available.')
+
+
+@main.command()
+@_with_connection
+def info(address: str | None, backend: str | None, channel: int | None, *, dry_run: bool, v1: bool,
+         wait: float) -> None:
+    """Read protocol info (CONNECT_GET_PROTOCOL_INFO)."""
+    conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
+    if conn.dry_run:
+        click.echo('table 1: 00 00')
+        return
+    link, _ = _connect(conn)
+    try:
+        click.echo(decode_protocol(link.request(1, b'\x00\x00')))
+    finally:
+        link.close()
+
+
+@main.command()
+@click.argument('which', type=click.Choice(('single', 'lr', 'case')), default='single')
+@click.option('--threshold', is_flag=True, help='Request levels with thresholds (v2).')
+@_with_connection
+def battery(which: str, address: str | None, backend: str | None, channel: int | None, *,
+            dry_run: bool, threshold: bool, v1: bool, wait: float) -> None:
+    """Read battery levels."""
+    conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
+    _run(conn, Request(feature='battery', which=which, threshold=threshold, v1=v1))
+
+
+@main.command()
+@_with_connection
+def codec(address: str | None, backend: str | None, channel: int | None, *, dry_run: bool, v1: bool,
+          wait: float) -> None:
+    """Read the current codec."""
+    conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
+    _run(conn, Request(feature='codec', v1=v1))
+
+
+@main.command(name='dsee-indicator')
+@_with_connection
+def dsee_indicator(address: str | None, backend: str | None, channel: int | None, *, dry_run: bool,
+                   v1: bool, wait: float) -> None:
+    """Read the DSEE upscaling effect state."""
+    conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
+    _run(conn, Request(feature='dsee-indicator', v1=v1))
+
+
+@main.command(name='power-off')
+@_with_connection
+def power_off(address: str | None, backend: str | None, channel: int | None, *, dry_run: bool,
+              v1: bool, wait: float) -> None:
+    """Turn the headphones off."""
+    conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
+    _run(conn, Request(feature='power-off', v1=v1))
+
+
+@main.command()
+@click.option('--factory', is_flag=True, help='Factory reset that also clears pairings.')
+@click.option('--yes', is_flag=True, help='Confirm the reset.')
+@_with_connection
+def reset(address: str | None, backend: str | None, channel: int | None, *, factory: bool,
+          yes: bool, dry_run: bool, v1: bool, wait: float) -> None:
+    """
+    Reset settings, or factory reset with --factory.
+
+    Raises
+    ------
+    click.UsageError
+        When neither --yes nor --dry-run is given.
+    """
+    if not yes and not dry_run:
+        msg = 'reset needs --yes. A factory reset also clears pairings.'
+        raise click.UsageError(msg)
+    conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
+    _run(conn, Request(feature='reset', factory=factory, v1=v1))
+
+
+@main.command(name='device-info')
+@click.argument('action', type=click.Choice(('model', 'fw', 'series', 'display-fw', 'functions')))
+@_with_connection
+def device_info(action: str, address: str | None, backend: str | None, channel: int | None, *,
+                dry_run: bool, v1: bool, wait: float) -> None:
+    """Read model, firmware version, series, or announced functions."""
+    conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
+    _run(conn, Request(feature='device-info', action=action, v1=v1))
+
+
+@main.command()
+@click.argument('action', type=click.Choice(('start', 'end')))
+@click.option('--inquired-type', type=_INT, default=0x00, help='SENSE inquired type.')
+@_with_connection
+def asc(action: str, address: str | None, backend: str | None, channel: int | None, *,
+        inquired_type: int, dry_run: bool, v1: bool, wait: float) -> None:
+    """Start or end an Adaptive Sound Control setting session."""
+    conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
+    _run(conn, Request(feature='asc', action=action, inquired_type=inquired_type, v1=v1))
+
+
+@main.command(name='speak-to-chat')
+@click.argument('action', type=click.Choice(('on', 'off', 'get', 'detail', 'detail-get')))
+@click.option('--preview',
+              type=click.Choice(('on', 'off')),
+              default='off',
+              help='Preview mode for on and off.')
+@click.option('--inquired-type', type=_INT, help='Inquired type override.')
+@click.option('--sensitivity',
+              callback=_byte_or_name(SENSITIVITY),
+              default='auto',
+              help='Detail: auto, high, or low.')
+@click.option('--mode-out',
+              callback=_byte_or_name(_MODE_OUT),
+              default='fast',
+              help='Detail: fast, mid, slow, or none.')
+@click.option('--voice-focus',
+              type=click.Choice(('on', 'off')),
+              default='off',
+              help='Detail: type 1 and v1 only.')
+@_with_connection
+def speak_to_chat(action: str, address: str | None, backend: str | None, channel: int | None, *,
+                  preview: str, inquired_type: int | None, sensitivity: int, mode_out: int,
+                  voice_focus: str, dry_run: bool, v1: bool, wait: float) -> None:
+    """Control speak-to-chat (SMART_TALKING_MODE)."""
+    conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
+    _run(
+        conn,
+        Request(feature='speak-to-chat',
+                action=action,
+                preview=preview,
+                inquired_type=inquired_type,
+                sensitivity=sensitivity,
+                mode_out=mode_out,
+                voice_focus=voice_focus,
+                v1=v1))
+
+
+@main.command()
+@click.argument('state', type=click.Choice(('nc', 'ambient', 'off', 'get', 'caps')))
+@click.option('--inquired-type', type=_INT, help='NcAsmInquiredType override.')
+@click.option('--level', type=int, help='Ambient level (range from ncasm caps).')
+@click.option('--voice', is_flag=True, help='Voice focus (ASM mode VOICE).')
+@click.option('--nc-value',
+              callback=_byte_or_name(NC_VALUES),
+              default='on_dual',
+              help='Noise-cancelling value.')
+@_with_connection
+def ncasm(state: str, address: str | None, backend: str | None, channel: int | None, *,
+          inquired_type: int | None, level: int | None, voice: bool, nc_value: int, dry_run: bool,
+          v1: bool, wait: float) -> None:
+    """Noise cancelling and ambient sound (NCASM)."""
+    conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
+    _run(
+        conn,
+        Request(feature='ncasm',
+                state=state,
+                inquired_type=inquired_type,
+                level=level,
+                voice=voice,
+                nc_value=nc_value,
+                v1=v1))
+
+
+@main.command(name='auto-power-off')
+@click.argument('element', type=click.Choice((*APO, 'get')))
+@click.option('--last',
+              type=click.Choice(_APO_TIMED),
+              help='Last-selected time (default: the element, or 30min).')
+@click.option('--inquired-type', type=_INT, help='Inquired type override.')
+@_with_connection
+def auto_power_off(element: str, address: str | None, backend: str | None, channel: int | None, *,
+                   last: str | None, inquired_type: int | None, dry_run: bool, v1: bool,
+                   wait: float) -> None:
+    """Set or read the auto power off timer."""
+    conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
+    _run(
+        conn,
+        Request(feature='auto-power-off',
+                element=element,
+                last=last,
+                inquired_type=inquired_type,
+                v1=v1))
+
+
+@main.group(name='voice-guidance')
+def voice_guidance() -> None:
+    """Voice guidance on, off, volume, and language."""
+
+
+@voice_guidance.command(name='set')
+@click.argument('action', type=click.Choice(('on', 'off', 'get')))
+@click.option('--inquired-type', type=_INT, help='Inquired type override.')
+@_with_connection
+def voice_guidance_set(action: str, address: str | None, backend: str | None, channel: int | None,
+                       *, inquired_type: int | None, dry_run: bool, v1: bool, wait: float) -> None:
+    """Turn voice guidance on or off, or read its state."""
+    conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
+    _run(conn, Request(feature='voice-guidance', action=action, inquired_type=inquired_type, v1=v1))
+
+
+@voice_guidance.command(name='volume', context_settings={'ignore_unknown_options': True})
+@click.argument('level', type=int)
+@click.option('--feedback',
+              type=click.Choice(('on', 'off')),
+              default='on',
+              help='Play a sample at the new level.')
+@click.option('--inquired-type', type=_INT, help='Inquired type override (0x20 or 0x21).')
+@_with_connection
+def voice_guidance_volume(level: int, address: str | None, backend: str | None, channel: int | None,
+                          *, feedback: str, inquired_type: int | None, dry_run: bool, v1: bool,
+                          wait: float) -> None:
+    """Set the voice-guidance volume, within -2 to +2."""
+    conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
+    _run(
+        conn,
+        Request(feature='voice-guidance',
+                action='volume',
+                level=level,
+                feedback=feedback,
+                inquired_type=inquired_type,
+                v1=v1))
+
+
+@voice_guidance.command(name='language')
+@click.argument('language', callback=_byte_or_name(LANGUAGES))
+@_with_connection
+def voice_guidance_language(language: int, address: str | None, backend: str | None,
+                            channel: int | None, *, dry_run: bool, v1: bool, wait: float) -> None:
+    """Set the voice-guidance language."""
+    conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
+    _run(conn, Request(feature='voice-guidance', action='language', language=language, v1=v1))
+
+
+@main.group(name='nc-amb-button')
+def nc_amb_button() -> None:
+    """Manage assignable NC/AMB button actions."""
+
+
+@nc_amb_button.command(name='set')
+@click.argument('presets', nargs=-1, required=True, callback=_bytes_or_names(PRESETS))
+@_with_connection
+def nc_amb_button_set(presets: tuple[int, ...], address: str | None, backend: str | None,
+                      channel: int | None, *, dry_run: bool, v1: bool, wait: float) -> None:
+    """Assign one preset per assignable key, in device order."""
+    conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
+    _run(conn, Request(feature='nc-amb-button', action='set', presets=presets, v1=v1))
+
+
+@nc_amb_button.command(name='get')
+@_with_connection
+def nc_amb_button_get(address: str | None, backend: str | None, channel: int | None, *,
+                      dry_run: bool, v1: bool, wait: float) -> None:
+    """Read the assigned key presets."""
+    conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
+    _run(conn, Request(feature='nc-amb-button', action='get', v1=v1))
+
+
+@nc_amb_button.command(name='functions')
+@_with_connection
+def nc_amb_button_functions(address: str | None, backend: str | None, channel: int | None, *,
+                            dry_run: bool, v1: bool, wait: float) -> None:
+    """Read the key functions (SYSTEM_GET_EXT_PARAM)."""
+    conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
+    _run(conn, Request(feature='nc-amb-button', action='functions', v1=v1))
+
+
+@nc_amb_button.command(name='cycle')
+@click.argument('modes',
+                nargs=-1,
+                required=True,
+                type=click.Choice(('nc', 'ncss', 'ambient', 'off')))
+@click.option('--preset',
+              callback=_byte_or_name(PRESETS),
+              default='ambient_sound_control',
+              help='The key preset.')
+@click.option('--gesture', type=_INT, default=0x00, help='Action whose function is the cycle.')
+@_with_connection
+def nc_amb_button_cycle(modes: tuple[str, ...], address: str | None, backend: str | None,
+                        channel: int | None, *, preset: int, gesture: int, dry_run: bool, v1: bool,
+                        wait: float) -> None:
+    """Set the modes the NC/AMB key cycles through (v2)."""
+    conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
+    _run(
+        conn,
+        Request(feature='nc-amb-button',
+                action='cycle',
+                modes=modes,
+                preset=preset,
+                gesture=gesture,
+                v1=v1))
+
+
+@main.group()
+def multipoint() -> None:
+    """Multipoint paired-device management."""
+
+
+def _multipoint_target(action: str) -> Callable[..., None]:
+    @click.argument('target', callback=_address)
+    @click.option('--inquired-type', type=_INT, default=0x00, help='Device-list type.')
+    @_with_connection
+    def command(target: str, address: str | None, backend: str | None, channel: int | None, *,
+                inquired_type: int, dry_run: bool, v1: bool, wait: float) -> None:
+        conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
+        _run(
+            conn,
+            Request(feature='multipoint',
+                    action=action,
+                    target=target.encode('ascii'),
+                    inquired_type=inquired_type,
+                    v1=v1))
+
+    return command
+
+
+for _mp_action in ('connect', 'disconnect', 'unpair', 'switch'):
+    multipoint.command(name=_mp_action,
+                       help=f'{_mp_action.capitalize()} a paired source '
+                       'device.')(_multipoint_target(_mp_action))
+
+
+@multipoint.command(name='pairing')
+@click.argument('state', type=click.Choice(('on', 'off')))
+@click.option('--inquired-type', type=_INT, default=0x00, help='Device-list type.')
+@_with_connection
+def multipoint_pairing(state: str, address: str | None, backend: str | None, channel: int | None, *,
+                       inquired_type: int, dry_run: bool, v1: bool, wait: float) -> None:
+    """Turn pairing mode on or off."""
+    conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
+    _run(
+        conn,
+        Request(feature='multipoint',
+                action='pairing',
+                state=state,
+                inquired_type=inquired_type,
+                v1=v1))
+
+
+@multipoint.command(name='handover')
+@click.argument('state', type=click.Choice(('on', 'off')))
+@_with_connection
+def multipoint_handover(state: str, address: str | None, backend: str | None, channel: int | None,
+                        *, dry_run: bool, v1: bool, wait: float) -> None:
+    """Turn music hand-over between sources on or off."""
+    conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
+    _run(conn, Request(feature='multipoint', action='handover', state=state, v1=v1))
+
+
+@multipoint.command(name='list')
+@click.option('--inquired-type', type=_INT, default=0x00, help='Device-list type.')
+@_with_connection
+def multipoint_list(address: str | None, backend: str | None, channel: int | None, *,
+                    inquired_type: int, dry_run: bool, v1: bool, wait: float) -> None:
+    """List paired devices, slots, and names."""
+    conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
+    _run(conn, Request(feature='multipoint', action='list', inquired_type=inquired_type, v1=v1))
+
+
+@multipoint.command(name='caps')
+@click.option('--inquired-type', type=_INT, default=0x00, help='Device-list type.')
+@_with_connection
+def multipoint_caps(address: str | None, backend: str | None, channel: int | None, *,
+                    inquired_type: int, dry_run: bool, v1: bool, wait: float) -> None:
+    """Read the maximum paired and connected device counts."""
+    conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
+    _run(conn, Request(feature='multipoint', action='caps', inquired_type=inquired_type, v1=v1))
+
+
+@main.group()
+def eq() -> None:
+    """Equaliser presets, bands, and sound effects."""
+
+
+@eq.command(name='preset')
+@click.argument('preset', callback=_byte_or_name(EQ_PRESETS))
+@click.option('--inquired-type', type=_INT, help='EqEbbInquiredType override.')
+@click.option('--ult',
+              callback=_byte_or_name(ULT),
+              default='off',
+              help='Types 03 and 05: off, ult1, or ult2.')
+@_with_connection
+def eq_preset(preset: int, address: str | None, backend: str | None, channel: int | None, *,
+              inquired_type: int | None, ult: int, dry_run: bool, v1: bool, wait: float) -> None:
+    """Select an equaliser preset."""
+    conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
+    _run(
+        conn,
+        Request(feature='eq',
+                action='preset',
+                preset=preset,
+                inquired_type=inquired_type,
+                ult=ult,
+                v1=v1))
+
+
+@eq.command(name='bands', context_settings={'ignore_unknown_options': True})
+@click.argument('levels', nargs=-1, required=True, type=int)
+@click.option('--inquired-type', type=_INT, help='EqEbbInquiredType override.')
+@click.option('--steps', type=int, default=11, help='Level steps from eq get.')
+@click.option('--ult', callback=_byte_or_name(ULT), default='off', help='Types 03 and 05.')
+@click.option('--preset',
+              callback=_byte_or_name(EQ_PRESETS),
+              default='custom',
+              help='Preset edited.')
+@_with_connection
+def eq_bands(levels: tuple[int, ...], address: str | None, backend: str | None, channel: int | None,
+             *, inquired_type: int | None, steps: int, ult: int, preset: int, dry_run: bool,
+             v1: bool, wait: float) -> None:
+    """Set band levels, as displayed values."""
+    conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
+    _run(
+        conn,
+        Request(feature='eq',
+                action='bands',
+                levels=levels,
+                inquired_type=inquired_type,
+                steps=steps,
+                ult=ult,
+                preset=preset,
+                v1=v1))
+
+
+@eq.command(name='ebb', context_settings={'ignore_unknown_options': True})
+@click.argument('level', type=int)
+@click.option('--inquired-type', type=_INT, help='EqEbbInquiredType override.')
+@_with_connection
+def eq_ebb(level: int, address: str | None, backend: str | None, channel: int | None, *,
+           inquired_type: int | None, dry_run: bool, v1: bool, wait: float) -> None:
+    """Set the EBB bass level (signed)."""
+    conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
+    _run(conn, Request(feature='eq', action='ebb', level=level, inquired_type=inquired_type, v1=v1))
+
+
+@eq.command(name='clear-bass', context_settings={'ignore_unknown_options': True})
+@click.argument('level', type=int)
+@click.option('--bands',
+              required=True,
+              callback=lambda _c, _p, v: tuple(int(x) for x in v),
+              multiple=True,
+              help='Current displayed band levels.')
+@click.option('--index', required=True, type=int, help='Position of the Clear Bass band.')
+@click.option('--inquired-type', type=_INT, help='EqEbbInquiredType override.')
+@click.option('--steps', type=int, default=11, help='Level steps from eq get.')
+@click.option('--preset',
+              callback=_byte_or_name(EQ_PRESETS),
+              default='custom',
+              help='Preset edited.')
+@_with_connection
+def eq_clear_bass(level: int, address: str | None, backend: str | None, channel: int | None, *,
+                  bands: tuple[int, ...], index: int, inquired_type: int | None, steps: int,
+                  preset: int, dry_run: bool, v1: bool, wait: float) -> None:
+    """Set the Clear Bass band level."""
+    conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
+    _run(
+        conn,
+        Request(feature='eq',
+                action='clear-bass',
+                level=level,
+                bands=bands,
+                index=index,
+                inquired_type=inquired_type,
+                steps=steps,
+                preset=preset,
+                v1=v1))
+
+
+@eq.command(name='get')
+@click.option('--inquired-type', type=_INT, help='EqEbbInquiredType override.')
+@click.option('--language',
+              callback=_byte_or_name(LANGUAGES),
+              default='english',
+              help='Language of preset names.')
+@_with_connection
+def eq_get(address: str | None, backend: str | None, channel: int | None, *,
+           inquired_type: int | None, language: int, dry_run: bool, v1: bool, wait: float) -> None:
+    """Read capability, the current preset, levels, and band frequencies."""
+    conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
+    _run(conn,
+         Request(feature='eq', action='get', inquired_type=inquired_type, language=language, v1=v1))
+
+
+@main.command(name='raw')
+@click.argument('table', type=click.Choice(('1', '2')))
+@click.argument('payload', nargs=-1, required=True)
+@_with_connection
+def raw(table: str, payload: tuple[str, ...], address: str | None, backend: str | None,
+        channel: int | None, *, dry_run: bool, v1: bool, wait: float) -> None:
+    """Send any payload. Bytes are hexadecimal, for example f6 0c."""
+    conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
+    _run(conn, Request(feature='raw', raw_table=int(table), payload_hex=payload, v1=v1))
+
+
+@main.command()
+@click.argument('file', type=click.Path(dir_okay=False, path_type=Path))
+@_with_connection
+def backup(file: Path, address: str | None, backend: str | None, channel: int | None, *,
+           dry_run: bool, v1: bool, wait: float) -> None:
+    """Save supported settings to a JSON file (local, no cloud)."""
+    conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
+    link, _ = _connect(conn)
+    saved: dict[str, dict[str, object]] = {}
+    try:
+        for item, (table, get, type_) in BACKUP_ITEMS.items():
+            try:
+                reply = link.request(table, bytes((get, type_)))
+            except TimeoutError as exc:
+                click.echo(f'{item}: skipped ({exc})', err=True)
+                continue
+            saved[item] = {'table': table, 'ret': reply.hex()}
+    finally:
+        link.close()
+    file.write_text(json.dumps(saved, indent=2, sort_keys=True) + '\n', encoding='utf-8')
+    click.echo(f'Saved {", ".join(saved) or "nothing"} to {file}.')
+
+
+@main.command()
+@click.argument('file', type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@_with_connection
+def restore(file: Path, address: str | None, backend: str | None, channel: int | None, *,
+            dry_run: bool, v1: bool, wait: float) -> None:
+    """Restore settings from a JSON file produced by backup."""
+    conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
+    entries: Mapping[str, Mapping[str, object]] = json.loads(file.read_text(encoding='utf-8'))
+    link, _ = _connect(conn)
+    try:
+        for item, entry in entries.items():
+            reply = bytes.fromhex(str(entry['ret']))
+            link.send(int(str(entry['table'])), bytes((reply[0] + 1,)) + reply[1:])
+            click.echo(f'{item}: restored.')
+    finally:
+        link.close()
+
+
+def _make_toggle_command(feature: str, doc: str) -> click.Command:
+    v2, v1_spec, _ = TOGGLES[feature]
+    actions = sorted({*v2[2], *(v1_spec[2] if v1_spec else ()), 'get'})
+
+    @click.command(name=feature, help=f'Toggle {feature} ({doc}).')
+    @click.argument('action', type=click.Choice(actions))
+    @click.option('--inquired-type', type=_INT, help='Inquired type override.')
+    @_with_connection
+    def command(action: str, address: str | None, backend: str | None, channel: int | None, *,
+                inquired_type: int | None, dry_run: bool, v1: bool, wait: float) -> None:
+        conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
+        _run(conn, Request(feature=feature, action=action, inquired_type=inquired_type, v1=v1))
+
+    return command
+
+
+for _feature, (_v2_spec, _v1_spec, _doc) in TOGGLES.items():
+    main.add_command(_make_toggle_command(_feature, _doc))
+
+
+@main.group()
+def firmware() -> None:
+    """Firmware container and update-lookup commands."""
+
+
+@firmware.command(name='header')
+@click.argument('path', type=click.Path(exists=True, dir_okay=False, path_type=Path))
+def firmware_header(path: Path) -> None:
+    """
+    Print the plaintext header of a firmware .bin file.
+
+    Raises
+    ------
+    click.ClickException
+        When the file cannot be parsed as a firmware container.
+    """
+    try:
+        container = parse_container(path.read_bytes())
+    except MalformedContainerError as e:
+        raise click.ClickException(str(e)) from e
+    click.echo(f'{path.name}: {container.total_size} bytes')
+    click.echo(format_container(container))
+
+
+@firmware.command(name='params')
+@click.option('--inquired-type',
+              default=0x10,
+              type=_INT,
+              help='UpdtInquiredType to request (default 0x10, Tandem FOTA).')
+@_with_connection
+def firmware_params(inquired_type: int, address: str | None, backend: str | None,
+                    channel: int | None, *, dry_run: bool, v1: bool, wait: float) -> None:
+    """Read the firmware-update parameters and print the info.xml URL."""
+    conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
+    if conn.dry_run:
+        click.echo(f'table 1: 36 {inquired_type:02x}')
+        return
+    link, _ = _connect(conn)
+    try:
+        params = read_update_params(link, inquired_type)
+    finally:
+        link.close()
+    click.echo(f'category_id (seg1): {params["category_id"]}')
+    click.echo(f'service_id (seg2): {params["service_id"]}')
+    click.echo(f'info.xml URL: {info_xml_url(params)}')
+
+
+@firmware.command(name='fetch-info')
+@click.option('--category-id', help='Category identifier (seg1), to skip reading it from a device.')
+@click.option('--service-id', help='Service identifier (seg2), to skip reading it from a device.')
+@click.option('--inquired-type',
+              default=0x10,
+              type=_INT,
+              help='UpdtInquiredType to request (default 0x10, Tandem FOTA).')
+@click.option('--decrypt', is_flag=True, help='Attempt to decrypt the body (not implemented).')
+@_with_connection
+def firmware_fetch_info(category_id: str | None, service_id: str | None, inquired_type: int,
+                        address: str | None, backend: str | None, channel: int | None, *,
+                        decrypt: bool, dry_run: bool, v1: bool, wait: float) -> None:
+    """
+    Fetch info.xml and print its header. Decryption of the body is not implemented.
+
+    Raises
+    ------
+    click.ClickException
+        When the request for info.xml fails.
+    click.exceptions.Exit
+        With code 2 when --decrypt is given, because decryption is not implemented.
+    """
+    params: UpdateParams
+    if category_id is not None and service_id is not None:
+        params = {'category_id': category_id, 'service_id': service_id}
+    else:
+        conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
+        link, _ = _connect(conn)
+        try:
+            params = read_update_params(link, inquired_type)
+        finally:
+            link.close()
+    url = info_xml_url(params)
+    click.echo(f'info.xml URL: {url}')
+    try:
+        info = fetch_info_file(url)
+    except requests.RequestException as e:
+        msg = f'Failed to fetch info.xml: {e}'
+        raise click.ClickException(msg) from e
+    click.echo(f'encryption: {info.encryption}, digest: {info.digest_algorithm}')
+    for key, value in sorted(info.header.items()):
+        click.echo(f'  {key}: {value}')
+    if decrypt:
+        try:
+            decrypt_info_xml(info)
+        except NotImplementedError as e:
+            click.echo(str(e), err=True)
+            raise click.exceptions.Exit(2) from e
+
+
+@firmware.command(name='update')
+@click.argument('path', type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option('--force',
+              is_flag=True,
+              help='Required. Acknowledge that flashing may damage the device.')
+@_with_connection
+def firmware_update(path: Path, address: str | None, backend: str | None, channel: int | None, *,
+                    force: bool, dry_run: bool, v1: bool, wait: float) -> None:
+    """
+    Flash a firmware .bin you provide. Requires --force.
+
+    Raises
+    ------
+    click.UsageError
+        When --force is not given.
+    click.ClickException
+        When the file cannot be parsed as a firmware container.
+    click.exceptions.Exit
+        With code 2, because firmware transfer is not implemented.
+    """
+    if not force:
+        msg = ('Firmware flashing may permanently damage the device and is unverified. '
+               'Pass --force to proceed. You must provide the .bin file yourself.')
+        raise click.UsageError(msg)
+    try:
+        parse_container(path.read_bytes())
+    except MalformedContainerError as e:
+        raise click.ClickException(str(e)) from e
+    click.echo('Firmware transfer is not implemented.', err=True)
+    raise click.exceptions.Exit(2)
