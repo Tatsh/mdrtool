@@ -1,23 +1,23 @@
 concurrency:
   cancel-in-progress: false
-  group: "${{ github.workflow }}-${{ github.ref }}"
-  queue: "max"
+  group: '${{ github.workflow }}-${{ github.ref }}'
+  queue: 'max'
 jobs:
   check:
-    name: "Wait for Workflows"
+    name: 'Wait for Workflows'
     permissions:
-      actions: "read"
-      contents: "read"
-    runs-on: "ubuntu-latest"
+      actions: 'read'
+      contents: 'read'
+    runs-on: 'ubuntu-latest'
     steps:
-      - uses: "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+      - uses: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
         with:
           persist-credentials: false
       - env:
-          COMMIT_SHA: "${{ github.sha }}"
-          GH_TOKEN: "${{ github.token }}"
-        id: "check"
-        name: "Wait for workflows"
+          COMMIT_SHA: '${{ github.sha }}'
+          GH_TOKEN: '${{ github.token }}'
+        id: 'check'
+        name: 'Wait for workflows'
         run: |
           sha="$COMMIT_SHA"
           required_workflows=('AppImage' 'PyInstaller' 'Snap')
@@ -78,56 +78,56 @@ jobs:
           echo '::error::Timed out waiting for workflows.'
           exit 1
   publish:
-    environment: "release"
-    name: "Publish"
+    environment: 'release'
+    name: 'Publish'
     needs:
-      - "check"
+      - 'check'
     permissions:
-      contents: "read"
-      id-token: "write"
-    runs-on: "ubuntu-latest"
+      contents: 'read'
+      id-token: 'write'
+    runs-on: 'ubuntu-latest'
     steps:
-      - uses: "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+      - uses: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
         with:
           persist-credentials: false
-      - uses: "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0"
+      - uses: 'actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0'
         with:
-          python-version: "3.13"
-      - name: "Install uv"
-        uses: "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951"
+          python-version: '3.13'
+      - name: 'Install uv'
+        uses: 'astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951'
         with:
           enable-cache: false
-      - run: "uv build"
-      - uses: "pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086"
+      - run: 'uv build'
+      - uses: 'pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086'
       - if: "github.ref_type == 'tag'"
-        name: "Upload release assets"
-        uses: "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"
+        name: 'Upload release assets'
+        uses: 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9'
         with:
-          if-no-files-found: "error"
-          name: "release-assets-dist"
+          if-no-files-found: 'error'
+          name: 'release-assets-dist'
           path: "dist/*.tar.gz\ndist/*.whl"
   release-assets:
     concurrency:
-      group: "release-assets-${{ github.ref }}"
-      queue: "max"
+      group: 'release-assets-${{ github.ref }}'
+      queue: 'max'
     if: "github.ref_type == 'tag'"
-    name: "Release Assets"
+    name: 'Release Assets'
     needs:
-      - "publish"
+      - 'publish'
     permissions:
-      contents: "write"
-    runs-on: "ubuntu-latest"
+      contents: 'write'
+    runs-on: 'ubuntu-latest'
     steps:
-      - name: "Download build artifacts"
-        uses: "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333"
+      - name: 'Download build artifacts'
+        uses: 'actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333'
         with:
           merge-multiple: true
-          path: "_release_assets"
-          pattern: "release-assets-*"
+          path: '_release_assets'
+          pattern: 'release-assets-*'
       - env:
-          GH_REPO: "${{ github.repository }}"
-          GH_TOKEN: "${{ github.token }}"
-        name: "Create or update draft release"
+          GH_REPO: '${{ github.repository }}'
+          GH_TOKEN: '${{ github.token }}'
+        name: 'Create or update draft release'
         run: |
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
             gh release create "$GITHUB_REF_NAME" --draft --notes ''
@@ -138,10 +138,10 @@ jobs:
             exit 0
           fi
           gh release upload "$GITHUB_REF_NAME" "${assets[@]}" --clobber
-        shell: "bash"
-name: "Publish"
-"on":
+        shell: 'bash'
+name: 'Publish'
+'on':
   push:
     tags:
-      - "v*"
+      - 'v*'
 permissions: {}

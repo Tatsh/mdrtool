@@ -8,7 +8,7 @@ directly. A :py:class:`CommandError` reports a request that cannot be built as r
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
 from .constants import (
@@ -37,12 +37,12 @@ from .constants import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Callable, Mapping
 
     from .typing import Message, Query, ToggleSpec, ValueSpec
 
 __all__ = ('BACKUP_ITEMS', 'TOGGLES', 'CommandError', 'Request', 'build', 'decode_functions',
-           'decode_protocol', 'query')
+           'decode_protocol', 'fill_clear_bass', 'query')
 
 
 class CommandError(ValueError):
@@ -439,6 +439,46 @@ def decode_functions(rx: bytes) -> str:
     """
     n, body = rx[2], rx[3:]
     return ' '.join(f'{b:02x}' for b in (body[::2] if len(body) == 2 * n else body)[:n])
+
+
+def fill_clear_bass(request_fn: Callable[[int, bytes], bytes], req: Request) -> Request:
+    """
+    Resolve the band levels, index, steps, preset, and ULT mode for ``eq clear-bass``.
+
+    The values are read from the headphones so the Clear Bass band can be changed without the other
+    bands being disturbed.
+
+    Parameters
+    ----------
+    request_fn : Callable[[int, bytes], bytes]
+        Issues a GET on a command table and returns the matching reply payload.
+    req : Request
+        The ``eq clear-bass`` request to complete.
+
+    Returns
+    -------
+    Request
+        A copy of ``req`` with the band context filled in.
+
+    Raises
+    ------
+    CommandError
+        When the headphones report no Clear Bass band.
+    """
+    t = _typ(req, 0x00, 0x01)
+    steps = request_fn(1, bytes((0x50, t, req.language)))[3]
+    preset, ult, levels = _parse_eq_param(request_fn(1, bytes((0x56, t))), v1=req.v1)
+    info = _parse_eq_ext(request_fn(1, bytes((0x5A, t))))
+    if (0x10, 0x01) not in info:
+        msg = 'The headphones report no Clear Bass band (extended info 10 00 01).'
+        raise CommandError(msg)
+    half = (steps - 1) // 2
+    return replace(req,
+                   steps=steps,
+                   index=info.index((0x10, 0x01)),
+                   bands=tuple(w - half for w in levels),
+                   preset=preset if preset is not None else req.preset,
+                   ult=ult if ult is not None else req.ult)
 
 
 def _build_multipoint(req: Request) -> list[Message]:

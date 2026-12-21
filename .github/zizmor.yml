@@ -1,14 +1,14 @@
 rules:
   adhoc-packages:
     ignore:
-      - "publish.yml"
+      - 'publish.yml'
   cache-poisoning:
     ignore:
-      - "pyinstaller.yml"
+      - 'pyinstaller.yml'
   dangerous-triggers:
     ignore:
-      - "publish-msys2.yml"
-      - "publish-winget.yml"
-      - "release.yml"
+      - 'publish-msys2.yml'
+      - 'publish-winget.yml'
+      - 'release.yml'
   undocumented-permissions:
     disable: true

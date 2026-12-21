@@ -59,18 +59,18 @@ and verify nothing is broken before committing.
 1. **Install Node dependencies.** Run `yarn`.
 
 1. **Review changes.** Run `git diff --stat` and `git diff` to inspect what changed. Check for
-    issues that could break the build:
-    - Python syntax errors in generated workflow scripts.
-    - Missing or malformed YAML in workflow files.
-    - Removed dependencies that are still imported in source code.
-    - Changed entry points that do not match actual code.
-    - Large sections of changes made to any file.
+   issues that could break the build:
+   - Python syntax errors in generated workflow scripts.
+   - Missing or malformed YAML in workflow files.
+   - Removed dependencies that are still imported in source code.
+   - Changed entry points that do not match actual code.
+   - Large sections of changes made to any file.
 
-    If any issues are found, **stop and alert the user** with a description of the problem. Do not
-    commit broken changes.
+   If any issues are found, **stop and alert the user** with a description of the problem. Do not
+   commit broken changes.
 
 1. **Commit.** If everything looks safe, run the `/ci` skill to commit the changes (this will be a
-    cruft update).
+   cruft update).
 
 ## Rules
 

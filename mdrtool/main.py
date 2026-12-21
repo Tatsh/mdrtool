@@ -8,11 +8,21 @@ import json
 import re
 
 from bascom import setup_logging
+from typing_extensions import override
 import click
 import requests
 
 from .constants import APO, DATA_TYPE, EQ_PRESETS, LANGUAGES, NC_VALUES, PRESETS, SENSITIVITY, ULT
-from .features import BACKUP_ITEMS, TOGGLES, CommandError, Request, build, decode_protocol, query
+from .features import (
+    BACKUP_ITEMS,
+    TOGGLES,
+    CommandError,
+    Request,
+    build,
+    decode_protocol,
+    fill_clear_bass,
+    query,
+)
 from .firmware import (
     MalformedContainerError,
     decrypt_info_xml,
@@ -47,6 +57,7 @@ class _IntBase0(click.ParamType[int]):
     """Integer parameter that accepts decimal, hexadecimal, and octal literals."""
     name = 'integer'
 
+    @override
     def convert(self, value: str | int, param: click.Parameter | None,
                 ctx: click.Context | None) -> int:
         """
@@ -98,6 +109,17 @@ def _address(_ctx: click.Context, _param: click.Parameter, value: str | None) ->
         msg = f'Not a Bluetooth address: {value}.'
         raise click.BadParameter(msg)
     return value
+
+
+def _int_list(_ctx: click.Context, _param: click.Parameter,
+              value: str | None) -> tuple[int, ...] | None:
+    if value is None:
+        return None
+    try:
+        return tuple(int(part) for part in value.replace(',', ' ').split())
+    except ValueError as e:
+        msg = f'Expected a list of integers: {value}.'
+        raise click.BadParameter(msg) from e
 
 
 def _byte_or_name(table: Mapping[str, int]) -> Callable[[click.Context, click.Parameter, str], int]:
@@ -653,11 +675,9 @@ def eq_ebb(level: int, address: str | None, backend: str | None, channel: int | 
 @eq.command(name='clear-bass', context_settings={'ignore_unknown_options': True})
 @click.argument('level', type=int)
 @click.option('--bands',
-              required=True,
-              callback=lambda _c, _p, v: tuple(int(x) for x in v),
-              multiple=True,
-              help='Current displayed band levels.')
-@click.option('--index', required=True, type=int, help='Position of the Clear Bass band.')
+              callback=_int_list,
+              help='Current displayed band levels, comma or space separated. Read when omitted.')
+@click.option('--index', type=int, help='Position of the Clear Bass band. Read when omitted.')
 @click.option('--inquired-type', type=_INT, help='EqEbbInquiredType override.')
 @click.option('--steps', type=int, default=11, help='Level steps from eq get.')
 @click.option('--preset',
@@ -666,21 +686,57 @@ def eq_ebb(level: int, address: str | None, backend: str | None, channel: int | 
               help='Preset edited.')
 @_with_connection
 def eq_clear_bass(level: int, address: str | None, backend: str | None, channel: int | None, *,
-                  bands: tuple[int, ...], index: int, inquired_type: int | None, steps: int,
-                  preset: int, dry_run: bool, v1: bool, wait: float) -> None:
-    """Set the Clear Bass band level."""
+                  bands: tuple[int, ...] | None, index: int | None, inquired_type: int | None,
+                  steps: int, preset: int, dry_run: bool, v1: bool, wait: float) -> None:
+    """
+    Set the Clear Bass band level.
+
+    With both --bands and --index, the message is built directly. Otherwise the band levels and the
+    Clear Bass position are read from the headphones first.
+
+    Raises
+    ------
+    click.UsageError
+        When --dry-run is given without both --bands and --index.
+    """
     conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
-    _run(
-        conn,
-        Request(feature='eq',
-                action='clear-bass',
-                level=level,
-                bands=bands,
-                index=index,
-                inquired_type=inquired_type,
-                steps=steps,
-                preset=preset,
-                v1=v1))
+    req = Request(feature='eq',
+                  action='clear-bass',
+                  level=level,
+                  bands=bands,
+                  index=index,
+                  inquired_type=inquired_type,
+                  steps=steps,
+                  preset=preset,
+                  v1=v1)
+    if bands is not None and index is not None:
+        _run(conn, req)
+        return
+    if conn.dry_run:
+        msg = 'clear-bass with --dry-run needs both --bands and --index.'
+        raise click.UsageError(msg)
+    _run_clear_bass(conn, req)
+
+
+def _run_clear_bass(conn: Connection, req: Request) -> None:
+    try:
+        link, version = _connect(conn)
+    except (CommandError, TimeoutError) as e:
+        raise click.ClickException(str(e)) from e
+    if version == 1 and not req.v1 and not conn.explicit_v1:
+        req = replace(req, v1=True)
+    try:
+        filled = fill_clear_bass(link.request, req)
+        messages = build(filled)
+    except (CommandError, TimeoutError) as e:
+        link.close()
+        raise click.ClickException(str(e)) from e
+    try:
+        for table, payload in messages:
+            for t, rx in [*link.send(table, payload), *link.receive(conn.wait)]:
+                click.echo(f'table {t}: {rx.hex(" ")}')
+    finally:
+        link.close()
 
 
 @eq.command(name='get')

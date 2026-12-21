@@ -50,6 +50,7 @@ concrete repository change, do not edit project files.
   after every plain ASCII word. The `file-contents-sorter` pre-commit hook enforces the same order.
 - Do not use `echo`, `cat`, `printf`, `python`, `perl`, or other shell commands to write to files.
   Use `Write()` for new files and `Edit()` for existing files.
+
 ## Avoiding Permission Prompts
 
 Bash commands containing `$()` subshells trigger interactive permission prompts. Avoid these:

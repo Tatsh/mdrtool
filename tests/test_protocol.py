@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from typing_extensions import override
 import pytest
 
 from mdrtool.constants import ACK, DATA_TYPE
@@ -20,23 +21,29 @@ class _FakeTransport(Transport):
         self.sent: list[bytes] = []
 
     @classmethod
+    @override
     def connect(cls, address: str, channel: int) -> Self:
         return cls([])
 
     @classmethod
+    @override
     def discover_channel(cls, address: str) -> tuple[int, int] | None:
         return 1, 2
 
     @classmethod
+    @override
     def is_available(cls) -> bool:
         return True
 
+    @override
     def close(self) -> None:
         return
 
+    @override
     def recv(self, size: int, timeout: float | None = None) -> bytes:
         return self._chunks.pop(0) if self._chunks else b''
 
+    @override
     def send(self, data: bytes) -> None:
         self.sent.append(data)
 

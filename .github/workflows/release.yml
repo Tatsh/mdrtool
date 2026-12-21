@@ -1,26 +1,26 @@
 concurrency:
   cancel-in-progress: false
-  group: "${{ github.workflow }}-${{ github.event.workflow_run.head_sha }}"
-  queue: "max"
+  group: '${{ github.workflow }}-${{ github.event.workflow_run.head_sha }}'
+  queue: 'max'
 jobs:
   publish-release:
-    environment: "release"
-    name: "Publish Release"
+    environment: 'release'
+    name: 'Publish Release'
     permissions:
-      actions: "write"
-      contents: "write"
-    runs-on: "ubuntu-latest"
+      actions: 'write'
+      contents: 'write'
+    runs-on: 'ubuntu-latest'
     steps:
-      - uses: "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+      - uses: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
         with:
           persist-credentials: false
       - env:
-          GH_TOKEN: "${{ github.token }}"
-          HEAD_SHA: "${{ github.event.workflow_run.head_sha }}"
-          REPO: "${{ github.repository }}"
-          TRIGGER_CONCLUSION: "${{ github.event.workflow_run.conclusion }}"
-        id: "guard"
-        name: "Check trigger conditions"
+          GH_TOKEN: '${{ github.token }}'
+          HEAD_SHA: '${{ github.event.workflow_run.head_sha }}'
+          REPO: '${{ github.repository }}'
+          TRIGGER_CONCLUSION: '${{ github.event.workflow_run.conclusion }}'
+        id: 'guard'
+        name: 'Check trigger conditions'
         run: |
           if [[ "$TRIGGER_CONCLUSION" != 'success' ]]; then
             echo "Triggering workflow concluded with '${TRIGGER_CONCLUSION}', nothing to do."
@@ -51,12 +51,12 @@ jobs:
           echo "tag=${tag}" >> "$GITHUB_OUTPUT"
           echo 'proceed=true' >> "$GITHUB_OUTPUT"
       - env:
-          GH_TOKEN: "${{ github.token }}"
-          HEAD_SHA: "${{ github.event.workflow_run.head_sha }}"
-          TAG: "${{ steps.guard.outputs.tag }}"
-        id: "check"
+          GH_TOKEN: '${{ github.token }}'
+          HEAD_SHA: '${{ github.event.workflow_run.head_sha }}'
+          TAG: '${{ steps.guard.outputs.tag }}'
+        id: 'check'
         if: "steps.guard.outputs.proceed == 'true'"
-        name: "Check all required workflows succeeded"
+        name: 'Check all required workflows succeeded'
         run: |
           tag="$TAG"
           sha="$HEAD_SHA"
@@ -114,17 +114,17 @@ jobs:
           echo "All required workflows succeeded for ${tag}."
           echo "ready=true" >> "$GITHUB_OUTPUT"
       - env:
-          GH_TOKEN: "${{ github.token }}"
-          TAG: "${{ steps.guard.outputs.tag }}"
+          GH_TOKEN: '${{ github.token }}'
+          TAG: '${{ steps.guard.outputs.tag }}'
         if: "steps.check.outputs.ready == 'true'"
-        name: "Publish release"
-        run: "gh release edit \"$TAG\" --draft=false"
+        name: 'Publish release'
+        run: 'gh release edit "$TAG" --draft=false'
       - env:
-          GH_TOKEN: "${{ github.token }}"
-          REPO: "${{ github.repository }}"
-          RUN_ID: "${{ github.run_id }}"
-        if: "always()"
-        name: "Delete prior non-publishing Release runs"
+          GH_TOKEN: '${{ github.token }}'
+          REPO: '${{ github.repository }}'
+          RUN_ID: '${{ github.run_id }}'
+        if: 'always()'
+        name: 'Delete prior non-publishing Release runs'
         run: |
           delete_run() {
             local id="$1" reason="$2"
@@ -156,28 +156,28 @@ jobs:
                 esac
               done
       - env:
-          GH_TOKEN: "${{ github.token }}"
-          REPO: "${{ github.repository }}"
-          RUN_ID: "${{ github.run_id }}"
+          GH_TOKEN: '${{ github.token }}'
+          REPO: '${{ github.repository }}'
+          RUN_ID: '${{ github.run_id }}'
         if: "steps.guard.outputs.proceed != 'true' || steps.check.outputs.ready != 'true'"
-        name: "Cancel this run so it can be cleaned up"
+        name: 'Cancel this run so it can be cleaned up'
         run: |
           echo 'This run did not publish; cancelling so a later run can remove it.'
           gh run cancel --repo "$REPO" "$RUN_ID" || true
           sleep 30
-name: "Release"
-"on":
+name: 'Release'
+'on':
   workflow_run:
     types:
-      - "completed"
+      - 'completed'
     workflows:
-      - "AppImage"
-      - "Prettier"
-      - "Publish"
-      - "PyInstaller"
-      - "QA"
-      - "Snap"
-      - "Spelling"
-      - "Tests"
-      - "markdownlint"
+      - 'AppImage'
+      - 'Prettier'
+      - 'Publish'
+      - 'PyInstaller'
+      - 'QA'
+      - 'Snap'
+      - 'Spelling'
+      - 'Tests'
+      - 'markdownlint'
 permissions: {}

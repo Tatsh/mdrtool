@@ -34,6 +34,7 @@
   def my_function(param1: int, param2: str, param3: bool) -> None:
       pass
   ```
+
 - When a function or method signature does not fit in 100 characters, write its parameters aligned
   vertically without excessive new lines or a trailing comma:
 
@@ -42,6 +43,7 @@
                     param2: int,
                     param3: int) -> None:
   ```
+
 - Calling `subprocess` functions with `shell=True` is highly discouraged.
 - Calling `subprocess.run()` with `check=False` is highly discouraged.
 - Call `zip` with `strict=True`. Otherwise, use alternatives like `itertools.zip_longest()` or

@@ -17,6 +17,8 @@ import shutil
 import socket
 import subprocess as sp
 
+from typing_extensions import override
+
 from .constants import SERVICE_UUIDS
 
 if TYPE_CHECKING:
@@ -138,6 +140,7 @@ class RfcommTransport(Transport):
         self._sock = sock
 
     @classmethod
+    @override
     def connect(cls, address: str, channel: int) -> Self:
         """
         Open an RFCOMM connection.
@@ -159,6 +162,7 @@ class RfcommTransport(Transport):
         return cls(sock)
 
     @classmethod
+    @override
     def discover_channel(cls, address: str) -> tuple[int, int] | None:
         """
         Find the MDR service channel using ``sdptool``.
@@ -191,6 +195,7 @@ class RfcommTransport(Transport):
         return None
 
     @classmethod
+    @override
     def is_available(cls) -> bool:
         """
         Report whether the standard library has ``AF_BLUETOOTH`` support.
@@ -202,10 +207,12 @@ class RfcommTransport(Transport):
         """
         return hasattr(socket, 'AF_BLUETOOTH') and hasattr(socket, 'BTPROTO_RFCOMM')
 
+    @override
     def close(self) -> None:
         """Close the socket."""
         self._sock.close()
 
+    @override
     def recv(self, size: int, timeout: float | None = None) -> bytes:
         """
         Read up to ``size`` bytes from the socket.
@@ -228,6 +235,7 @@ class RfcommTransport(Transport):
         except TimeoutError:
             return b''
 
+    @override
     def send(self, data: bytes) -> None:
         """
         Write all of ``data`` to the socket.

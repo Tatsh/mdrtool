@@ -22,7 +22,6 @@ changed files, not the entire project.
 You must skip any agents that are not relevant to the changed files (e.g. if no Click command files
 changed, skip the click-auditor).
 
-
 ### When Python code is being committed
 
 If any changed files are under `mdrtool/` or `tests/`, run the following
@@ -88,7 +87,7 @@ When all changes are from re-running Wiswa (the project generator) and
 no hand-written code changed, this is a **cruft update**. Indicators:
 
 - Only Wiswa-managed files changed (workflows,
-  `package.json`, `pyproject.toml`,  `.pre-commit-config.yaml`, `.claude/agents/`, `.claude/rules/`,
+  `package.json`, `pyproject.toml`, `.pre-commit-config.yaml`, `.claude/agents/`, `.claude/rules/`,
   `CITATION.cff`, `.vscode/dictionary.txt`, `uv.lock`,
   `.wiswa.jsonnet`, etc.).
 - No files under the primary module or `tests/` changed.
@@ -125,6 +124,7 @@ Closes: #123
 - Use imperative mood: 'add', 'fix', 'update', 'remove', not 'added', 'fixes', 'updated'.
 
 ### Component prefix rules
+
 For Python files, strip the `mdrtool/` prefix and replace `/` with `.` (like module imports).
 
 - Python file `mdrtool/media.py` → `media:`.

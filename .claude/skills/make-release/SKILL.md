@@ -131,7 +131,7 @@ with the changelog.
    - **Wrapping within list items:** Undo changelog hard-wraps inside one bullet: when a list line
      ends with a single newline and the following line continues the same item (for example an
      indented continuation), join them with one space so `- item with long sentence` plus
-     `  line 2` reads as `- item with long sentence line 2`. Do **not** join across a paragraph
+     `line 2` reads as `- item with long sentence line 2`. Do **not** join across a paragraph
      break: leave any run of **two or more consecutive newlines** (`\n\n` or more) unchanged.
    - **Full Changelog line:** After the body, append **one blank line**, then exactly:
      `**Full Changelog**: https://github.com/Tatsh/mdrtool/compare/vPREV...vNEW`

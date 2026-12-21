@@ -27,6 +27,8 @@ def test_backends(runner: CliRunner) -> None:
 
 @pytest.mark.parametrize(('args', 'fragment'), [
     (['eq', 'preset', 'rock', '-n'], '58 00 01 00'),
+    (['eq', 'clear-bass', '3', '--bands', '0 0 0', '--index', '1', '-n'], '58 00 a0 03 05 08 05'),
+    (['eq', 'bands', '1', '0', '-1', '-n'], '58 00 a0 03 06 05 04'),
     (['ncasm', 'nc', '-n'], '68 17 01 01 00 00 00'),
     (['codec', '-n'], '12 02'),
 ])
@@ -67,7 +69,7 @@ def test_firmware_update_force_not_implemented(runner: CliRunner, tmp_path: Path
 
 def test_firmware_fetch_info_with_ids(runner: CliRunner, requests_mock: Mocker) -> None:
     requests_mock.get('https://info.update.sony.net/cat/svc/info/info.xml',
-                      content=b'eaid:ENC0003\r\n\r\nbody')
+                      content=b'eaid:ENC0003' + b'\r\n\r\n' + b'cipherbytes')
     result = runner.invoke(
         main, ['firmware', 'fetch-info', '--category-id', 'cat', '--service-id', 'svc'])
     assert result.exit_code == 0

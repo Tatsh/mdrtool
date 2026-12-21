@@ -90,15 +90,15 @@ Structured files (YAML, TOML, JSON) map directly to top-level keys in
 `.wiswa.jsonnet` with the same key structure. No key renaming or
 transformation is needed.
 
-| File                       | Jsonnet key           |
-| -------------------------- | --------------------- |
-| `pyproject.toml`           | `pyproject+:`         |
-| `package.json`             | `package_json+:`      |
-| `.pre-commit-config.yaml`  | `pre_commit_config+:` |
-| `.readthedocs.yaml`        | `readthedocs+:`       |
-| `CITATION.cff`             | `citation+:`          |
-| `.cz.json`                 | `cz+:`                |
-| `snapcraft.yaml`           | `snapcraft+:`         |
+| File                      | Jsonnet key           |
+| ------------------------- | --------------------- |
+| `pyproject.toml`          | `pyproject+:`         |
+| `package.json`            | `package_json+:`      |
+| `.pre-commit-config.yaml` | `pre_commit_config+:` |
+| `.readthedocs.yaml`       | `readthedocs+:`       |
+| `CITATION.cff`            | `citation+:`          |
+| `.cz.json`                | `cz+:`                |
+| `snapcraft.yaml`          | `snapcraft+:`         |
 
 For example, if `[tool.ruff.lint.pylint]` in `pyproject.toml` changes, the override in
 `.wiswa.jsonnet` is `pyproject+: { tool+: { ruff+: { lint+: { pylint+: { ... } } } } }`.

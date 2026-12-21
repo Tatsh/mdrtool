@@ -57,17 +57,22 @@ def test_info_xml_url() -> None:
     }) == ('https://info.update.sony.net/cat/svc/info/info.xml')
 
 
+def _info_content(header_lines: tuple[bytes, ...], body: bytes) -> bytes:
+    return b'\r\n'.join(header_lines) + b'\r\n\r\n' + body
+
+
 def test_fetch_info_file_splits_header_and_body(requests_mock: Mocker) -> None:
     url = info_xml_url({'category_id': 'cat', 'service_id': 'svc'})
-    requests_mock.get(url, content=b'eaid:ENC0003\r\ndaid:HAS0002\r\n\r\nencryptedbody')
+    requests_mock.get(url,
+                      content=_info_content((b'eaid:ENC0003', b'daid:HAS0002'), b'cipherbytes'))
     info = fetch_info_file(url)
     assert info.encryption == 'AES'
     assert info.digest_algorithm == 'MD5'
-    assert info.body == b'encryptedbody'
+    assert info.body == b'cipherbytes'
 
 
 def test_decrypt_info_xml_not_implemented(requests_mock: Mocker) -> None:
     url = info_xml_url({'category_id': 'cat', 'service_id': 'svc'})
-    requests_mock.get(url, content=b'eaid:ENC0003\r\n\r\nencryptedbody')
+    requests_mock.get(url, content=_info_content((b'eaid:ENC0003',), b'cipherbytes'))
     with pytest.raises(InfoXMLDecryptionError):
         decrypt_info_xml(fetch_info_file(url))

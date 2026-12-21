@@ -1,7 +1,5 @@
 {
-  "contributors": [
-    "Andrew Udvare <audvare@gmail.com>"
-  ],
+  "contributors": ["Andrew Udvare <audvare@gmail.com>"],
   "cspell": {
     "cache": {
       "useCache": true
@@ -16,9 +14,7 @@
       "*": true
     },
     "enableGlobDot": true,
-    "files": [
-      "**"
-    ],
+    "files": ["**"],
     "ignorePaths": [
       "*.1",
       "*.har",
@@ -33,9 +29,7 @@
     "language": "en-GB",
     "languageSettings": [
       {
-        "dictionaries": [
-          "main"
-        ],
+        "dictionaries": ["main"],
         "languageId": "*"
       }
     ],
@@ -52,19 +46,9 @@
     "prettier-plugin-toml": "^4.1.0",
     "pyright": "^1.1.414"
   },
-  "files": [
-    "LICENSE.txt",
-    "README.md",
-    "man/mdrtool.1"
-  ],
+  "files": ["LICENSE.txt", "README.md", "man/mdrtool.1"],
   "homepage": "https://tatsh.github.io/mdrtool/",
-  "keywords": [
-    "bluetooth",
-    "command line",
-    "headphones",
-    "mdr",
-    "sony"
-  ],
+  "keywords": ["bluetooth", "command line", "headphones", "mdr", "sony"],
   "license": "MIT",
   "markdownlint-cli2": {
     "config": {
@@ -72,9 +56,7 @@
         "siblings_only": true
       },
       "MD033": {
-        "allowed_elements": [
-          "kbd"
-        ]
+        "allowed_elements": ["kbd"]
       },
       "default": true,
       "line-length": {
@@ -84,10 +66,7 @@
       }
     },
     "gitignore": true,
-    "globs": [
-      "**/*.md",
-      "**/*.mdc"
-    ],
+    "globs": ["**/*.md", "**/*.mdc"],
     "noBanner": true,
     "showFound": true
   },
@@ -99,18 +78,13 @@
     "jsonRecursiveSort": true,
     "overrides": [
       {
-        "files": [
-          "*.json.dist",
-          "package.json"
-        ],
+        "files": ["*.json.dist", "package.json"],
         "options": {
           "parser": "json"
         }
       },
       {
-        "files": [
-          "*.toml"
-        ],
+        "files": ["*.toml"],
         "options": {
           "singleQuote": false
         }

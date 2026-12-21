@@ -37,6 +37,7 @@ Control Sony MDR ("Tandem") Bluetooth headphones from the command line.
 ```shell
 pip install mdrtool
 ```
+
 ## Usage
 
 Add `-d` to show debug logs.

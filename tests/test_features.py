@@ -2,7 +2,15 @@ from __future__ import annotations
 
 import pytest
 
-from mdrtool.features import CommandError, Request, build, decode_functions, decode_protocol, query
+from mdrtool.features import (
+    CommandError,
+    Request,
+    build,
+    decode_functions,
+    decode_protocol,
+    fill_clear_bass,
+    query,
+)
 
 
 @pytest.mark.parametrize(('req', 'expected'), [
@@ -38,6 +46,29 @@ def test_build_ncasm_ambient_needs_level() -> None:
 def test_build_nc_amb_cycle_unknown_modes() -> None:
     with pytest.raises(CommandError):
         build(Request(feature='nc-amb-button', action='cycle', modes=('nc', 'nc')))
+
+
+def test_fill_clear_bass_reads_from_device() -> None:
+    replies = {
+        bytes((0x50, 0x00, 0x01)): b'\x51\x00\x05\x0b',
+        bytes((0x56, 0x00)): b'\x57\x00\xa0\x03\x05\x05\x05',
+        bytes((0x5a, 0x00)): b'\x5b\x00\x01\x10\x00\x01',
+    }
+    filled = fill_clear_bass(lambda _table, payload: replies[payload],
+                             Request(feature='eq', action='clear-bass', level=3))
+    assert (filled.steps, filled.index, filled.bands) == (0x0b, 0, (0, 0, 0))
+    assert build(filled) == [(1, bytes.fromhex('58 00 a0 03 08 05 05'))]
+
+
+def test_fill_clear_bass_without_band() -> None:
+    replies = {
+        bytes((0x50, 0x00, 0x01)): b'\x51\x00\x05\x0b',
+        bytes((0x56, 0x00)): b'\x57\x00\xa0\x03\x05\x05\x05',
+        bytes((0x5a, 0x00)): b'\x5b\x00\x00',
+    }
+    with pytest.raises(CommandError):
+        fill_clear_bass(lambda _table, payload: replies[payload],
+                        Request(feature='eq', action='clear-bass', level=3))
 
 
 def test_build_toggle_rejects_unknown_action() -> None:

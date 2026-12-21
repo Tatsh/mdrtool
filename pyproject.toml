@@ -3,12 +3,46 @@ build-backend = "hatchling.build"
 requires = ["hatchling"]
 
 [dependency-groups]
-dev = ["commitizen>=4.20.1", "cz-path>=0.0.7", "mypy>=2.4.1", "ruff==0.17.7", "ty>=1.4.0", "types-requests>=2.33.0.20261030", "yapf>=0.43.0"]
-docs = ["autodoc-pydantic>=2.2.0", "doc8>=2.0.0", "enum-tools[sphinx]>=0.13.0", "esbonio>=2.1.0", "restructuredtext-lint>=2.0.2", "sphinx-click>=6.2.0", "sphinx-datatables>=1.0.0", "sphinx-immaterial>=0.13.12", "sphinx>=9.2.0; python_version >= \"3.13\""]
-tests = ["coveralls>=4.1.0", "mock>=5.2.0", "pytest-cov>=7.1.0", "pytest-mock>=3.17.0", "pytest>=9.2.0", "requests-mock>=1.12.1"]
+dev = [
+  "commitizen>=4.20.1",
+  "cz-path>=0.0.7",
+  "mypy>=2.4.1",
+  "ruff==0.17.7",
+  "ty>=1.4.0",
+  "types-requests>=2.33.0.20261030",
+  "yapf>=0.43.0"
+]
+docs = [
+  "autodoc-pydantic>=2.2.0",
+  "doc8>=2.0.0",
+  "enum-tools[sphinx]>=0.13.0",
+  "esbonio>=2.1.0",
+  "restructuredtext-lint>=2.0.2",
+  "sphinx-click>=6.2.0",
+  "sphinx-datatables>=1.0.0",
+  "sphinx-immaterial>=0.13.12",
+  "sphinx>=9.2.0; python_version >= \"3.13\""
+]
+tests = [
+  "coveralls>=4.1.0",
+  "mock>=5.2.0",
+  "pytest-cov>=7.1.0",
+  "pytest-mock>=3.17.0",
+  "pytest>=9.2.0",
+  "requests-mock>=1.12.1"
+]
 
 [project]
-classifiers = ["Development Status :: 4 - Beta", "Intended Audience :: Developers", "Programming Language :: Python", "Programming Language :: Python :: 3.11", "Programming Language :: Python :: 3.12", "Programming Language :: Python :: 3.13", "Programming Language :: Python :: 3.14", "Typing :: Typed"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Programming Language :: Python",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Typing :: Typed"
+]
 dependencies = ["bascom>=0.2.0", "click>=8.5.1", "requests>=2.34.2", "typing-extensions>=4.16.0"]
 description = "Control Sony MDR (\"Tandem\") Bluetooth headphones from the command line."
 keywords = ["bluetooth", "command line", "headphones", "mdr", "sony"]
@@ -35,7 +69,17 @@ repository = "https://github.com/Tatsh/mdrtool"
 name = "cz_path"
 remove_path_prefixes = ["include", "mdrtool", "src"]
 tag_format = "v$version"
-version_files = [".wiswa.jsonnet", "CITATION.cff", "README.md", "docs/badges.rst", "docs/index.rst", "man/mdrtool.1", "mdrtool/__init__.py", "package.json", "snapcraft.yaml"]
+version_files = [
+  ".wiswa.jsonnet",
+  "CITATION.cff",
+  "README.md",
+  "docs/badges.rst",
+  "docs/index.rst",
+  "man/mdrtool.1",
+  "mdrtool/__init__.py",
+  "package.json",
+  "snapcraft.yaml"
+]
 version_provider = "pep621"
 
 [tool.coverage.report]
@@ -105,7 +149,21 @@ quote-style = "single"
 
 [tool.ruff.lint]
 extend-select = ["ALL"]
-ignore = ["any-type", "exception-class-without-error-suffix", "incorrect-blank-line-after-class-docstring", "incorrect-blank-line-before-class-docstring", "missing-copyright-notice", "missing-todo-author", "missing-trailing-comma", "multiline-docstring-summary-on-separate-line", "subprocess-without-shell-equals-true", "suspicious-subprocess-import", "unused-function-parameter", "unused-method-parameter", "unused-static-method-parameter"]
+ignore = [
+  "any-type",
+  "exception-class-without-error-suffix",
+  "incorrect-blank-line-after-class-docstring",
+  "incorrect-blank-line-before-class-docstring",
+  "missing-copyright-notice",
+  "missing-todo-author",
+  "missing-trailing-comma",
+  "multiline-docstring-summary-on-separate-line",
+  "subprocess-without-shell-equals-true",
+  "suspicious-subprocess-import",
+  "unused-function-parameter",
+  "unused-method-parameter",
+  "unused-static-method-parameter"
+]
 preview = true
 
 [tool.ruff.lint.flake8-builtins]
@@ -135,7 +193,7 @@ extend-ignore-names = ["test_*"]
 "mdrtool/main.py" = ["too-many-parameters"]
 "mdrtool/protocol.py" = ["magic-value-comparison"]
 "mdrtool/transport.py" = ["start-process-with-partial-path"]
-"tests/test_protocol.py" = ["no-self-use", "unused-class-method-parameter"]
+"tests/test_protocol.py" = ["unused-class-method-parameter", "unused-self"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "numpy"

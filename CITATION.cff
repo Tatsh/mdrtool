@@ -1,8 +1,8 @@
 authors:
-  - family-names: "Udvare"
-    given-names: "Andrew"
-cff-version: "1.2.0"
-date-released: "2026-12-21"
-message: "If you use this software, please cite it as below."
-title: "mdrtool"
-version: "0.0.0"
+  - family-names: 'Udvare'
+    given-names: 'Andrew'
+cff-version: '1.2.0'
+date-released: '2026-12-21'
+message: 'If you use this software, please cite it as below.'
+title: 'mdrtool'
+version: '0.0.0'

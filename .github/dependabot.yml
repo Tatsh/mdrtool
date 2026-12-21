@@ -1,44 +1,44 @@
 updates:
   - cooldown:
       default-days: 7
-    directory: "/"
+    directory: '/'
     groups:
       development:
-        dependency-type: "development"
+        dependency-type: 'development'
       production:
-        dependency-type: "production"
-    package-ecosystem: "npm"
+        dependency-type: 'production'
+    package-ecosystem: 'npm'
     schedule:
-      interval: "weekly"
+      interval: 'weekly'
   - cooldown:
       default-days: 7
-    directory: "/"
+    directory: '/'
     groups:
       github-actions:
         patterns:
-          - "*"
-    package-ecosystem: "github-actions"
+          - '*'
+    package-ecosystem: 'github-actions'
     schedule:
-      interval: "weekly"
+      interval: 'weekly'
   - cooldown:
       default-days: 7
-    directory: "/"
+    directory: '/'
     groups:
       pre-commit:
         patterns:
-          - "*"
-    package-ecosystem: "pre-commit"
+          - '*'
+    package-ecosystem: 'pre-commit'
     schedule:
-      interval: "weekly"
+      interval: 'weekly'
   - cooldown:
       default-days: 7
-    directory: "/"
+    directory: '/'
     groups:
       development:
-        dependency-type: "development"
+        dependency-type: 'development'
       production:
-        dependency-type: "production"
-    package-ecosystem: "uv"
+        dependency-type: 'production'
+    package-ecosystem: 'uv'
     schedule:
-      interval: "weekly"
+      interval: 'weekly'
 version: 2
