@@ -127,7 +127,8 @@ def race_fota_update(transport: Transport,
     Begin an Airoha RACE firmware transfer, stopping before any flash write.
 
     The read-only inquiry commands are sent and acknowledged. Flash programming is then refused
-    because the documentation does not provide the information needed to do it safely.
+    because the information needed to do it safely lives in native Airoha libraries that are absent
+    from the decompiled app.
 
     Parameters
     ----------
@@ -150,8 +151,9 @@ def race_fota_update(transport: Transport,
     transport.send(_race_encode(_RACE_ID_GET_VERSION))
     _race_recv(transport, buf, _RACE_ID_GET_VERSION)
     msg = ('RACE flash programming is not implemented. The STORAGE_PAGE_PROGRAM (0x0402) CRC-8 '
-           'polynomial and the partition addressing are not documented, and writing flash with '
-           'wrong data could damage the device. The read-only inquiry succeeded.')
+           'and partition addressing live in the native Airoha FOTA libraries, which are absent '
+           'from the decompiled app, so a correct write cannot be derived and a wrong write could '
+           'damage the device. The read-only inquiry succeeded.')
     raise RaceFotaError(msg)
 
 
