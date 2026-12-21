@@ -294,22 +294,22 @@ def tandem_fota_update(link: Link,
     mac = _fota_mac(data, mac_type)
     fw, name = _fota_string(fw_version), _fota_string(file_name)
     link.request(1, b'\x32\x10')
-    _require_ok(_exchange(link, b'\x38\x11\x01', 20.0), command=0x01)
-    start = bytes((0x38, 0x12, 0x03)) + fw + bytes((0x00, 0x01)) + name + bytes(
-        (mac_type_byte, mac_len)) + mac
-    reply = _find(_exchange(link, start, 150.0), 0x39, 0x12)
-    if reply is None or reply[2] != 0x03:
+    _require_result(link.request(1, b'\x38\x11\x01', timeout=20.0), command=0x01)
+    start_cmd = (bytes((0x38, 0x12, 0x03)) + fw + bytes((0x00, 0x01)) + name + bytes(
+        (mac_type_byte, mac_len)) + mac)
+    reply = link.request(1, start_cmd, timeout=150.0)
+    if reply[2] != 0x03:
         msg = 'No START_TRANSFER reply from the headphones.'
         raise TandemFotaError(msg)
-    if reply[3] != 0x00 and reply[3] != _RESULT_FILE_PRESENT:
+    if reply[3] not in {0x00, _RESULT_FILE_PRESENT}:
         raise TandemFotaError(_TANDEM_RESULTS.get(reply[3], f'result {reply[3]:#04x}'))
     if reply[3] != _RESULT_FILE_PRESENT:
         max_packet = int.from_bytes(reply[4:8], 'big')
         _transfer(link, data, int.from_bytes(reply[8:12], 'big'), max_packet, progress)
-    _require_ok(_exchange(link, b'\x38\x11\x04', 20.0), command=0x04)
+    _require_result(link.request(1, b'\x38\x11\x04', timeout=20.0), command=0x04)
     execute = bytes((0x38, 0x13, 0x06)) + fw + bytes((0x01,)) + name
-    reply = _find(_exchange(link, execute, 20.0), 0x39, 0x13)
-    if reply is None or reply[3] != 0x00:
+    reply = link.request(1, execute, timeout=20.0)
+    if reply[3] != 0x00:
         msg = 'EXECUTE_FW_UPDATE was not accepted.'
         raise TandemFotaError(msg)
     return int.from_bytes(reply[4:6], 'big')
@@ -333,21 +333,9 @@ def _fota_string(text: str) -> bytes:
     return bytes((len(encoded),)) + encoded
 
 
-def _exchange(link: Link, payload: bytes, timeout: float) -> list[tuple[int, bytes]]:
-    return [*link.send(1, payload), *link.receive(timeout)]
-
-
-def _find(frames: list[tuple[int, bytes]], opcode: int, type_byte: int) -> bytes | None:
-    for table, rx in frames:
-        if table == 1 and len(rx) >= 2 and rx[0] == opcode and rx[1] == type_byte:
-            return rx
-    return None
-
-
-def _require_ok(frames: list[tuple[int, bytes]], *, command: int) -> None:
-    reply = _find(frames, 0x39, 0x11)
-    if reply is None or reply[2] != command:
-        msg = f'No reply to Tandem FOTA command {command:#04x}.'
+def _require_result(reply: bytes, *, command: int) -> None:
+    if reply[2] != command:
+        msg = f'Unexpected reply to Tandem FOTA command {command:#04x}.'
         raise TandemFotaError(msg)
     if reply[3] != 0x00:
         raise TandemFotaError(_TANDEM_RESULTS.get(reply[3], f'result {reply[3]:#04x}'))

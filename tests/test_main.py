@@ -154,20 +154,15 @@ def test_firmware_tandem_connected(
     transport = make_transport([
         encode(ACK, 1, b''),
         encode(DATA_TYPE[1], 0, b'\x33\x10\x01'),
-        b'',
         encode(ACK, 0, b''),
         encode(DATA_TYPE[1], 1, b'\x39\x11\x01\x00'),
-        b'',
         encode(ACK, 1, b''),
         encode(DATA_TYPE[1], 0, start),
-        b'',
         encode(ACK, 0, b''),
         encode(ACK, 1, b''),
         encode(DATA_TYPE[1], 1, b'\x39\x11\x04\x00'),
-        b'',
         encode(ACK, 0, b''),
         encode(DATA_TYPE[1], 0, execute),
-        b'',
     ])
     _mock_backend(mocker, transport)
     path = tmp_path / 'fw.bin'

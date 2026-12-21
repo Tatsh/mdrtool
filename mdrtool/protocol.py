@@ -163,11 +163,17 @@ class Link:
         TimeoutError
             When no matching reply arrives.
         """
-        want_opcode, want_type = payload[0] + 1, payload[1:2]
-        replies = self.send(table, payload)
-        replies += list(self.receive(timeout))
-        for t, rx in replies:
-            if t == table and rx[:1] == bytes((want_opcode,)) and rx[1:2] == want_type:
+        want = bytes((payload[0] + 1,))
+        want_type = payload[1:2]
+
+        def matches(table_rx: int, rx: bytes) -> bool:
+            return table_rx == table and rx[:1] == want and rx[1:2] == want_type
+
+        for table_rx, rx in self.send(table, payload):
+            if matches(table_rx, rx):
+                return rx
+        for table_rx, rx in self.receive(timeout):
+            if matches(table_rx, rx):
                 return rx
         msg = f'No reply to {payload.hex(" ")}.'
         raise TimeoutError(msg)

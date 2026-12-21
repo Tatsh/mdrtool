@@ -14,6 +14,7 @@ from mdrtool.transport import Transport
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    import socket
 
 if os.getenv('_PYTEST_RAISE', '0') != '0':  # pragma no cover
 
@@ -100,3 +101,47 @@ def make_transport() -> Callable[[list[bytes]], ScriptedTransport]:
         return ScriptedTransport(chunks)
 
     return factory
+
+
+class LoopbackTransport(Transport):
+    """A transport over one end of a real socket pair, for end-to-end tests."""
+    name = 'loopback'
+
+    def __init__(self, sock: socket.socket) -> None:
+        self._sock = sock
+
+    @classmethod
+    @override
+    def connect(cls, address: str, channel: int) -> Self:
+        raise NotImplementedError
+
+    @classmethod
+    @override
+    def discover_channel(cls, address: str) -> tuple[int, int] | None:
+        raise NotImplementedError
+
+    @classmethod
+    @override
+    def is_available(cls) -> bool:
+        return True
+
+    @override
+    def close(self) -> None:
+        self._sock.close()
+
+    @override
+    def recv(self, size: int, timeout: float | None = None) -> bytes:
+        self._sock.settimeout(timeout)
+        try:
+            return self._sock.recv(size)
+        except TimeoutError:
+            return b''
+
+    @override
+    def send(self, data: bytes) -> None:
+        self._sock.sendall(data)
+
+
+@pytest.fixture
+def loopback_transport() -> type[LoopbackTransport]:
+    return LoopbackTransport
