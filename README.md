@@ -85,8 +85,8 @@ mdrtool -a AA:BB:CC:DD:EE:FF firmware update firmware.bin --force --fw-version 1
 ```
 
 Flashing requires `--force` and a `.bin` you supply. Three transfer stacks match the app: `tandem`
-(over the MDR link), `csr` (CSR GAIA), and `mtk` (Airoha RACE). The transfer sequences follow the
-protocol documentation and are **unverified against hardware**, so flashing may damage the device.
-Two steps stop at a documented boundary and report it: `fetch-info --decrypt` does not decrypt the
-`info.xml` body (the keys are in the Sony app), and the `mtk` transfer does not write flash (the
-Airoha page-program CRC and addressing are in native libraries absent from the app).
+(over the MDR link), `csr` (CSR GAIA), and `mtk` (Airoha RACE). All three write firmware. The
+transfer sequences follow the protocol documentation and the public `race-toolkit` packet formats,
+and are **unverified against hardware**, so flashing may damage the device. One step stops at a
+documented boundary and reports it: `fetch-info --decrypt` does not decrypt the `info.xml` body
+because the keys are in the Sony app.

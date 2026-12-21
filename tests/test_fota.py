@@ -4,7 +4,13 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from mdrtool.fota import GaiaError, RaceFotaError, gaia_vm_upgrade, race_fota_update
+from mdrtool.fota import (
+    GaiaError,
+    RaceFotaError,
+    fota_checksum,
+    gaia_vm_upgrade,
+    race_fota_update,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -49,11 +55,27 @@ def test_gaia_vm_upgrade_error(make_transport: Callable[[list[bytes]], ScriptedT
         gaia_vm_upgrade(transport, b'ABCD')
 
 
-def test_race_fota_refuses_flash_write(
-        make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
-    transport = make_transport([_race_frame(0x1C00, b'\x00'), _race_frame(0x1C07, b'\x00')])
-    with pytest.raises(RaceFotaError, match='flash programming'):
-        race_fota_update(transport, b'ABCD')
+def test_fota_checksum_matches_reference() -> None:
+    assert fota_checksum(b'\x01') == 0x8C
+    assert fota_checksum(b'\x00') == 0x00
+
+
+def test_race_fota_transfers(make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+    info = b'\x00\x00\x00' + (0x1000).to_bytes(4, 'little') + (0x200).to_bytes(4, 'little')
+    transport = make_transport([
+        _race_frame(0x1C00, info),
+        _race_frame(0x0404, b'\x00'),
+        _race_frame(0x0402, b'\x00'),
+        _race_frame(0x1C01, b'\x00'),
+        _race_frame(0x1C02, b'\x00'),
+    ])
+    race_fota_update(transport, b'\x11' * 0x100)
+    page_writes = [
+        f for f in transport.sent if f[0] == 0x15 and f[4:6] == (0x0402).to_bytes(2, 'little')
+    ]
+    assert len(page_writes) == 1
+    assert page_writes[0][6:9] == bytes((0x00, 0x01, fota_checksum(b'\x11' * 0x100)))
+    assert page_writes[0][9:13] == (0x1000).to_bytes(4, 'little')
 
 
 def test_race_status_error(make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:

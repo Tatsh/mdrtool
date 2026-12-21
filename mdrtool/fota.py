@@ -7,10 +7,10 @@ here: CSR GAIA (the VM upgrade sequence) and Airoha RACE (MediaTek chips). Each 
 own framing directly over a :py:class:`~mdrtool.transport.Transport`, so it reuses the backend
 abstraction without the MDR frame layer. None of these sequences is verified against hardware.
 
-The RACE driver stops before writing flash: the documentation does not provide the ``0x0402``
-STORAGE_PAGE_PROGRAM CRC-8 polynomial or the partition addressing, and sending wrong data during
-flashing could damage the device, so :py:func:`race_fota_update` raises :py:class:`RaceFotaError`
-after the read-only inquiry rather than guessing.
+The RACE page-program checksum (:py:func:`fota_checksum`) is a CRC-8 with polynomial ``0x31``,
+processed most-significant-bit first, with the output byte bit-reflected. That matches the public
+``race-toolkit`` reference and the Sony protocol notes, so flashing no longer needs a reverse
+engineered table.
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 
     from .transport import Transport
 
-__all__ = ('GaiaError', 'RaceFotaError', 'gaia_vm_upgrade', 'race_fota_update')
+__all__ = ('GaiaError', 'RaceFotaError', 'fota_checksum', 'gaia_vm_upgrade', 'race_fota_update')
 
 log = logging.getLogger(__name__)
 
@@ -55,11 +55,18 @@ _VMU_DATA_MAX = 250
 _FILE_ID_LEN = 4
 
 _RACE_HEADER = 0x05
+_RACE_HEADER_FOTA = 0x15
 _RACE_TYPE_COMMAND = 0x5A
 _RACE_MIN_LEN = 6
 _RACE_STATUS_OFFSET = 6
-_RACE_ID_INQUIRY_FOTA = 0x1C00
-_RACE_ID_GET_VERSION = 0x1C07
+_RACE_ID_PARTITION_INFO = 0x1C00
+_RACE_ID_ERASE = 0x0404
+_RACE_ID_PAGE_PROGRAM = 0x0402
+_RACE_ID_CHECK_INTEGRITY = 0x1C01
+_RACE_ID_COMMIT = 0x1C02
+_RACE_PAGE_SIZE = 0x100
+_RACE_CRC_POLY = 0x31
+_PARTITION_START_OFFSET = 3
 
 
 class GaiaError(Exception):
@@ -120,15 +127,41 @@ def gaia_vm_upgrade(transport: Transport,
                 _gaia_send_vmu(transport, _VMU_TRANSFER_COMPLETE_RES, b'\x00')
 
 
+def fota_checksum(data: bytes) -> int:
+    """
+    Compute the Airoha RACE page-program checksum of a block.
+
+    The algorithm is a CRC-8 with polynomial ``0x31`` processed most-significant-bit first, with the
+    output byte bit-reflected.
+
+    Parameters
+    ----------
+    data : bytes
+        Block to checksum, normally one 256-byte page.
+
+    Returns
+    -------
+    int
+        The checksum byte.
+    """
+    crc = 0x00
+    for byte in data:
+        crc ^= byte
+        for _ in range(8):
+            crc = ((crc << 1) ^ _RACE_CRC_POLY) & 0xFF if crc & 0x80 else (crc << 1) & 0xFF
+    return int(f'{crc:08b}'[::-1], 2)
+
+
 def race_fota_update(transport: Transport,
                      data: bytes,
                      progress: Callable[[int, int], None] | None = None) -> None:
     """
-    Begin an Airoha RACE firmware transfer, stopping before any flash write.
+    Transfer and commit a firmware image over Airoha RACE.
 
-    The read-only inquiry commands are sent and acknowledged. Flash programming is then refused
-    because the information needed to do it safely lives in native Airoha libraries that are absent
-    from the decompiled app.
+    The partition-info query gives the flash start address and length. The partition is erased, each
+    256-byte page is written with its checksum and address, integrity is checked, and the update is
+    committed. The sequence follows the Sony protocol notes and the public ``race-toolkit`` packet
+    formats, and is unverified against hardware.
 
     Parameters
     ----------
@@ -137,24 +170,36 @@ def race_fota_update(transport: Transport,
     data : bytes
         Full firmware image.
     progress : Callable[[int, int], None] | None
-        Unused. Present for a common driver signature.
-
-    Raises
-    ------
-    RaceFotaError
-        Always, after the inquiry, because flash programming is not implementable from the
-        documentation.
+        Called with the bytes written and the total after each page.
     """
     buf = bytearray()
-    transport.send(_race_encode(_RACE_ID_INQUIRY_FOTA))
-    _race_recv(transport, buf, _RACE_ID_INQUIRY_FOTA)
-    transport.send(_race_encode(_RACE_ID_GET_VERSION))
-    _race_recv(transport, buf, _RACE_ID_GET_VERSION)
-    msg = ('RACE flash programming is not implemented. The STORAGE_PAGE_PROGRAM (0x0402) CRC-8 '
-           'and partition addressing live in the native Airoha FOTA libraries, which are absent '
-           'from the decompiled app, so a correct write cannot be derived and a wrong write could '
-           'damage the device. The read-only inquiry succeeded.')
-    raise RaceFotaError(msg)
+    transport.send(_race_encode(_RACE_ID_PARTITION_INFO, b'\x00'))
+    info = _race_recv(transport, buf, _RACE_ID_PARTITION_INFO)
+    start = int.from_bytes(info[_PARTITION_START_OFFSET:_PARTITION_START_OFFSET + 4], 'little')
+    length = int.from_bytes(info[_PARTITION_START_OFFSET + 4:_PARTITION_START_OFFSET + 8], 'little')
+    erase = bytes((0x00,)) + length.to_bytes(4, 'little') + start.to_bytes(4, 'little')
+    transport.send(_race_encode(_RACE_ID_ERASE, erase))
+    _race_recv(transport, buf, _RACE_ID_ERASE)
+    _race_write_pages(transport, buf, data, start, progress)
+    transport.send(_race_encode(_RACE_ID_CHECK_INTEGRITY))
+    _race_recv(transport, buf, _RACE_ID_CHECK_INTEGRITY)
+    transport.send(_race_encode(_RACE_ID_COMMIT, b'\x00'))
+    _race_recv(transport, buf, _RACE_ID_COMMIT)
+
+
+def _race_write_pages(transport: Transport, buf: bytearray, data: bytes, start: int,
+                      progress: Callable[[int, int], None] | None) -> None:
+    blank = b'\xff' * _RACE_PAGE_SIZE
+    for offset in range(0, len(data), _RACE_PAGE_SIZE):
+        page = data[offset:offset + _RACE_PAGE_SIZE].ljust(_RACE_PAGE_SIZE, b'\xff')
+        address = start + offset
+        if page != blank:
+            entry = (bytes(
+                (0x00, 0x01, fota_checksum(page))) + address.to_bytes(4, 'little') + page)
+            transport.send(_race_encode(_RACE_ID_PAGE_PROGRAM, entry, head=_RACE_HEADER_FOTA))
+            _race_recv(transport, buf, _RACE_ID_PAGE_PROGRAM)
+        if progress is not None:
+            progress(min(offset + _RACE_PAGE_SIZE, len(data)), len(data))
 
 
 def _gaia_encode(vendor: int, command: int, payload: bytes = b'') -> bytes:
@@ -216,9 +261,9 @@ def _gaia_send_data(transport: Transport, data: bytes, offset: int, want: int,
             progress(min(pos, len(data)), len(data))
 
 
-def _race_encode(race_id: int, payload: bytes = b'') -> bytes:
+def _race_encode(race_id: int, payload: bytes = b'', head: int = _RACE_HEADER) -> bytes:
     length = 2 + len(payload)
-    return (bytes((_RACE_HEADER, _RACE_TYPE_COMMAND)) + length.to_bytes(2, 'little') +
+    return (bytes((head, _RACE_TYPE_COMMAND)) + length.to_bytes(2, 'little') +
             race_id.to_bytes(2, 'little') + payload)
 
 

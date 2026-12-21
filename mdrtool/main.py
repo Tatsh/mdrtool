@@ -962,8 +962,7 @@ def firmware_update(path: Path, method: str, fw_version: str | None, file_name: 
 
     Three transfer stacks are supported, matching the app: tandem (over the MDR link), csr (CSR GAIA
     VM upgrade), and mtk (Airoha RACE). Every sequence is unverified against hardware, and flashing
-    may permanently damage the device. The mtk path stops before writing flash because the required
-    details are not documented.
+    may permanently damage the device.
 
     Raises
     ------
@@ -1018,9 +1017,9 @@ def _update_service(conn: Connection, data: bytes, method: str) -> None:
     try:
         if method == 'csr':
             gaia_vm_upgrade(transport, data, _transfer_progress)
-            click.echo('\nTransfer complete.')
         else:
             race_fota_update(transport, data, _transfer_progress)
+        click.echo('\nTransfer complete.')
     except (GaiaError, RaceFotaError, TimeoutError) as e:
         raise click.ClickException(str(e)) from e
     finally:
