@@ -40,8 +40,53 @@ pip install mdrtool
 
 ## Usage
 
-Add `-d` to show debug logs.
+`mdrtool` controls Sony MDR ("Tandem") headphones over Bluetooth. It is Linux only, because it uses
+the standard library `AF_BLUETOOTH` socket that a Python built with `USE=bluetooth` provides. Pair
+and connect the headphones with BlueZ first. Add `-d` for debug logs, and `-n` to any command to
+print the frames instead of sending them.
+
+Most commands accept `-a/--address` (the headphones Bluetooth address), `--channel` (skip SDP
+discovery), `--backend` (the Bluetooth backend, default the first available), and `--v1` (force
+protocol v1).
 
 ```shell
-mdrtool
+mdrtool backends                               # list available Bluetooth backends
+mdrtool -a AA:BB:CC:DD:EE:FF info              # protocol info
+mdrtool -a AA:BB:CC:DD:EE:FF battery lr        # battery levels
+mdrtool -a AA:BB:CC:DD:EE:FF ncasm nc          # noise cancelling on
+mdrtool -a AA:BB:CC:DD:EE:FF ncasm ambient --level 10
+mdrtool -a AA:BB:CC:DD:EE:FF eq preset rock
+mdrtool -a AA:BB:CC:DD:EE:FF speak-to-chat on
+mdrtool -a AA:BB:CC:DD:EE:FF multipoint list
+mdrtool -a AA:BB:CC:DD:EE:FF raw 1 f6 0c       # send any payload
 ```
+
+Run `mdrtool --help`, or `mdrtool <group> --help`, for the full command surface (multipoint, speak
+to chat, adaptive sound control, equaliser, voice guidance, the NC/AMB button, auto power off, the
+settings toggles, backup and restore, and more).
+
+### Backends
+
+The Bluetooth transport is pluggable. A backend is a subclass of `mdrtool.transport.Transport`
+registered with `register_backend`; the default `rfcomm` backend uses the standard library socket.
+A new stack (for example a D-Bus or `pybluez` backend) is added without touching the protocol or
+command code.
+
+### Firmware
+
+Firmware commands read the plaintext container header and the update lookup, and can flash a `.bin`
+you provide.
+
+```shell
+mdrtool firmware header firmware.bin           # dump the plaintext container header
+mdrtool -a AA:BB:CC:DD:EE:FF firmware params   # print seg1/seg2 and the info.xml URL
+mdrtool -a AA:BB:CC:DD:EE:FF firmware fetch-info --decrypt
+mdrtool -a AA:BB:CC:DD:EE:FF firmware update firmware.bin --force --fw-version 1.2.3
+```
+
+Flashing requires `--force` and a `.bin` you supply. Three transfer stacks match the app: `tandem`
+(over the MDR link), `csr` (CSR GAIA), and `mtk` (Airoha RACE). The transfer sequences follow the
+protocol documentation and are **unverified against hardware**, so flashing may damage the device.
+Two steps stop at a documented boundary and report it: `fetch-info --decrypt` does not decrypt the
+`info.xml` body (the keys are in the Sony app), and the `mtk` transfer does not write flash (the
+Airoha page-program CRC and addressing are in native libraries absent from the app).
