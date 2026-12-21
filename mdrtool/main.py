@@ -12,7 +12,18 @@ from typing_extensions import override
 import click
 import requests
 
-from .constants import APO, DATA_TYPE, EQ_PRESETS, LANGUAGES, NC_VALUES, PRESETS, SENSITIVITY, ULT
+from .constants import (
+    APO,
+    DATA_TYPE,
+    EQ_PRESETS,
+    GAIA_SERVICE_UUID,
+    LANGUAGES,
+    NC_VALUES,
+    PRESETS,
+    RACE_SERVICE_UUID,
+    SENSITIVITY,
+    ULT,
+)
 from .features import (
     BACKUP_ITEMS,
     TOGGLES,
@@ -34,6 +45,7 @@ from .firmware import (
     read_update_params,
     tandem_fota_update,
 )
+from .fota import GaiaError, RaceFotaError, gaia_vm_upgrade, race_fota_update
 from .protocol import Link, encode
 from .transport import (
     UnknownBackendError,
@@ -45,6 +57,7 @@ from .transport import (
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
+    from .transport import Transport
     from .typing import UpdateParams
 
 __all__ = ('main',)
@@ -930,26 +943,32 @@ def firmware_fetch_info(category_id: str | None, service_id: str | None, inquire
 @click.option('--force',
               is_flag=True,
               help='Required. Acknowledge that flashing may damage the device.')
-@click.option('--fw-version', required=True, help='Firmware version string of the image.')
+@click.option('--method',
+              type=click.Choice(('tandem', 'csr', 'mtk')),
+              default='tandem',
+              help='Transfer stack: tandem (MDR), csr (GAIA), or mtk (RACE).')
+@click.option('--fw-version', help='Firmware version string (required for tandem).')
 @click.option('--file-name', help='File name reported to the device (default: the file basename).')
 @click.option('--mac-type',
               type=click.Choice(('none', 'md5', 'sha1')),
               default='md5',
-              help='Digest algorithm for the message authentication code.')
+              help='Digest algorithm for the tandem message authentication code.')
 @_with_connection
-def firmware_update(path: Path, fw_version: str, file_name: str | None, mac_type: str,
-                    address: str | None, backend: str | None, channel: int | None, *, force: bool,
-                    dry_run: bool, v1: bool, wait: float) -> None:
+def firmware_update(path: Path, method: str, fw_version: str | None, file_name: str | None,
+                    mac_type: str, address: str | None, backend: str | None, channel: int | None, *,
+                    force: bool, dry_run: bool, v1: bool, wait: float) -> None:
     """
-    Flash a firmware .bin you provide over the MDR link (Tandem FOTA). Requires --force.
+    Flash a firmware .bin you provide. Requires --force.
 
-    The transfer sequence is unverified against hardware. Flashing may permanently damage the
-    device.
+    Three transfer stacks are supported, matching the app: tandem (over the MDR link), csr (CSR GAIA
+    VM upgrade), and mtk (Airoha RACE). Every sequence is unverified against hardware, and flashing
+    may permanently damage the device. The mtk path stops before writing flash because the required
+    details are not documented.
 
     Raises
     ------
     click.UsageError
-        When --force is not given.
+        When --force is absent, or --fw-version is absent for the tandem method.
     click.ClickException
         When the file cannot be parsed or the transfer fails.
     """
@@ -964,14 +983,25 @@ def firmware_update(path: Path, fw_version: str, file_name: str | None, mac_type
         raise click.ClickException(str(e)) from e
     conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
     if conn.dry_run:
-        click.echo(f'Would transfer {len(data)} bytes via Tandem FOTA (mac {mac_type}).')
+        click.echo(f'Would transfer {len(data)} bytes via {method} ({len(data)} byte image).')
         return
+    if method == 'tandem':
+        _update_tandem(conn, data, fw_version, file_name or path.name, mac_type)
+    else:
+        _update_service(conn, data, method)
+
+
+def _update_tandem(conn: Connection, data: bytes, fw_version: str | None, file_name: str,
+                   mac_type: str) -> None:
+    if fw_version is None:
+        msg = 'The tandem method needs --fw-version.'
+        raise click.UsageError(msg)
     cast_mac_type = cast('Literal["none", "md5", "sha1"]', mac_type)
     link, _ = _connect(conn)
     try:
         required = tandem_fota_update(link,
                                       data,
-                                      file_name=file_name or path.name,
+                                      file_name=file_name,
                                       fw_version=fw_version,
                                       mac_type=cast_mac_type,
                                       progress=_transfer_progress)
@@ -980,6 +1010,36 @@ def firmware_update(path: Path, fw_version: str, file_name: str | None, mac_type
     finally:
         link.close()
     click.echo(f'\nTransfer complete. The device reports about {required} seconds to install.')
+
+
+def _update_service(conn: Connection, data: bytes, method: str) -> None:
+    uuid = GAIA_SERVICE_UUID if method == 'csr' else RACE_SERVICE_UUID
+    transport = _connect_service(conn, uuid)
+    try:
+        if method == 'csr':
+            gaia_vm_upgrade(transport, data, _transfer_progress)
+            click.echo('\nTransfer complete.')
+        else:
+            race_fota_update(transport, data, _transfer_progress)
+    except (GaiaError, RaceFotaError, TimeoutError) as e:
+        raise click.ClickException(str(e)) from e
+    finally:
+        transport.close()
+
+
+def _connect_service(conn: Connection, uuid: str) -> Transport:
+    chosen = get_backend(conn.backend) if conn.backend else default_backend()
+    channel = conn.channel
+    if channel is None:
+        try:
+            channel = chosen.discover_service_channel(conn.address, uuid)
+        except NotImplementedError as e:
+            msg = f'The {chosen.name} backend cannot discover services. Pass --channel.'
+            raise click.ClickException(msg) from e
+    if channel is None:
+        msg = f'Service {uuid} was not found on {conn.address}. Pass --channel.'
+        raise click.ClickException(msg)
+    return chosen.connect(conn.address, channel)
 
 
 def _transfer_progress(sent: int, total: int) -> None:

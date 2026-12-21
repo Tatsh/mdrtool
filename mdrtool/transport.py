@@ -82,6 +82,33 @@ class Transport(ABC):
         """
 
     @classmethod
+    def discover_service_channel(cls, address: str, uuid: str) -> int | None:
+        """
+        Find the RFCOMM channel of an arbitrary service UUID.
+
+        Backends that cannot discover services leave this unimplemented, and the caller then
+        requires an explicit channel.
+
+        Parameters
+        ----------
+        address : str
+            Device Bluetooth address in ``AA:BB:CC:DD:EE:FF`` form.
+        uuid : str
+            Service UUID to search for.
+
+        Returns
+        -------
+        int | None
+            The RFCOMM channel, or ``None`` when the service is absent.
+
+        Raises
+        ------
+        NotImplementedError
+            When the backend does not support service discovery.
+        """
+        raise NotImplementedError
+
+    @classmethod
     @abstractmethod
     def is_available(cls) -> bool:
         """
@@ -176,6 +203,30 @@ class RfcommTransport(Transport):
         -------
         tuple[int, int] | None
             The RFCOMM channel and protocol version, or ``None`` when no MDR service responds.
+        """
+        for uuid, version in SERVICE_UUIDS:
+            channel = cls.discover_service_channel(address, uuid)
+            if channel is not None:
+                return channel, version
+        return None
+
+    @classmethod
+    @override
+    def discover_service_channel(cls, address: str, uuid: str) -> int | None:
+        """
+        Find the RFCOMM channel of an arbitrary service UUID using ``sdptool``.
+
+        Parameters
+        ----------
+        address : str
+            Device Bluetooth address.
+        uuid : str
+            Service UUID to search for.
+
+        Returns
+        -------
+        int | None
+            The RFCOMM channel, or ``None`` when the service is absent.
 
         Raises
         ------
@@ -185,14 +236,12 @@ class RfcommTransport(Transport):
         if not shutil.which('sdptool'):
             msg = 'sdptool was not found. Install BlueZ, or pass the channel explicitly.'
             raise FileNotFoundError(msg)
-        for uuid, version in SERVICE_UUIDS:
-            out = sp.run(('sdptool', 'search', '--bdaddr', address, uuid),
-                         capture_output=True,
-                         check=False,
-                         text=True).stdout
-            if match := _CHANNEL_RE.search(out):
-                return int(match.group(1)), version
-        return None
+        out = sp.run(('sdptool', 'search', '--bdaddr', address, uuid),
+                     capture_output=True,
+                     check=False,
+                     text=True).stdout
+        match = _CHANNEL_RE.search(out)
+        return int(match.group(1)) if match else None
 
     @classmethod
     @override

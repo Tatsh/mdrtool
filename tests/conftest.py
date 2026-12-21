@@ -92,3 +92,11 @@ def make_link() -> Callable[[list[bytes]], tuple[Link, ScriptedTransport]]:
         return Link(transport), transport
 
     return factory
+
+
+@pytest.fixture
+def make_transport() -> Callable[[list[bytes]], ScriptedTransport]:
+    def factory(chunks: list[bytes]) -> ScriptedTransport:
+        return ScriptedTransport(chunks)
+
+    return factory

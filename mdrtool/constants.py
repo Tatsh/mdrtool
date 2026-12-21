@@ -10,11 +10,11 @@ from __future__ import annotations
 from typing import Final
 
 __all__ = ('ACK', 'APO', 'CHARGING', 'CODECS', 'DATA_TYPE', 'ENABLE', 'END', 'EQ_BAND_INFO',
-           'EQ_PRESETS', 'ESC', 'LANGUAGES', 'LARGE_DATA_MDR', 'MODE_OUT', 'NA_SENSITIVITY',
-           'NCASM_ENUMS', 'NCASM_FIELDS', 'NCASM_V1_FIELDS', 'NC_CYCLES', 'NC_VALUES', 'OFF_ON',
-           'ON_OFF', 'PERI_ACTIONS', 'PERI_RESULT_FT', 'PRESETS', 'RESET_RESULT', 'SENSITIVITY',
-           'SERIES', 'SERVICE_UUIDS', 'START', 'TABLE_OF', 'ULT', 'UPSCALING', 'UPSCALING_STATUS',
-           'V1_ON_OFF', 'VOICE_ASSISTANTS')
+           'EQ_PRESETS', 'ESC', 'GAIA_SERVICE_UUID', 'LANGUAGES', 'LARGE_DATA_MDR', 'MODE_OUT',
+           'NA_SENSITIVITY', 'NCASM_ENUMS', 'NCASM_FIELDS', 'NCASM_V1_FIELDS', 'NC_CYCLES',
+           'NC_VALUES', 'OFF_ON', 'ON_OFF', 'PERI_ACTIONS', 'PERI_RESULT_FT', 'PRESETS',
+           'RACE_SERVICE_UUID', 'RESET_RESULT', 'SENSITIVITY', 'SERIES', 'SERVICE_UUIDS', 'START',
+           'TABLE_OF', 'ULT', 'UPSCALING', 'UPSCALING_STATUS', 'V1_ON_OFF', 'VOICE_ASSISTANTS')
 
 START: Final = 0x3E
 """Start-of-frame marker.
@@ -53,6 +53,16 @@ SERVICE_UUIDS: Final = (('956C7B26-D49A-4BA8-B03F-B17D393CB6E2', 2),
 RFCOMM service UUIDs paired with the protocol generation each selects.
 
 The app tries v2 first. A device advertising both is treated as v2.
+"""
+GAIA_SERVICE_UUID: Final = '7B265B0E-2232-4D45-BEF4-BB8AE62F813D'
+"""RFCOMM service UUID of the CSR GAIA interface, a separate channel from MDR.
+
+:meta hide-value:
+"""
+RACE_SERVICE_UUID: Final = '8901DFA8-5C7E-4D8F-9F0C-C2B70683F5F0'
+"""RFCOMM service UUID of the Airoha RACE interface, a separate channel from MDR.
+
+:meta hide-value:
 """
 
 ON_OFF: Final = {'on': 0x00, 'off': 0x01}
