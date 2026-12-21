@@ -4,13 +4,27 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from mdrtool.constants import ACK, DATA_TYPE
 from mdrtool.main import main
+from mdrtool.protocol import encode
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
 
     from click.testing import CliRunner
+    from pytest_mock import MockerFixture
     from requests_mock import Mocker
+
+    from .conftest import ScriptedTransport
+
+
+def _mock_backend(mocker: MockerFixture, transport: ScriptedTransport) -> None:
+    backend = mocker.Mock()
+    backend.discover_channel.return_value = (3, 2)
+    backend.discover_service_channel.return_value = 3
+    backend.connect.return_value = transport
+    mocker.patch('mdrtool.main.default_backend', return_value=backend)
 
 
 def test_help(runner: CliRunner) -> None:
@@ -113,3 +127,55 @@ def test_firmware_fetch_info_with_ids(runner: CliRunner, requests_mock: Mocker) 
         main, ['firmware', 'fetch-info', '--category-id', 'cat', '--service-id', 'svc'])
     assert result.exit_code == 0
     assert 'encryption: AES' in result.output
+
+
+def test_codec_connected(runner: CliRunner, mocker: MockerFixture,
+                         make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+    transport = make_transport([encode(ACK, 1, b''), encode(DATA_TYPE[1], 0, b'\x13\x02\x02'), b''])
+    _mock_backend(mocker, transport)
+    result = runner.invoke(main, ['codec', '-a', 'AA:BB:CC:DD:EE:FF'])
+    assert result.exit_code == 0
+    assert 'codec AAC' in result.output
+
+
+def test_setting_connected(runner: CliRunner, mocker: MockerFixture,
+                           make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+    transport = make_transport([encode(ACK, 1, b''), b''])
+    _mock_backend(mocker, transport)
+    result = runner.invoke(main, ['ncasm', 'nc', '-a', 'AA:BB:CC:DD:EE:FF'])
+    assert result.exit_code == 0
+
+
+def test_firmware_tandem_connected(
+        runner: CliRunner, mocker: MockerFixture, tmp_path: Path,
+        make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+    start = b'\x39\x12\x03\x00' + (4096).to_bytes(4, 'big') + (0).to_bytes(4, 'big')
+    execute = b'\x39\x13\x06\x00' + (30).to_bytes(2, 'big')
+    transport = make_transport([
+        encode(ACK, 1, b''),
+        encode(DATA_TYPE[1], 0, b'\x33\x10\x01'),
+        b'',
+        encode(ACK, 0, b''),
+        encode(DATA_TYPE[1], 1, b'\x39\x11\x01\x00'),
+        b'',
+        encode(ACK, 1, b''),
+        encode(DATA_TYPE[1], 0, start),
+        b'',
+        encode(ACK, 0, b''),
+        encode(ACK, 1, b''),
+        encode(DATA_TYPE[1], 1, b'\x39\x11\x04\x00'),
+        b'',
+        encode(ACK, 0, b''),
+        encode(DATA_TYPE[1], 0, execute),
+        b'',
+    ])
+    _mock_backend(mocker, transport)
+    path = tmp_path / 'fw.bin'
+    path.write_bytes(bytes(range(32)) + b'\xff' * (0x100 - 32) + b'\x00\x01\x00\x00ABCDEFG')
+    result = runner.invoke(main, [
+        'firmware', 'update',
+        str(path), '-a', 'AA:BB:CC:DD:EE:FF', '--force', '--fw-version', '2.5.1', '--mac-type',
+        'none'
+    ])
+    assert result.exit_code == 0
+    assert 'Transfer complete' in result.output
