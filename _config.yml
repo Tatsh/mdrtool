@@ -1,3 +1,4 @@
 exclude:
   - 'CHANGELOG.md'
+  - 'webbt'
 theme: 'jekyll-theme-hacker'
