@@ -638,6 +638,18 @@ def test_restore_connected(runner: CliRunner, mocker: MockerFixture, tmp_path: P
     assert 'nc-amb-button: restored.' in result.output
 
 
+def test_restore_toggle(runner: CliRunner, mocker: MockerFixture, tmp_path: Path,
+                        make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+    transport = make_transport([encode(ACK, 1, b'')])
+    _mock_backend(mocker, transport)
+    saved = tmp_path / 'backup.json'
+    saved.write_text(json.dumps({'dsee': {'table': 1, 'ret': 'e70100'}}))
+    result = runner.invoke(main, ['restore', str(saved), '-a', 'AA:BB:CC:DD:EE:FF'])
+    assert result.exit_code == 0
+    assert 'dsee: restored.' in result.output
+    assert any(b'\xe8\x01\x00' in frame for frame in transport.sent)
+
+
 def test_firmware_header_malformed(runner: CliRunner, tmp_path: Path) -> None:
     path = tmp_path / 'bad.bin'
     path.write_bytes(b'short')

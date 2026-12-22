@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 
 from mdrtool.features import (
+    BACKUP_ITEMS,
     CommandError,
     Request,
     build,
@@ -299,3 +300,10 @@ def test_more_reply_decoders(req: Request, reply: bytes, idx: int, expected: str
 def test_reply_decoder_errors(req: Request, reply: bytes, idx: int) -> None:
     with pytest.raises(CommandError):
         query(req)[idx][2](reply)
+
+
+def test_backup_items_include_round_trip_toggles() -> None:
+    assert BACKUP_ITEMS['dsee'] == (1, 0xE6, 0x01)
+    assert BACKUP_ITEMS['connection-priority'] == (1, 0xE6, 0x00)
+    assert BACKUP_ITEMS['battery-safe-mode'] == (1, 0x26, 0x0B)
+    assert 'safe-listening' not in BACKUP_ITEMS

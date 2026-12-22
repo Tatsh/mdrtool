@@ -189,16 +189,34 @@ _TOGGLE_RET: dict[str, dict[bytes, str]] = {
     },
 }
 
+
+def _as_bytes(value: int | bytes) -> bytes:
+    return bytes((value,)) if isinstance(value, int) else value
+
+
+def _round_trips(name: str, spec: ToggleSpec) -> bool:
+    set_width = len(_as_bytes(next(iter(spec[2].values()))))
+    ret = _TOGGLE_RET.get(name)
+    return ret is None or len(next(iter(ret))) == set_width
+
+
 BACKUP_ITEMS: dict[str, tuple[int, int, int]] = {
     'speak-to-chat': (1, 0xF6, 0x0C),
     'voice-guidance': (2, 0x46, 0x02),
     'nc-amb-button': (1, 0xF6, 0x03),
+    **{
+        name: (spec[0], spec[1][0] - 2, spec[1][1])
+        for name, (spec, _v1, _doc) in TOGGLES.items() if _round_trips(name, spec)
+    },
 }
-"""GET requests whose reply shape matches the SET, used by backup and restore."""
+"""
+GET requests whose reply shape matches the set, used by backup and restore.
 
+On-off toggles join the three base entries when the read reply has the same value width as the set
+frame. safe-listening is excluded because its reply value is one byte and its set value is two.
 
-def _as_bytes(value: int | bytes) -> bytes:
-    return bytes((value,)) if isinstance(value, int) else value
+:meta hide-value:
+"""
 
 
 def _s8(b: int) -> int:
