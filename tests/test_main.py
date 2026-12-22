@@ -218,9 +218,9 @@ def test_firmware_fetch_info_decrypt_without_key(runner: CliRunner, tmp_path: Pa
 
 
 def test_firmware_fetch_info_dry_run_with_ids(runner: CliRunner) -> None:
-    result = runner.invoke(main, [
-        'firmware', 'fetch-info', '--category-id', 'HP002', '--service-id', 'MDRID295400', '-n'
-    ])
+    result = runner.invoke(
+        main,
+        ['firmware', 'fetch-info', '--category-id', 'HP002', '--service-id', 'MDRID295400', '-n'])
     assert result.exit_code == 0
     assert 'info.xml URL' in result.output
 
