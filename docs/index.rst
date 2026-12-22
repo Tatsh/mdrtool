@@ -14,26 +14,32 @@ Commands
 
 .. only:: html
 
-   API
-   ---
+   .. toctree::
+      :maxdepth: 2
+      :caption: Protocol reference
 
-   .. automodule:: mdrtool.transport
-      :members:
+      transport
+      models
+      multipoint
+      speak-to-chat
+      adaptive-sound-control
+      reset-settings
+      backup-restore
+      voice-guidance
+      nc-amb-button
+      equalizer
+      power-and-common
+      playback-and-audio
+      system-settings
+      firmware-update
+      firmware-container
+      other-groups
+      ble-and-other-transports
+      supported-models
+      opcodes
 
-   .. automodule:: mdrtool.protocol
-      :members:
+   .. toctree::
+      :maxdepth: 1
+      :caption: API
 
-   .. automodule:: mdrtool.features
-      :members:
-
-   .. automodule:: mdrtool.firmware
-      :members:
-
-   .. automodule:: mdrtool.fota
-      :members:
-
-   Indices and tables
-   ==================
-
-   * :ref:`genindex`
-   * :ref:`modindex`
+      api
