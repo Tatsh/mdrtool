@@ -220,6 +220,20 @@ def test_firmware_fetch_info_decrypt(runner: CliRunner) -> None:
     assert 'contents/fw.bin' in result.output
 
 
+def test_firmware_fetch_info_show_xml(runner: CliRunner) -> None:
+    key = bytes(range(16))
+    with niquests_mock.mock() as mock:
+        mock.get(_INFO_URL).respond(content=_encrypted_info_body(_FW_INFO_XML, key))
+        result = runner.invoke(main, [
+            'firmware', 'fetch-info', '--category-id', 'HP002', '--service-id', 'MDRID295400',
+            '--show-xml', '--aes-key',
+            key.hex()
+        ])
+    assert result.exit_code == 0
+    assert _FW_INFO_XML.decode() in result.output
+    assert 'firmware 2.5.1:' not in result.output
+
+
 def test_firmware_fetch_info_decrypt_ids_and_key_from_config(
         runner: CliRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     key = bytes(range(16))

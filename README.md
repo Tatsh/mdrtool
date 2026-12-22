@@ -105,14 +105,16 @@ with a key you supply, and flash firmware.
 mdrtool firmware header firmware.bin           # dump the plaintext container header
 mdrtool firmware params                        # print seg1/seg2 and the info.xml URL
 mdrtool firmware fetch-info --decrypt --aes-key <hex>
+mdrtool firmware fetch-info --show-xml --aes-key <hex>   # print the full decrypted info.xml
 mdrtool firmware update --force --aes-key <hex>   # fetch and flash
 mdrtool firmware update firmware.bin --force --fw-version 1.2.3
 ```
 
 The `info.xml` body is AES (`ENC0003`) or 3DES (`ENC0002`) encrypted, and each cipher uses its own
 key. The keys are not included; supply the matching key with `--aes-key` or `--des3-key` as a hex
-string, or store it in the configuration file. `firmware fetch-info --decrypt` verifies the
-body digest, prints the firmware distribution, and prints the update notice in the current locale.
+string, or store it in the configuration file. `firmware fetch-info --decrypt` verifies the body
+digest, prints the firmware distribution, and prints the update notice in the current locale.
+`--show-xml` decrypts as well and prints the full body, and needs a key.
 
 Flashing requires `--force`. With a `.bin` path the local file is flashed, and `--fw-version` is
 required for the `tandem` method. Without a path the firmware URL is read from the decrypted

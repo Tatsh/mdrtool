@@ -1013,15 +1013,22 @@ def firmware_params(inquired_type: int, address: str | None, backend: str | None
 @click.option('--decrypt',
               is_flag=True,
               help='Decrypt the body with the key and print the firmware distribution.')
+@click.option('--show-xml', is_flag=True, help='Print the full decrypted info.xml body.')
 @_aes_key_option
 @_des3_key_option
 @_with_connection
 def firmware_fetch_info(category_id: str | None, service_id: str | None, inquired_type: int,
                         aes_hex: str | None, des3_hex: str | None, address: str | None,
-                        backend: str | None, channel: int | None, *, decrypt: bool, dry_run: bool,
-                        v1: bool, wait: float) -> None:
-    """Fetch info.xml and print its header, and with --decrypt the firmware distribution."""
-    keys = _resolve_keys(aes_hex, des3_hex) if decrypt else {}
+                        backend: str | None, channel: int | None, *, decrypt: bool, show_xml: bool,
+                        dry_run: bool, v1: bool, wait: float) -> None:
+    """
+    Fetch info.xml and print its header.
+
+    With --decrypt the firmware distribution is printed, and with --show-xml the full decrypted body
+    is printed. Either flag decrypts the body and so needs a key.
+    """
+    want_body = decrypt or show_xml
+    keys = _resolve_keys(aes_hex, des3_hex) if want_body else {}
 
     async def run() -> None:
         params: UpdateParams
@@ -1047,14 +1054,18 @@ def firmware_fetch_info(category_id: str | None, service_id: str | None, inquire
         click.echo(f'encryption: {info.encryption}, digest: {info.digest_algorithm}')
         for name, value in sorted(info.header.items()):
             click.echo(f'  {name}: {value}')
-        if decrypt:
+        if want_body:
             _check_info_key(info, keys)
-            parsed = parse_info_xml(decrypt_info_xml(info, keys, params))
-            distribution = firmware_distribution(parsed)
-            click.echo(f'firmware {distribution.version}: {distribution.uri} '
-                       f'({distribution.size} bytes)')
-            if notice := localized_description(parsed, _current_locale()):
-                click.echo(notice)
+            body = decrypt_info_xml(info, keys, params)
+            if show_xml:
+                click.echo(body.decode('utf-8', 'replace'))
+            if decrypt:
+                parsed = parse_info_xml(body)
+                distribution = firmware_distribution(parsed)
+                click.echo(f'firmware {distribution.version}: {distribution.uri} '
+                           f'({distribution.size} bytes)')
+                if notice := localized_description(parsed, _current_locale()):
+                    click.echo(notice)
 
     _run_async(run())
 
