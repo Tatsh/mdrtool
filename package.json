@@ -1,8 +1,8 @@
 {
   "_wiswa": {
     "commandLine": "wiswa",
-    "lastRun": "2026-12-22T02:09:27Z",
-    "version": "7be5044"
+    "lastRun": "2026-12-22T17:14:04Z",
+    "version": "67a80da"
   },
   "contributors": ["Andrew Udvare <audvare@gmail.com>"],
   "cspell": {
@@ -40,7 +40,7 @@
     ],
     "useGitignore": true
   },
-  "description": "Control Sony MDR (\"Tandem\") Bluetooth headphones from the command line.",
+  "description": "Control Sony headphones from CLI and the web browser.",
   "devDependencies": {
     "@prettier/plugin-xml": "^3.4.2",
     "cspell": "^10.7.0",

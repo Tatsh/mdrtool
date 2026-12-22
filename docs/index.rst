@@ -3,7 +3,7 @@ mdrtool
 
 .. include:: badges.rst
 
-Control Sony MDR ("Tandem") Bluetooth headphones from the command line.
+Control Sony headphones from CLI and the web browser.
 
 Browser app
 -----------

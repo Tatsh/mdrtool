@@ -8,7 +8,7 @@ apps:
 base: 'core24'
 confinement: 'strict'
 contact: 'https://github.com/Tatsh/mdrtool/issues'
-description: 'Control Sony MDR ("Tandem") Bluetooth headphones from the command line.'
+description: 'Control Sony headphones from CLI and the web browser.'
 donation: 'https://buymeacoffee.com/Tatsh'
 grade: 'stable'
 issues: 'https://github.com/Tatsh/mdrtool/issues'
@@ -29,7 +29,7 @@ platforms:
   arm64:
     build-on: 'arm64'
 source-code: 'https://github.com/Tatsh/mdrtool'
-summary: 'Control Sony MDR ("Tandem") Bluetooth headphones from the command line.'
+summary: 'Control Sony headphones from CLI and the web browser.'
 title: 'mdrtool'
 version: '0.0.0'
 website: 'https://tatsh.github.io/mdrtool/'

@@ -42,11 +42,11 @@
 /HANDOFF.md
 /build/
 /dist/
-/webbt/dist/
 /docs/_build/
 /man/_static/
 /mypy-report*/
 /session-recover.yaml
+/webbt/dist/
 __pycache__/
 cobertura.xml
 coverage.xml

@@ -2,7 +2,7 @@ local utils = import 'utils.libjsonnet';
 
 {
   uses_user_defaults: true,
-  description: 'Control Sony MDR ("Tandem") Bluetooth headphones from the command line.',
+  description: 'Control Sony headphones from CLI and the web browser.',
   keywords: ['bluetooth', 'command line', 'headphones', 'mdr', 'sony'],
   project_name: 'mdrtool',
   version: '0.0.0',
@@ -10,6 +10,8 @@ local utils = import 'utils.libjsonnet';
   want_flatpak: true,
   publishing+: { flathub: 'sh.tat.mdrtool' },
   security_policy_supported_versions: { '0.0.x': ':white_check_mark:' },
+  github+: { pages_config+: { exclude+: ['webbt'] } },
+  prettierignore: std.set(super.prettierignore + ['/webbt/dist/']),
   pyproject+: {
     tool+: {
       coverage+: {

@@ -55,7 +55,7 @@ dependencies = [
   "pycryptodome>=4.8.0",
   "typing-extensions>=4.16.0"
 ]
-description = "Control Sony MDR (\"Tandem\") Bluetooth headphones from the command line."
+description = "Control Sony headphones from CLI and the web browser."
 keywords = ["bluetooth", "command line", "headphones", "mdr", "sony"]
 license = "MIT"
 name = "mdrtool"

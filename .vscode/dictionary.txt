@@ -32,6 +32,7 @@ backupfile
 backuprestore
 bascom
 bisto
+blader
 bluetoothctl
 bluez
 bondable
@@ -65,6 +66,7 @@ cpython
 csip
 ctkd
 ctypes
+cutoff
 daid
 dashcam
 dataclasses
@@ -149,7 +151,6 @@ issc
 itertools
 jeepney
 jinja
-jsonnet
 jsonschema
 judgment
 kugou
@@ -281,7 +282,6 @@ sidetone
 signtool
 siri
 snapcore
-snapcraft
 socketpair
 somc
 sonyvoiceassistantcommand
@@ -293,7 +293,6 @@ sptf
 sptfy
 sscp
 statusline
-syft
 systemparamsysteminquiredtype
 tatsh
 testpaths
@@ -335,7 +334,6 @@ wearingstatusdetector
 webbt
 welvi
 wifi
-winget
 wiswa
 wiswa's
 writable

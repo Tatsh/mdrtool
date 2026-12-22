@@ -165,9 +165,9 @@ __metadata:
   linkType: hard
 
 "@cspell/dict-cpp@npm:^7.2.1":
-  version: 7.2.2
-  resolution: "@cspell/dict-cpp@npm:7.2.2"
-  checksum: 10c0/11ecf3ab48b8d28d07358cab00cba8f523e5ece5062b38e672e1fbfa304261f382f21eaa992df54850c3412503fea884b17b722c9ec9dfb23215ab3edc86361e
+  version: 7.2.3
+  resolution: "@cspell/dict-cpp@npm:7.2.3"
+  checksum: 10c0/1d34899dc7e81cb3410df7b76fcaa441f7cc56271e6deffa4cae0bc7207243bff351797a57d6a967f0b42a70e405d48b16baace98db5125599ca5f95f4836e49
   languageName: node
   linkType: hard
 
@@ -186,9 +186,9 @@ __metadata:
   linkType: hard
 
 "@cspell/dict-css@npm:^4.1.2":
-  version: 4.1.3
-  resolution: "@cspell/dict-css@npm:4.1.3"
-  checksum: 10c0/6d934598cbbad77bcdde448d835c5e1fcf3228b5e51ecdd08174d4dfd1f7b05aa3174e9dce8d0b5042764cc0ae7e726dc1a2e93128e3e1f37774c8b2163e0b15
+  version: 4.1.4
+  resolution: "@cspell/dict-css@npm:4.1.4"
+  checksum: 10c0/666b2c6081707572084b889aac2bcbd34d7d6d913f8df9c2d274581036645632f4953c0519ecbe7a967fd9d2a15a122395ce095fe33315bafa7e9eaebd971aaf
   languageName: node
   linkType: hard
 
@@ -207,9 +207,9 @@ __metadata:
   linkType: hard
 
 "@cspell/dict-django@npm:^4.1.7":
-  version: 4.1.7
-  resolution: "@cspell/dict-django@npm:4.1.7"
-  checksum: 10c0/a77f0be1bbd9b004ae15dfb86158b3520dd6e1c525efe72c9cd3e70973d86ec98dc9f464b317151c251ab7111d0a66c74174b6f219123f0fc704f61fd545ffc4
+  version: 4.1.8
+  resolution: "@cspell/dict-django@npm:4.1.8"
+  checksum: 10c0/7d89ecac230a82800f74f06d6ca1be60a9d5aaabc79795fa781931aa5f5fb3c34d96e9400f1df45e1d6d14459c921a86a80e7a40d7c3c89e1b75e72925f97127
   languageName: node
   linkType: hard
 
@@ -221,9 +221,9 @@ __metadata:
   linkType: hard
 
 "@cspell/dict-dotnet@npm:^5.0.15":
-  version: 5.0.16
-  resolution: "@cspell/dict-dotnet@npm:5.0.16"
-  checksum: 10c0/ffbd710b3ea63ba2fded8703cac8b0325784a0e16928e98a8c6348e15988c5bee709e27caeb088bf9b47db1e6db813890281871a33fdbb4cecc986588fbba583
+  version: 5.0.17
+  resolution: "@cspell/dict-dotnet@npm:5.0.17"
+  checksum: 10c0/ebc150dfe872681fb2f9f84c75b7ee94ce846a15ac1d281baff7de8669bb06685f6b035ff3f0ebfa23cc2a897a37df17097bb27ef0cd5844493727d4cf3fe500
   languageName: node
   linkType: hard
 
@@ -235,23 +235,23 @@ __metadata:
   linkType: hard
 
 "@cspell/dict-en-common-misspellings@npm:^2.2.7":
-  version: 2.2.9
-  resolution: "@cspell/dict-en-common-misspellings@npm:2.2.9"
-  checksum: 10c0/65cf7eff18675e66ecca4b692f4c037adb18bc96639abdac8291cf8880270649da3b6b7acb4340ed4d6d34a1af5da026575e6c1652b25ef552d87cf6b5ff29ab
+  version: 2.2.10
+  resolution: "@cspell/dict-en-common-misspellings@npm:2.2.10"
+  checksum: 10c0/85fd53b4c5d19f7297b955e869dcf164c66fc9540d74913196ce1a635613ba9cdf69c613024c19adf2b1b6a2db24a69c748a20df651059c6648104bfcd082a14
   languageName: node
   linkType: hard
 
 "@cspell/dict-en-gb-mit@npm:^3.1.32":
-  version: 3.1.34
-  resolution: "@cspell/dict-en-gb-mit@npm:3.1.34"
-  checksum: 10c0/ffcfa3f18dd2c80166aca6b9e0a272d5635e0e1dba8df57563c2629121defb9847770a00b90dea46c12e16536576753ed01e1ea2a01735ee290ce65a37f9154b
+  version: 3.1.35
+  resolution: "@cspell/dict-en-gb-mit@npm:3.1.35"
+  checksum: 10c0/33a05601f47934e0509734c8219b51b9ec7ba249d93594d9d981ba96f2158c0233f3509efee9c5a064e30f7b4372756a43ddf4e6f054d08a5d5da9d841663286
   languageName: node
   linkType: hard
 
 "@cspell/dict-en_us@npm:^4.4.43":
-  version: 4.4.45
-  resolution: "@cspell/dict-en_us@npm:4.4.45"
-  checksum: 10c0/7e95c81f5be06478e2eda9728a321fc1b4bc0a66e86eb3f086b3e66ec5b20af05069dcbbe79b0c8bbed0e8eb5f9247758eff49c4482621121ee5280baba01d58
+  version: 4.4.46
+  resolution: "@cspell/dict-en_us@npm:4.4.46"
+  checksum: 10c0/ef71689a0e19f400a85cb3d5ac61e204abe89fb7f4e66a9b5c306850e5061646da05b169d1e4d13ad613037907f0822e1ad749847dee79f7a3e1ccc2197796cf
   languageName: node
   linkType: hard
 
@@ -284,23 +284,23 @@ __metadata:
   linkType: hard
 
 "@cspell/dict-fullstack@npm:^3.2.9":
-  version: 3.2.10
-  resolution: "@cspell/dict-fullstack@npm:3.2.10"
-  checksum: 10c0/26b1a4ffbe79c6e96f2dd99d22c48cb22898a91d19f3e1a46297c287066248eb935cc9d381958bfe1913fdb4317348017e7afa9ca112ad640a3a2923d7498386
+  version: 3.2.11
+  resolution: "@cspell/dict-fullstack@npm:3.2.11"
+  checksum: 10c0/a67f82be28608e5967345f027652037d33dc6cd6984ff98b6de8f953f45e729061475ea7069c2824754d43a37379c30f8fdb236fd5b7e5d7f236a923f3187d25
   languageName: node
   linkType: hard
 
 "@cspell/dict-gaming-terms@npm:^1.1.3":
-  version: 1.1.4
-  resolution: "@cspell/dict-gaming-terms@npm:1.1.4"
-  checksum: 10c0/387f21ebe6110253d48c4f44b19c6b78b928ee21eab5fb424cb82f86bcba17900af3182d4348f67886bf411e198dfcecf84e2ed68948f28b5ca98b415385be94
+  version: 1.1.5
+  resolution: "@cspell/dict-gaming-terms@npm:1.1.5"
+  checksum: 10c0/2008888b0cfa0dc7b0c30f1b96f1247c166df095558446de9d096ef1f3737cd5b1158aff6e808fecc3dbc4a8c04d20ca19a0070606b41167eaee209ed8a26a61
   languageName: node
   linkType: hard
 
 "@cspell/dict-git@npm:^3.1.1":
-  version: 3.1.3
-  resolution: "@cspell/dict-git@npm:3.1.3"
-  checksum: 10c0/ea1713b91d0d2385cc5891577750408c7afb0973abdcc07e2b294f9a63b97343e961fc752bc998a64a6522c557a63f9a7c9844ed01a9ad03026e078aa047cf1c
+  version: 3.1.4
+  resolution: "@cspell/dict-git@npm:3.1.4"
+  checksum: 10c0/2d43a7e157bd5e226379c342769eee669c946885cca3a7561b39de299c7dea7e7a0c476e5daeb4d3a006a47cd06c261521866aeef04020af858064ead3fe7325
   languageName: node
   linkType: hard
 
@@ -396,14 +396,14 @@ __metadata:
   linkType: hard
 
 "@cspell/dict-markdown@npm:^2.0.18":
-  version: 2.0.20
-  resolution: "@cspell/dict-markdown@npm:2.0.20"
+  version: 2.0.21
+  resolution: "@cspell/dict-markdown@npm:2.0.21"
   peerDependencies:
-    "@cspell/dict-css": ^4.1.3
+    "@cspell/dict-css": ^4.1.4
     "@cspell/dict-html": ^4.0.17
     "@cspell/dict-html-symbol-entities": ^4.0.6
     "@cspell/dict-typescript": ^3.2.4
-  checksum: 10c0/8c91d5518686f3fc0700150807acde1993037c7cbb21bba41537f288c80c31044c21b31706f33753fe98e56563ff0d8a26747902680884efed928d26ac51cfc4
+  checksum: 10c0/16812cef31823f63525de419ce30d3229066c85d9e3462aca573234b7da87ad06b909c26e7bbca3beee88073489b7c005ca1ffc6056716068b3c5773a32c934f
   languageName: node
   linkType: hard
 
@@ -422,9 +422,9 @@ __metadata:
   linkType: hard
 
 "@cspell/dict-npm@npm:^5.2.59":
-  version: 5.2.61
-  resolution: "@cspell/dict-npm@npm:5.2.61"
-  checksum: 10c0/a1ad718d3e8e7297073c284c2b1acd4f740960417c080bfb2e03cce5cd263d63e0a9d5bcae04773ead9218c350ba4184f4c5f01b80d49a4759fbbc4c2a3d4acd
+  version: 5.2.62
+  resolution: "@cspell/dict-npm@npm:5.2.62"
+  checksum: 10c0/b2ecc56a890260abcb47262fdf400719644635285972e1d0b05069c844527b08215a22e1cd2dd3134420835573de4251179d161ffc5b9f3f32bee47eedcaf31a
   languageName: node
   linkType: hard
 
@@ -494,9 +494,9 @@ __metadata:
   linkType: hard
 
 "@cspell/dict-software-terms@npm:^5.4.11":
-  version: 5.4.14
-  resolution: "@cspell/dict-software-terms@npm:5.4.14"
-  checksum: 10c0/ff556d0016f522f7de5fb684ba11ef35edd84264cb56923f8b372c4d965e5587eb88217455531291a8a0263642ebbc44e4ee8df50d61e1b515c898711beb029d
+  version: 5.4.16
+  resolution: "@cspell/dict-software-terms@npm:5.4.16"
+  checksum: 10c0/dfb3acb68fbb8360b6265213444dcf36cc1d2723cf548053d84c09b7d78fff5533d8dea14ff3d4a325ed894c05fa81f8cbb066e27d0af628116dc18258d6bb93
   languageName: node
   linkType: hard
 
@@ -1306,9 +1306,9 @@ __metadata:
   linkType: hard
 
 "ignore@npm:^7.0.5":
-  version: 7.0.17
-  resolution: "ignore@npm:7.0.17"
-  checksum: 10c0/f2388933dac1c50c95c9b592b478c3c0204f9bfab7f481bb5dbd953f77ce3d22be2483b82e76c784cfed34735d8a362533e4eeaa9e08cdf1bc998ac75bfcdf2e
+  version: 7.0.18
+  resolution: "ignore@npm:7.0.18"
+  checksum: 10c0/7aaf2c46f9cc1f5324025e649dddb523c831ed7b0d24c7559b46e6c44cd950b411d362d443cdc6834987bb0a6574ef44c4bee23b587d55b698cbc69ea37dcfb7
   languageName: node
   linkType: hard
 
