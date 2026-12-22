@@ -1,0 +1,3304 @@
+.\" Man page generated from reStructuredText.
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.in \\n[rst2man-indent\\n[rst2man-indent-level]]u
+..
+.TH "MDRTOOL" "1" "Dec 22, 2026" "0.0.0" "mdrtool"
+.SH NAME
+mdrtool \- mdrtool v0.0.0
+.sp
+Control Sony MDR (\(dqTandem\(dq) Bluetooth headphones from the command line.
+.SH COMMANDS
+.SS mdrtool
+.sp
+Control Sony MDR Bluetooth headphones from the command line.
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool [OPTIONS] COMMAND [ARGS]...
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
+.SS adaptive\-volume
+.sp
+Toggle adaptive\-volume (system\-settings AUTO_VOLUME).
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool adaptive\-volume [OPTIONS] {get|off|on}
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-inquired\-type <inquired_type>
+Inquired type override.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B ACTION
+Required argument
+.UNINDENT
+.SS asc
+.sp
+Start or end an Adaptive Sound Control setting session.
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool asc [OPTIONS] {start|end}
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-inquired\-type <inquired_type>
+SENSE inquired type.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B ACTION
+Required argument
+.UNINDENT
+.SS auto\-power\-off
+.sp
+Set or read the auto power off timer.
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool auto\-power\-off [OPTIONS] {5min|30min|60min|180min|15min|when\-
+                       removed|off|get}
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-last <last>
+Last\-selected time (default: the element, or 30min).
+.INDENT 7.0
+.TP
+.B Options
+5min | 30min | 60min | 180min | 15min
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-inquired\-type <inquired_type>
+Inquired type override.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B ELEMENT
+Required argument
+.UNINDENT
+.SS auto\-standby
+.sp
+Toggle auto\-standby (power\-and\-common v2 POWER table 2).
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool auto\-standby [OPTIONS] {get|off|on}
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-inquired\-type <inquired_type>
+Inquired type override.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B ACTION
+Required argument
+.UNINDENT
+.SS backends
+.sp
+List the Bluetooth backends available in this environment.
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool backends [OPTIONS]
+.EE
+.UNINDENT
+.UNINDENT
+.SS backup
+.sp
+Save supported settings to a JSON file (local, no cloud).
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool backup [OPTIONS] FILE
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B FILE
+Required argument
+.UNINDENT
+.SS battery
+.sp
+Read battery levels.
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool battery [OPTIONS] [single|lr|case]
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-threshold
+Request levels with thresholds (v2).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B WHICH
+Optional argument
+.UNINDENT
+.SS battery\-safe\-mode
+.sp
+Toggle battery\-safe\-mode (power\-and\-common, Battery safe mode (0B)).
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool battery\-safe\-mode [OPTIONS] {get|off|on|stop\-effect}
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-inquired\-type <inquired_type>
+Inquired type override.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B ACTION
+Required argument
+.UNINDENT
+.SS bt\-standby
+.sp
+Toggle bt\-standby (power\-and\-common v2 POWER table 1, BT_STANDBY).
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool bt\-standby [OPTIONS] {get|off|on}
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-inquired\-type <inquired_type>
+Inquired type override.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B ACTION
+Required argument
+.UNINDENT
+.SS caring\-charge
+.sp
+Toggle caring\-charge (power\-and\-common v2 POWER table 1).
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool caring\-charge [OPTIONS] {get|off|on}
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-inquired\-type <inquired_type>
+Inquired type override.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B ACTION
+Required argument
+.UNINDENT
+.SS caring\-charge\-threshold
+.sp
+Toggle caring\-charge\-threshold (power\-and\-common v2 POWER table 2, CARING_CHARGE_WITH_THRESHOLD).
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool caring\-charge\-threshold [OPTIONS] {get|off|on}
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-inquired\-type <inquired_type>
+Inquired type override.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B ACTION
+Required argument
+.UNINDENT
+.SS codec
+.sp
+Read the current codec.
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool codec [OPTIONS]
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.SS connection\-priority
+.sp
+Toggle connection\-priority (playback\-and\-audio AUDIO CONNECTION_MODE (PriorMode)).
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool connection\-priority [OPTIONS] {connection|get|low\-latency|sound}
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-inquired\-type <inquired_type>
+Inquired type override.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B ACTION
+Required argument
+.UNINDENT
+.SS device\-info
+.sp
+Read model, firmware version, series, or announced functions.
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool device\-info [OPTIONS] {model|fw|series|display\-fw|functions}
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B ACTION
+Required argument
+.UNINDENT
+.SS dsee
+.sp
+Toggle dsee (playback\-and\-audio AUDIO UPSCALING (v2 type 01 or 0B, v1 type 02)).
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool dsee [OPTIONS] {auto|get|off}
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-inquired\-type <inquired_type>
+Inquired type override.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B ACTION
+Required argument
+.UNINDENT
+.SS dsee\-indicator
+.sp
+Read the DSEE upscaling effect state.
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool dsee\-indicator [OPTIONS]
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.SS eq
+.sp
+Equaliser presets, bands, and sound effects.
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool eq [OPTIONS] COMMAND [ARGS]...
+.EE
+.UNINDENT
+.UNINDENT
+.SS bands
+.sp
+Set band levels, as displayed values.
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool eq bands [OPTIONS] LEVELS...
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-inquired\-type <inquired_type>
+EqEbbInquiredType override.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-steps <steps>
+Level steps from eq get.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-ult <ult>
+Types 03 and 05.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-preset <preset>
+Preset edited.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B LEVELS
+Required argument(s)
+.UNINDENT
+.SS clear\-bass
+.sp
+Set the Clear Bass band level.
+.sp
+With both \-\-bands and \-\-index, the message is built directly. Otherwise the band levels and the
+Clear Bass position are read from the headphones first.
+.SS Raises
+.INDENT 0.0
+.TP
+.B click.UsageError
+When \-\-dry\-run is given without both \-\-bands and \-\-index.
+.UNINDENT
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool eq clear\-bass [OPTIONS] LEVEL
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-bands <bands>
+Current displayed band levels, comma or space separated. Read when omitted.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-index <index>
+Position of the Clear Bass band. Read when omitted.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-inquired\-type <inquired_type>
+EqEbbInquiredType override.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-steps <steps>
+Level steps from eq get.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-preset <preset>
+Preset edited.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B LEVEL
+Required argument
+.UNINDENT
+.SS ebb
+.sp
+Set the EBB bass level (signed).
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool eq ebb [OPTIONS] LEVEL
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-inquired\-type <inquired_type>
+EqEbbInquiredType override.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B LEVEL
+Required argument
+.UNINDENT
+.SS get
+.sp
+Read capability, the current preset, levels, and band frequencies.
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool eq get [OPTIONS]
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-inquired\-type <inquired_type>
+EqEbbInquiredType override.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-language <language>
+Language of preset names.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.SS preset
+.sp
+Select an equaliser preset.
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool eq preset [OPTIONS] PRESET
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-inquired\-type <inquired_type>
+EqEbbInquiredType override.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-ult <ult>
+Types 03 and 05: off, ult1, or ult2.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B PRESET
+Required argument
+.UNINDENT
+.SS firmware
+.sp
+Firmware container and update\-lookup commands.
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool firmware [OPTIONS] COMMAND [ARGS]...
+.EE
+.UNINDENT
+.UNINDENT
+.SS fetch\-info
+.sp
+Fetch info.xml and print its header. Decryption of the body is not implemented.
+.SS Raises
+.INDENT 0.0
+.TP
+.B click.ClickException
+When the request for info.xml fails.
+.TP
+.B click.exceptions.Exit
+With code 2 when \-\-decrypt is given, because decryption is not implemented.
+.UNINDENT
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool firmware fetch\-info [OPTIONS]
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-category\-id <category_id>
+Category identifier (seg1), to skip reading it from a device.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-service\-id <service_id>
+Service identifier (seg2), to skip reading it from a device.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-inquired\-type <inquired_type>
+UpdtInquiredType to request (default 0x10, Tandem FOTA).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-decrypt
+Attempt to decrypt the body (not implemented).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.SS header
+.sp
+Print the plaintext header of a firmware .bin file.
+.SS Raises
+.INDENT 0.0
+.TP
+.B click.ClickException
+When the file cannot be parsed as a firmware container.
+.UNINDENT
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool firmware header [OPTIONS] PATH
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B PATH
+Required argument
+.UNINDENT
+.SS params
+.sp
+Read the firmware\-update parameters and print the info.xml URL.
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool firmware params [OPTIONS]
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-inquired\-type <inquired_type>
+UpdtInquiredType to request (default 0x10, Tandem FOTA).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.SS update
+.sp
+Flash a firmware .bin you provide. Requires \-\-force.
+.sp
+Three transfer stacks are supported, matching the app: tandem (over the MDR link), csr (CSR GAIA
+VM upgrade), and mtk (Airoha RACE). Every sequence is unverified against hardware, and flashing
+may permanently damage the device.
+.SS Raises
+.INDENT 0.0
+.TP
+.B click.UsageError
+When \-\-force is absent, or \-\-fw\-version is absent for the tandem method.
+.TP
+.B click.ClickException
+When the file cannot be parsed or the transfer fails.
+.UNINDENT
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool firmware update [OPTIONS] PATH
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-force
+Required. Acknowledge that flashing may damage the device.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-method <method>
+Transfer stack: tandem (MDR), csr (GAIA), or mtk (RACE).
+.INDENT 7.0
+.TP
+.B Options
+tandem | csr | mtk
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-fw\-version <fw_version>
+Firmware version string (required for tandem).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-file\-name <file_name>
+File name reported to the device (default: the file basename).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-mac\-type <mac_type>
+Digest algorithm for the tandem message authentication code.
+.INDENT 7.0
+.TP
+.B Options
+none | md5 | sha1
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B PATH
+Required argument
+.UNINDENT
+.SS head\-gestures
+.sp
+Toggle head\-gestures (system\-settings HEAD_GESTURE_ON_OFF).
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool head\-gestures [OPTIONS] {get|off|on}
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-inquired\-type <inquired_type>
+Inquired type override.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B ACTION
+Required argument
+.UNINDENT
+.SS info
+.sp
+Read protocol info (CONNECT_GET_PROTOCOL_INFO).
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool info [OPTIONS]
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.SS multipoint
+.sp
+Multipoint paired\-device management.
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool multipoint [OPTIONS] COMMAND [ARGS]...
+.EE
+.UNINDENT
+.UNINDENT
+.SS caps
+.sp
+Read the maximum paired and connected device counts.
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool multipoint caps [OPTIONS]
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-inquired\-type <inquired_type>
+Device\-list type.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.SS connect
+.sp
+Connect a paired source device.
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool multipoint connect [OPTIONS] TARGET
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-inquired\-type <inquired_type>
+Device\-list type.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B TARGET
+Required argument
+.UNINDENT
+.SS disconnect
+.sp
+Disconnect a paired source device.
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool multipoint disconnect [OPTIONS] TARGET
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-inquired\-type <inquired_type>
+Device\-list type.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B TARGET
+Required argument
+.UNINDENT
+.SS handover
+.sp
+Turn music hand\-over between sources on or off.
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool multipoint handover [OPTIONS] {on|off}
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B STATE
+Required argument
+.UNINDENT
+.SS list
+.sp
+List paired devices, slots, and names.
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool multipoint list [OPTIONS]
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-inquired\-type <inquired_type>
+Device\-list type.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.SS pairing
+.sp
+Turn pairing mode on or off.
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool multipoint pairing [OPTIONS] {on|off}
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-inquired\-type <inquired_type>
+Device\-list type.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B STATE
+Required argument
+.UNINDENT
+.SS switch
+.sp
+Switch a paired source device.
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool multipoint switch [OPTIONS] TARGET
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-inquired\-type <inquired_type>
+Device\-list type.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B TARGET
+Required argument
+.UNINDENT
+.SS unpair
+.sp
+Unpair a paired source device.
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool multipoint unpair [OPTIONS] TARGET
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-inquired\-type <inquired_type>
+Device\-list type.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B TARGET
+Required argument
+.UNINDENT
+.SS nc\-amb\-button
+.sp
+Manage assignable NC/AMB button actions.
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool nc\-amb\-button [OPTIONS] COMMAND [ARGS]...
+.EE
+.UNINDENT
+.UNINDENT
+.SS cycle
+.sp
+Set the modes the NC/AMB key cycles through (v2).
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool nc\-amb\-button cycle [OPTIONS] {nc|ncss|ambient|off}...
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-preset <preset>
+The key preset.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-gesture <gesture>
+Action whose function is the cycle.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B MODES
+Required argument(s)
+.UNINDENT
+.SS functions
+.sp
+Read the key functions (SYSTEM_GET_EXT_PARAM).
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool nc\-amb\-button functions [OPTIONS]
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.SS get
+.sp
+Read the assigned key presets.
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool nc\-amb\-button get [OPTIONS]
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.SS set
+.sp
+Assign one preset per assignable key, in device order.
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool nc\-amb\-button set [OPTIONS] PRESETS...
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B PRESETS
+Required argument(s)
+.UNINDENT
+.SS ncasm
+.sp
+Noise cancelling and ambient sound (NCASM).
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool ncasm [OPTIONS] {nc|ambient|off|get|caps}
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-inquired\-type <inquired_type>
+NcAsmInquiredType override.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-level <level>
+Ambient level (range from ncasm caps).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-voice
+Voice focus (ASM mode VOICE).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-nc\-value <nc_value>
+Noise\-cancelling value.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B STATE
+Required argument
+.UNINDENT
+.SS pause\-when\-removed
+.sp
+Toggle pause\-when\-removed (system\-settings CONTROL_BY_WEARING (v2 type 01, v1 type 03)).
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool pause\-when\-removed [OPTIONS] {get|off|on}
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-inquired\-type <inquired_type>
+Inquired type override.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B ACTION
+Required argument
+.UNINDENT
+.SS power\-off
+.sp
+Turn the headphones off.
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool power\-off [OPTIONS]
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.SS power\-saving
+.sp
+Toggle power\-saving (power\-and\-common POWER_SAVE_MODE (v2 POWER 06, v1 SYSTEM 02)).
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool power\-saving [OPTIONS] {get|off|on}
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-inquired\-type <inquired_type>
+Inquired type override.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B ACTION
+Required argument
+.UNINDENT
+.SS raw
+.sp
+Send any payload. Bytes are hexadecimal, for example f6 0c.
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool raw [OPTIONS] {1|2} PAYLOAD...
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B TABLE
+Required argument
+.UNINDENT
+.INDENT 0.0
+.TP
+.B PAYLOAD
+Required argument(s)
+.UNINDENT
+.SS reset
+.sp
+Reset settings, or factory reset with \-\-factory.
+.SS Raises
+.INDENT 0.0
+.TP
+.B click.UsageError
+When neither \-\-yes nor \-\-dry\-run is given.
+.UNINDENT
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool reset [OPTIONS]
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-factory
+Factory reset that also clears pairings.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-yes
+Confirm the reset.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.SS restore
+.sp
+Restore settings from a JSON file produced by backup.
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool restore [OPTIONS] FILE
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B FILE
+Required argument
+.UNINDENT
+.SS safe\-listening
+.sp
+Toggle safe\-listening (other\-groups SAFE_LISTENING (logging types 00\-03, default 00 HBS_1)).
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool safe\-listening [OPTIONS] {get|off|on|preview}
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-inquired\-type <inquired_type>
+Inquired type override.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B ACTION
+Required argument
+.UNINDENT
+.SS speak\-to\-chat
+.sp
+Control speak\-to\-chat (SMART_TALKING_MODE).
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool speak\-to\-chat [OPTIONS] {on|off|get|detail|detail\-get}
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-preview <preview>
+Preview mode for on and off.
+.INDENT 7.0
+.TP
+.B Options
+on | off
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-inquired\-type <inquired_type>
+Inquired type override.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-sensitivity <sensitivity>
+Detail: auto, high, or low.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-mode\-out <mode_out>
+Detail: fast, mid, slow, or none.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-voice\-focus <voice_focus>
+Detail: type 1 and v1 only.
+.INDENT 7.0
+.TP
+.B Options
+on | off
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B ACTION
+Required argument
+.UNINDENT
+.SS stamina
+.sp
+Toggle stamina (power\-and\-common v2 POWER table 1, STAMINA).
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool stamina [OPTIONS] {get|off|on}
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-inquired\-type <inquired_type>
+Inquired type override.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B ACTION
+Required argument
+.UNINDENT
+.SS touch\-backlight\-auto\-off
+.sp
+Toggle touch\-backlight\-auto\-off (power\-and\-common, AUTOMATIC_TOUCH_PANEL_BACKLIGHT_TURN_OFF).
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool touch\-backlight\-auto\-off [OPTIONS] {get|off|on}
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-inquired\-type <inquired_type>
+Inquired type override.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B ACTION
+Required argument
+.UNINDENT
+.SS vibrator
+.sp
+Toggle vibrator (system\-settings VIBRATOR).
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool vibrator [OPTIONS] {get|off|on}
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-inquired\-type <inquired_type>
+Inquired type override.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B ACTION
+Required argument
+.UNINDENT
+.SS voice\-assistant
+.sp
+Toggle voice\-assistant (system\-settings VOICE_ASSISTANT_SETTINGS).
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool voice\-assistant [OPTIONS] {amazon_alexa|get|google_assistant|no_functi
+                        on|sony_voice_assistant|tencent_xiaowei|voice_recognit
+                        ion}
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-inquired\-type <inquired_type>
+Inquired type override.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B ACTION
+Required argument
+.UNINDENT
+.SS voice\-guidance
+.sp
+Voice guidance on, off, volume, and language.
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool voice\-guidance [OPTIONS] COMMAND [ARGS]...
+.EE
+.UNINDENT
+.UNINDENT
+.SS language
+.sp
+Set the voice\-guidance language.
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool voice\-guidance language [OPTIONS] LANGUAGE
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B LANGUAGE
+Required argument
+.UNINDENT
+.SS set
+.sp
+Turn voice guidance on or off, or read its state.
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool voice\-guidance set [OPTIONS] {on|off|get}
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-inquired\-type <inquired_type>
+Inquired type override.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B ACTION
+Required argument
+.UNINDENT
+.SS volume
+.sp
+Set the voice\-guidance volume, within \-2 to +2.
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool voice\-guidance volume [OPTIONS] LEVEL
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-feedback <feedback>
+Play a sample at the new level.
+.INDENT 7.0
+.TP
+.B Options
+on | off
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-inquired\-type <inquired_type>
+Inquired type override (0x20 or 0x21).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B LEVEL
+Required argument
+.UNINDENT
+.SS wake\-word
+.sp
+Toggle wake\-word (system\-settings VOICE_ASSISTANT_WAKE_WORD).
+.sp
+Usage
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mdrtool wake\-word [OPTIONS] {get|off|on}
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-\-inquired\-type <inquired_type>
+Inquired type override.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a, \-\-address <address>
+Headphones Bluetooth address.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-backend <backend>
+Bluetooth backend name (default: first available).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-channel <channel>
+RFCOMM channel (default: discover with SDP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-dry\-run
+Print the frames instead of sending them.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-v1
+Use protocol v1 message forms.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-wait <wait>
+Seconds to collect replies after a command.
+.UNINDENT
+.sp
+Arguments
+.INDENT 0.0
+.TP
+.B ACTION
+Required argument
+.UNINDENT
+.SH AUTHOR
+Andrew Udvare <audvare@gmail.com>
+.SH COPYRIGHT
+2026
+.\" Generated by docutils manpage writer.
+.

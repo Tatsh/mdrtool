@@ -14,10 +14,26 @@ Commands
 
 .. only:: html
 
-   .. automodule:: mdrtool.utils
+   API
+   ---
+
+   .. automodule:: mdrtool.transport
+      :members:
+
+   .. automodule:: mdrtool.protocol
+      :members:
+
+   .. automodule:: mdrtool.features
+      :members:
+
+   .. automodule:: mdrtool.firmware
+      :members:
+
+   .. automodule:: mdrtool.fota
       :members:
 
    Indices and tables
    ==================
+
    * :ref:`genindex`
    * :ref:`modindex`
