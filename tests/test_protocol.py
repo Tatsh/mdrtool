@@ -6,7 +6,16 @@ from typing_extensions import override
 import pytest
 
 from mdrtool.constants import ACK, DATA_TYPE
-from mdrtool.protocol import FrameError, Link, decode, encode
+from mdrtool.protocol import (
+    AckReceived,
+    Connection,
+    DataReceived,
+    FrameBuffer,
+    FrameError,
+    Link,
+    decode,
+    encode,
+)
 from mdrtool.transport import Transport
 
 if TYPE_CHECKING:
@@ -82,3 +91,46 @@ def test_link_request_times_out() -> None:
     transport = _FakeTransport([encode(ACK, 1, b'')])
     with pytest.raises(TimeoutError):
         Link(transport).request(1, b'\x12\x02')
+
+
+def test_frame_buffer_reassembles_split_frame() -> None:
+    frame = encode(DATA_TYPE[1], 0, b'\x13\x02\x02')
+    buffer = FrameBuffer()
+    assert buffer.feed(frame[:3]) == []
+    assert buffer.feed(frame[3:]) == [(DATA_TYPE[1], 0, b'\x13\x02\x02')]
+
+
+def test_connection_sans_io_round_trip() -> None:
+    connection = Connection()
+    assert decode(connection.frame(1, b'\x12\x02')) == (DATA_TYPE[1], 0, b'\x12\x02')
+    connection.receive_data(encode(ACK, 1, b''))
+    ack_event = connection.next_event()
+    assert isinstance(ack_event, AckReceived)
+    assert ack_event.seq == 1
+    assert connection.sequence == 1
+    assert connection.next_event() is None
+    connection.receive_data(encode(DATA_TYPE[1], 0, b'\x13\x02\x02'))
+    data_event = connection.next_event()
+    assert isinstance(data_event, DataReceived)
+    assert (data_event.table, data_event.payload) == (1, b'\x13\x02\x02')
+    assert decode(data_event.ack)[0] == ACK
+    assert not data_event.duplicate
+
+
+def test_connection_marks_duplicate_sequence() -> None:
+    connection = Connection()
+    connection.receive_data(encode(DATA_TYPE[1], 0, b'\x13\x02\x02'))
+    connection.receive_data(encode(DATA_TYPE[1], 0, b'\x13\x02\x02'))
+    first, second = connection.next_event(), connection.next_event()
+    assert isinstance(first, DataReceived)
+    assert isinstance(second, DataReceived)
+    assert not first.duplicate
+    assert second.duplicate
+
+
+def test_connection_queues_both_events_from_one_chunk() -> None:
+    connection = Connection()
+    connection.receive_data(encode(ACK, 1, b'') + encode(DATA_TYPE[1], 0, b'\x13\x02\x02'))
+    assert isinstance(connection.next_event(), AckReceived)
+    assert isinstance(connection.next_event(), DataReceived)
+    assert connection.next_event() is None

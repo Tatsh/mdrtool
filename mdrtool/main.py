@@ -49,6 +49,7 @@ from .fota import GaiaError, RaceFotaError, gaia_vm_upgrade, race_fota_update
 from .protocol import Link, encode
 from .transport import (
     UnknownBackendError,
+    UnsupportedPlatform,
     available_backends,
     default_backend,
     get_backend,
@@ -163,8 +164,15 @@ def _bytes_or_names(
     return convert
 
 
+def _select_backend(name: str | None) -> type[Transport]:
+    try:
+        return get_backend(name) if name else default_backend()
+    except (UnknownBackendError, UnsupportedPlatform) as e:
+        raise click.ClickException(str(e)) from e
+
+
 def _connect(conn: Connection) -> tuple[Link, int]:
-    backend = get_backend(conn.backend) if conn.backend else default_backend()
+    backend = _select_backend(conn.backend)
     channel, version = conn.channel, 2
     if channel is None:
         found = backend.discover_channel(conn.address)
@@ -208,7 +216,8 @@ def _print_dry_run(req: Request) -> None:
 def _run(conn: Connection, req: Request) -> None:
     try:
         _execute(conn, req)
-    except (CommandError, MalformedContainerError, UnknownBackendError, FileNotFoundError) as e:
+    except (CommandError, MalformedContainerError, UnknownBackendError, UnsupportedPlatform,
+            FileNotFoundError) as e:
         raise click.ClickException(str(e)) from e
 
 
@@ -1027,7 +1036,7 @@ def _update_service(conn: Connection, data: bytes, method: str) -> None:
 
 
 def _connect_service(conn: Connection, uuid: str) -> Transport:
-    chosen = get_backend(conn.backend) if conn.backend else default_backend()
+    chosen = _select_backend(conn.backend)
     channel = conn.channel
     if channel is None:
         try:

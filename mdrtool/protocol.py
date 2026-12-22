@@ -1,14 +1,16 @@
 """
-Frame codec and the stop-and-wait link layer.
+Frame codec, the sans-I/O protocol state machine, and the stop-and-wait link.
 
-The wire format, escaping, and acknowledgement handshake follow the transport documentation of the
-``sony-headphones-protocol`` project. :py:class:`Link` drives one
-:py:class:`~mdrtool.transport.Transport` connection: it sends a payload, waits for the
-acknowledgement, and acknowledges every data frame it receives.
+The layering follows the sans-I/O pattern. :py:func:`encode`, :py:func:`decode`,
+:py:class:`FrameBuffer`, and :py:class:`Connection` are pure: they move bytes in and bytes out and
+perform no I/O, so they can be driven over any transport or tested on their own. :py:class:`Link` is
+the with-I/O bridge: it owns a :py:class:`~mdrtool.transport.Transport`, feeds its bytes to a
+:py:class:`Connection`, and implements the stop-and-wait acknowledgement handshake.
 """
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from collections import deque
+from typing import TYPE_CHECKING, NamedTuple
 import logging
 
 from .constants import ACK, DATA_TYPE, END, ESC, START, TABLE_OF
@@ -18,11 +20,13 @@ if TYPE_CHECKING:
 
     from .transport import Transport
 
-__all__ = ('FrameError', 'Link', 'ProtocolError', 'decode', 'encode')
+__all__ = ('AckReceived', 'Connection', 'DataReceived', 'FrameBuffer', 'FrameError', 'Link',
+           'ProtocolError', 'decode', 'encode')
 
 log = logging.getLogger(__name__)
 _ESCAPED = (START, END, ESC)
 _HEADER_LEN = 7
+_MIN_FRAME_LEN = 9
 
 
 class ProtocolError(Exception):
@@ -31,6 +35,26 @@ class ProtocolError(Exception):
 
 class FrameError(ProtocolError):
     """Raised when a received frame cannot be decoded."""
+
+
+class AckReceived(NamedTuple):
+    """An acknowledgement frame was received."""
+
+    seq: int
+    """Sequence number the acknowledgement carried."""
+
+
+class DataReceived(NamedTuple):
+    """A data frame was received."""
+
+    table: int
+    """Command table the frame arrived on."""
+    payload: bytes
+    """Frame payload."""
+    ack: bytes
+    """Acknowledgement frame to transmit in reply."""
+    duplicate: bool
+    """Whether this repeats the previous frame's sequence number."""
 
 
 def encode(data_type: int, seq: int, payload: bytes) -> bytes:
@@ -80,7 +104,7 @@ def decode(frame: bytes) -> tuple[int, int, bytes]:
         When the markers are absent, the checksum is wrong, or the length field disagrees with the
         payload length.
     """
-    if len(frame) < 9 or frame[0] != START or frame[-1] != END:
+    if len(frame) < _MIN_FRAME_LEN or frame[0] != START or frame[-1] != END:
         msg = 'Frame markers are missing.'
         raise FrameError(msg)
     body, it = bytearray(), iter(frame[1:-1])
@@ -95,9 +119,122 @@ def decode(frame: bytes) -> tuple[int, int, bytes]:
     return body[0], body[1], bytes(body[6:-1])
 
 
+class FrameBuffer:
+    """
+    Reassembles frames from a byte stream.
+
+    This is sans-I/O: feed it the bytes read from somewhere and it returns the frames that have
+    arrived so far, buffering any partial frame for the next call.
+    """
+    def __init__(self) -> None:
+        self._buf = bytearray()
+
+    def feed(self, data: bytes) -> list[tuple[int, int, bytes]]:
+        """
+        Add received bytes and return every complete frame now available.
+
+        Parameters
+        ----------
+        data : bytes
+            Bytes read from the transport.
+
+        Returns
+        -------
+        list[tuple[int, int, bytes]]
+            The data type, sequence number, and payload of each complete frame. Frames that fail to
+            decode are dropped with a warning.
+        """
+        self._buf += data
+        frames: list[tuple[int, int, bytes]] = []
+        while (start := self._buf.find(START)) >= 0 and (end := self._buf.find(END, start)) >= 0:
+            raw = bytes(self._buf[start:end + 1])
+            del self._buf[:end + 1]
+            try:
+                frames.append(decode(raw))
+            except FrameError as exc:
+                log.warning('Dropped a frame (%s): %s', exc, raw.hex(' '))
+        return frames
+
+
+class Connection:
+    """
+    Sans-I/O MDR protocol state machine.
+
+    It performs no I/O. Build command frames with :py:meth:`frame`, feed received bytes to
+    :py:meth:`receive_data`, then pull events with :py:meth:`next_event` and transmit the frame
+    bytes and the acknowledgement carried on each event. The caller owns the transport, so the same
+    state machine drives RFCOMM, a test double, or any other byte stream.
+    """
+    def __init__(self) -> None:
+        self._frames = FrameBuffer()
+        self._pending: deque[AckReceived | DataReceived] = deque()
+        self._tx_seq = 0
+        self._last_rx_seq: int | None = None
+
+    @property
+    def sequence(self) -> int:
+        """Sequence number the next frame from :py:meth:`frame` will carry."""
+        return self._tx_seq
+
+    def frame(self, table: int, payload: bytes, *, data_type: int | None = None) -> bytes:
+        """
+        Build the frame bytes for a command.
+
+        Parameters
+        ----------
+        table : int
+            Command table number.
+        payload : bytes
+            Message payload.
+        data_type : int | None
+            Data type byte to use. Defaults to the table's normal data type. Pass
+            :py:data:`~mdrtool.constants.LARGE_DATA_MDR` for a large-data frame.
+
+        Returns
+        -------
+        bytes
+            The frame to transmit.
+        """
+        chosen = data_type if data_type is not None else DATA_TYPE[table]
+        return encode(chosen, self._tx_seq, payload)
+
+    def receive_data(self, data: bytes) -> None:
+        """
+        Feed received bytes, queueing an event per complete frame.
+
+        Parameters
+        ----------
+        data : bytes
+            Bytes read from the transport.
+        """
+        for frame_type, seq, payload in self._frames.feed(data):
+            if frame_type == ACK:
+                self._tx_seq = seq
+                self._pending.append(AckReceived(seq))
+            else:
+                duplicate = seq == self._last_rx_seq
+                self._last_rx_seq = seq
+                self._pending.append(
+                    DataReceived(TABLE_OF.get(frame_type, frame_type),
+                                 payload,
+                                 encode(ACK, 1 - seq, b''),
+                                 duplicate=duplicate))
+
+    def next_event(self) -> AckReceived | DataReceived | None:
+        """
+        Pull the next queued event, or ``None`` when none remain.
+
+        Returns
+        -------
+        AckReceived | DataReceived | None
+            The next event in arrival order, or ``None`` when the queue is empty.
+        """
+        return self._pending.popleft() if self._pending else None
+
+
 class Link:
     """
-    One connection that sends payloads with stop-and-wait acknowledgements.
+    The with-I/O bridge: stop-and-wait acknowledgements over a transport.
 
     Parameters
     ----------
@@ -106,9 +243,7 @@ class Link:
     """
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
-        self._buf = bytearray()
-        self._seq = 0
-        self._last_rx: int | None = None
+        self._connection = Connection()
 
     def close(self) -> None:
         """Close the underlying transport."""
@@ -128,14 +263,11 @@ class Link:
         tuple[int, bytes]
             The command table number and payload of each data frame.
         """
-        for data_type, seq, payload in self._frames(timeout):
-            if data_type == ACK:
-                continue
-            self._transport.send(encode(ACK, 1 - seq, b''))
-            if seq == self._last_rx:
-                continue
-            self._last_rx = seq
-            yield TABLE_OF.get(data_type, data_type), payload
+        for event in self._events(timeout):
+            if isinstance(event, DataReceived):
+                self._transport.send(event.ack)
+                if not event.duplicate:
+                    yield event.table, event.payload
 
     def request(self, table: int, payload: bytes, timeout: float = 2.0) -> bytes:
         """
@@ -212,31 +344,24 @@ class Link:
         TimeoutError
             When no acknowledgement arrives after ``retries`` attempts.
         """
-        frame = encode(data_type if data_type is not None else DATA_TYPE[table], self._seq, payload)
+        frame = self._connection.frame(table, payload, data_type=data_type)
         received: list[tuple[int, bytes]] = []
         for _ in range(retries):
             self._transport.send(frame)
-            for data_type_rx, seq, rx in self._frames(ack_timeout):
-                if data_type_rx == ACK:
-                    self._seq = seq
+            for event in self._events(ack_timeout):
+                if isinstance(event, AckReceived):
                     return received
-                self._transport.send(encode(ACK, 1 - seq, b''))
-                if seq != self._last_rx:
-                    self._last_rx = seq
-                    received.append((TABLE_OF.get(data_type_rx, data_type_rx), rx))
+                self._transport.send(event.ack)
+                if not event.duplicate:
+                    received.append((event.table, event.payload))
         msg = 'No acknowledgement from the headphones.'
         raise TimeoutError(msg)
 
-    def _frames(self, timeout: float) -> Iterator[tuple[int, int, bytes]]:
+    def _events(self, timeout: float) -> Iterator[AckReceived | DataReceived]:
         while True:
-            while (s := self._buf.find(START)) >= 0 and (e := self._buf.find(END, s)) >= 0:
-                raw = bytes(self._buf[s:e + 1])
-                del self._buf[:e + 1]
-                try:
-                    yield decode(raw)
-                except FrameError as exc:
-                    log.warning('Dropped a frame (%s): %s', exc, raw.hex(' '))
+            while (event := self._connection.next_event()) is not None:
+                yield event
             chunk = self._transport.recv(4096, timeout)
             if not chunk:
                 return
-            self._buf += chunk
+            self._connection.receive_data(chunk)

@@ -65,12 +65,21 @@ Run `mdrtool --help`, or `mdrtool <group> --help`, for the full command surface 
 to chat, adaptive sound control, equaliser, voice guidance, the NC/AMB button, auto power off, the
 settings toggles, backup and restore, and more).
 
-### Backends
+### Library design
+
+The protocol is split into a sans-I/O core and a with-I/O bridge. `mdrtool.protocol` provides
+`encode`, `decode`, `FrameBuffer`, and `Connection`, which are pure: you feed them bytes with
+`Connection.receive_data`, pull events with `Connection.next_event`, and transmit the bytes from
+`Connection.frame` and each event's acknowledgement yourself. No sockets are involved, so the core
+runs over any transport or in tests. `Link` is the with-I/O bridge that drives a
+`mdrtool.transport.Transport` and implements the stop-and-wait handshake.
 
 The Bluetooth transport is pluggable. A backend is a subclass of `mdrtool.transport.Transport`
 registered with `register_backend`; the default `rfcomm` backend uses the standard library socket.
 A new stack (for example a D-Bus or `pybluez` backend) is added without touching the protocol or
-command code.
+command code. `default_backend` auto-detects the backend for the current platform and raises
+`UnsupportedPlatform` (a `NotImplementedError` subclass) when none is available, for example off
+Linux where the standard library has no `AF_BLUETOOTH` support.
 
 ### Firmware
 

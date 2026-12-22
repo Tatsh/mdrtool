@@ -7,6 +7,7 @@ import pytest
 from mdrtool.transport import (
     RfcommTransport,
     UnknownBackendError,
+    UnsupportedPlatform,
     available_backends,
     default_backend,
     get_backend,
@@ -31,6 +32,12 @@ def test_rfcomm_is_available_returns_bool() -> None:
 
 def test_default_backend_is_registered() -> None:
     assert default_backend() in {get_backend(name) for name in available_backends()}
+
+
+def test_default_backend_unsupported_platform(mocker: MockerFixture) -> None:
+    mocker.patch.object(RfcommTransport, 'is_available', return_value=False)
+    with pytest.raises(UnsupportedPlatform):
+        default_backend()
 
 
 def test_discover_channel_requires_sdptool(mocker: MockerFixture) -> None:

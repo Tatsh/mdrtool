@@ -24,8 +24,8 @@ from .constants import SERVICE_UUIDS
 if TYPE_CHECKING:
     from typing import Self
 
-__all__ = ('RfcommTransport', 'Transport', 'UnknownBackendError', 'available_backends',
-           'default_backend', 'get_backend', 'register_backend')
+__all__ = ('RfcommTransport', 'Transport', 'UnknownBackendError', 'UnsupportedPlatform',
+           'available_backends', 'default_backend', 'get_backend', 'register_backend')
 
 log = logging.getLogger(__name__)
 _CHANNEL_RE = re.compile(r'Channel:\s*(\d+)')
@@ -34,6 +34,10 @@ _BACKENDS: dict[str, type[Transport]] = {}
 
 class UnknownBackendError(KeyError):
     """Raised when a backend name has not been registered."""
+
+
+class UnsupportedPlatform(NotImplementedError):
+    """Raised when no Bluetooth backend is available for the current platform."""
 
 
 class Transport(ABC):
@@ -349,22 +353,24 @@ def available_backends() -> tuple[str, ...]:
 
 def default_backend() -> type[Transport]:
     """
-    Return the first available backend.
+    Auto-detect the backend for the current platform.
 
     Returns
     -------
     type[Transport]
-        The chosen backend class.
+        The first registered backend whose dependencies are present.
 
     Raises
     ------
-    UnknownBackendError
-        When no registered backend is available.
+    UnsupportedPlatform
+        When no registered backend is available, for example off Linux where the standard library
+        has no ``AF_BLUETOOTH`` support.
     """
     for name in available_backends():
         return _BACKENDS[name]
-    msg = 'No Bluetooth backend is available in this environment.'
-    raise UnknownBackendError(msg)
+    msg = ('No Bluetooth backend is available on this platform. The default RFCOMM backend needs a '
+           'Python built with AF_BLUETOOTH support, which exists on Linux only.')
+    raise UnsupportedPlatform(msg)
 
 
 register_backend(RfcommTransport)
