@@ -232,6 +232,15 @@ class Connection:
         return self._pending.popleft() if self._pending else None
 
 
+def _log_event(event: AckReceived | DataReceived) -> None:
+    if not log.isEnabledFor(logging.DEBUG):
+        return
+    if isinstance(event, DataReceived):
+        log.debug('RX data table %d: %s', event.table, event.payload.hex(' '))
+    else:
+        log.debug('RX ack seq %d', event.seq)
+
+
 class Link:
     """
     The with-I/O bridge: stop-and-wait acknowledgements over a transport.
@@ -249,6 +258,11 @@ class Link:
         """Close the underlying transport."""
         await self._transport.close()
 
+    async def _send(self, frame: bytes) -> None:
+        if log.isEnabledFor(logging.DEBUG):
+            log.debug('TX %s', frame.hex(' '))
+        await self._transport.send(frame)
+
     async def receive(self, timeout: float = 2.0) -> AsyncIterator[tuple[int, bytes]]:
         """
         Yield each data frame received within ``timeout`` of the previous one.
@@ -265,7 +279,7 @@ class Link:
         """
         async for event in self._events(timeout):
             if isinstance(event, DataReceived):
-                await self._transport.send(event.ack)
+                await self._send(event.ack)
                 if not event.duplicate:
                     yield event.table, event.payload
 
@@ -347,11 +361,11 @@ class Link:
         frame = self._connection.frame(table, payload, data_type=data_type)
         received: list[tuple[int, bytes]] = []
         for _ in range(retries):
-            await self._transport.send(frame)
+            await self._send(frame)
             async for event in self._events(ack_timeout):
                 if isinstance(event, AckReceived):
                     return received
-                await self._transport.send(event.ack)
+                await self._send(event.ack)
                 if not event.duplicate:
                     received.append((event.table, event.payload))
         msg = 'No acknowledgement from the headphones.'
@@ -360,8 +374,11 @@ class Link:
     async def _events(self, timeout: float) -> AsyncIterator[AckReceived | DataReceived]:
         while True:
             while (event := self._connection.next_event()) is not None:
+                _log_event(event)
                 yield event
             chunk = await self._transport.recv(4096, timeout)
             if not chunk:
                 return
+            if log.isEnabledFor(logging.DEBUG):
+                log.debug('RX %s', chunk.hex(' '))
             self._connection.receive_data(chunk)

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+import logging
 
 from typing_extensions import override
 import pytest
@@ -109,6 +110,18 @@ async def test_link_send_returns_on_ack() -> None:
 async def test_link_request_matches_reply() -> None:
     transport = _FakeTransport([encode(ACK, 1, b''), encode(DATA_TYPE[1], 0, b'\x13\x02\x02')])
     assert await Link(transport).request(1, b'\x12\x02') == b'\x13\x02\x02'
+
+
+@pytest.mark.asyncio
+async def test_link_logs_frames_at_debug(caplog: pytest.LogCaptureFixture) -> None:
+    transport = _FakeTransport([encode(ACK, 1, b''), encode(DATA_TYPE[1], 0, b'\x13\x02\x02')])
+    with caplog.at_level(logging.DEBUG, logger='mdrtool.protocol'):
+        await Link(transport).request(1, b'\x12\x02')
+    messages = [record.getMessage() for record in caplog.records]
+    assert any(message.startswith('TX ') for message in messages)
+    assert any(message.startswith('RX ') for message in messages)
+    assert any('RX data table 1' in message for message in messages)
+    assert any('RX ack seq' in message for message in messages)
 
 
 @pytest.mark.asyncio
