@@ -168,7 +168,8 @@ export class SerialTransport implements Transport {
           ? 'This page already has the connection open. Reload the page and try again.'
           : 'Could not open the connection. Check that the headphones are on, in range, and ' +
             'connected in the system Bluetooth settings, and that no other program (another ' +
-            'mdrtool page, the mdrtool CLI, or a phone app) is using them.';
+            'mdrtool page, the mdrtool CLI, or a phone app) is using them. If this keeps ' +
+            'happening, restart the browser (chrome://restart).';
       throw new Error(`${reason} (${e instanceof Error ? e.message : String(e)})`, { cause: e });
     }
     if (!this.port.readable) {

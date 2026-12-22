@@ -96,6 +96,8 @@ export default function App() {
   const [allDevices, setAllDevices] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // Without the Web Locks API there is no way to coordinate windows, so this window owns devices.
+  const [owner, setOwner] = useState(!('locks' in navigator));
   const gatt = 'bluetooth' in navigator;
   const rfcomm = serial() !== undefined;
   const supported = gatt || rfcomm;
@@ -107,6 +109,33 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    // One window connects devices at a time. Competing opens of one RFCOMM service can leave
+    // Chrome on Linux with a stale BlueZ profile that only a browser restart clears. Other
+    // windows queue for the lock and take over when the owner closes.
+    if (!('locks' in navigator)) {
+      return;
+    }
+    const controller = new AbortController();
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    navigator.locks
+      .request('mdrtool', { signal: controller.signal }, () => {
+        setOwner(true);
+        return held;
+      })
+      .catch(() => undefined);
+    return () => {
+      controller.abort();
+      release();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!owner) {
+      return;
+    }
     // Previously permitted devices and ports; only some browsers implement `getDevices`.
     const controller = new AbortController();
     const aborted = () => controller.signal.aborted;
@@ -157,7 +186,7 @@ export default function App() {
         session.disconnect();
       }
     };
-  }, []);
+  }, [owner]);
 
   const open = useCallback(
     async (transport: Transport) => {
@@ -278,7 +307,7 @@ export default function App() {
           )}
           <Button
             color="inherit"
-            disabled={!rfcomm || busy}
+            disabled={!rfcomm || busy || !owner}
             onClick={() => void addClassic()}
             variant="outlined"
           >
@@ -286,7 +315,7 @@ export default function App() {
           </Button>
           <Button
             color="inherit"
-            disabled={!gatt || busy}
+            disabled={!gatt || busy || !owner}
             onClick={() => void addLE()}
             variant="outlined"
           >
@@ -295,6 +324,11 @@ export default function App() {
         </Toolbar>
       </AppBar>
       <Container maxWidth={false} sx={{ maxWidth: 1030, py: 3 }}>
+        {supported && !owner && (
+          <Alert severity="info" sx={{ mb: 2 }}>
+            mdrtool is open in another window. This window takes over when that one closes.
+          </Alert>
+        )}
         {!supported && (
           <Alert severity="error">
             This browser provides neither Web Serial nor Web Bluetooth. Use a Chromium-based browser
@@ -337,7 +371,7 @@ export default function App() {
             {idle.length > 0 && <Typography variant="h6">Known devices</Typography>}
             {idle.map((t) => (
               <Box key={t.id} sx={{ alignItems: 'center', display: 'flex', gap: 1 }}>
-                <Button disabled={busy} onClick={() => void open(t)} variant="contained">
+                <Button disabled={busy || !owner} onClick={() => void open(t)} variant="contained">
                   Connect {t.label} ({t.kind})
                 </Button>
                 <IconButton
