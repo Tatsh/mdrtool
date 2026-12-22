@@ -109,10 +109,14 @@ against hardware**, so flashing may damage the device.
 
 ### Configuration
 
-The decryption key can be stored in `config.toml` in the user configuration directory (the
-platform-specific path from `platformdirs`, such as `~/.config/mdrtool/config.toml` on Linux). The
-key is an array of byte values or a hex string.
+Settings can be stored in `config.toml` in the user configuration directory (the platform-specific
+path from `platformdirs`, such as `~/.config/mdrtool/config.toml` on Linux). The decryption key is
+an array of byte values or a hex string. The default category and service identifiers avoid the
+device read when both are set: a command-line `--category-id`/`--service-id` wins, then the
+configuration file, then the value read from the headphones.
 
 ```toml
 key = [0x01, 0x02, 0x03]
+category_id = 'HP002'
+service_id = 'MDRID295400'
 ```

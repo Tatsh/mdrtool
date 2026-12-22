@@ -2,11 +2,15 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 import tomllib
 
 from platformdirs import user_config_dir
 
-__all__ = ('config_path', 'resolve_key')
+if TYPE_CHECKING:
+    from .typing import UpdateParams
+
+__all__ = ('config_path', 'load_update_params', 'resolve_key')
 
 _APP_NAME = 'mdrtool'
 
@@ -60,3 +64,24 @@ def resolve_key(key_hex: str | None) -> bytes | None:
         case _:
             msg = 'The config.toml key must be an array of byte values or a hex string.'
             raise ValueError(msg)
+
+
+def load_update_params() -> UpdateParams | None:
+    """
+    Read the default category and service identifiers from the configuration file.
+
+    Returns
+    -------
+    UpdateParams | None
+        The identifiers when the file provides both ``category_id`` and ``service_id`` as strings,
+        otherwise ``None``.
+    """
+    path = config_path()
+    if not path.is_file():
+        return None
+    data = tomllib.loads(path.read_text())
+    match (data.get('category_id'), data.get('service_id')):
+        case (str(category_id), str(service_id)):
+            return {'category_id': category_id, 'service_id': service_id}
+        case _:
+            return None

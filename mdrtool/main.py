@@ -14,7 +14,7 @@ from typing_extensions import override
 import click
 import niquests
 
-from .config import config_path, resolve_key
+from .config import config_path, load_update_params, resolve_key
 from .constants import (
     APO,
     DATA_TYPE,
@@ -995,6 +995,8 @@ def firmware_fetch_info(category_id: str | None, service_id: str | None, inquire
         params: UpdateParams
         if category_id is not None and service_id is not None:
             params = {'category_id': category_id, 'service_id': service_id}
+        elif (config_params := load_update_params()) is not None:
+            params = config_params
         else:
             conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
             link, _ = await _connect(conn)
@@ -1099,11 +1101,13 @@ async def _resolve_firmware(conn: Connection, path: Path | None, key: bytes | No
                             inquired_type: int) -> tuple[bytes, str | None, str]:
     if path is not None:
         return await asyncio.to_thread(path.read_bytes), None, path.name
-    link, _ = await _connect(conn)
-    try:
-        params = await read_update_params(link, inquired_type)
-    finally:
-        await link.close()
+    params = load_update_params()
+    if params is None:
+        link, _ = await _connect(conn)
+        try:
+            params = await read_update_params(link, inquired_type)
+        finally:
+            await link.close()
     info = await fetch_info_file(info_xml_url(params))
     if key is None and info.header.get('eaid', 'ENC0001') != 'ENC0001':
         msg = (f'A key is required to decrypt info.xml. Pass --key, or set a key in '

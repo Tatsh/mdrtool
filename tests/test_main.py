@@ -151,20 +151,27 @@ def test_firmware_fetch_info_with_ids(runner: CliRunner) -> None:
     assert 'encryption: AES' in result.output
 
 
-def test_firmware_fetch_info_decrypt(runner: CliRunner) -> None:
-    xml = (b'<?xml version="1.0"?><InformationFile Version="1.0"><ApplyConditions><ApplyCondition>'
-           b'<Distributions><Distribution ID="FW" InstallType="binary" MAC="aa" Size="42" '
-           b'URI="https://info.update.sony.net/HP002/MDRID295400/contents/fw.bin" Version="2.5.1"/>'
-           b'</Distributions></ApplyCondition></ApplyConditions></InformationFile>')
-    key = bytes(range(16))
+_FW_INFO_XML = (b'<?xml version="1.0"?><InformationFile Version="1.0"><ApplyConditions>'
+                b'<ApplyCondition><Distributions>'
+                b'<Distribution ID="FW" InstallType="binary" MAC="aa" Size="42" '
+                b'URI="https://info.update.sony.net/HP002/MDRID295400/contents/fw.bin" '
+                b'Version="2.5.1"/>'
+                b'</Distributions></ApplyCondition></ApplyConditions></InformationFile>')
+_INFO_URL = 'https://info.update.sony.net/HP002/MDRID295400/info/info.xml'
+
+
+def _encrypted_info_body(xml: bytes, key: bytes) -> bytes:
     inner = hashlib.sha1(xml, usedforsecurity=False).hexdigest().encode('ascii')
     digest = hashlib.sha1(inner + b'MDRID295400' + b'HP002', usedforsecurity=False).hexdigest()
     padded = xml + b'\x00' * (-len(xml) % AES.block_size)
-    body = (f'eaid:ENC0003\r\ndaid:HAS0003\r\ndigest:{digest}'.encode() + b'\r\n\r\n' +
+    return (f'eaid:ENC0003\r\ndaid:HAS0003\r\ndigest:{digest}'.encode() + b'\r\n\r\n' +
             AES.new(key, AES.MODE_ECB).encrypt(padded))
+
+
+def test_firmware_fetch_info_decrypt(runner: CliRunner) -> None:
+    key = bytes(range(16))
     with niquests_mock.mock() as mock:
-        mock.get('https://info.update.sony.net/HP002/MDRID295400/info/info.xml').respond(
-            content=body)
+        mock.get(_INFO_URL).respond(content=_encrypted_info_body(_FW_INFO_XML, key))
         result = runner.invoke(main, [
             'firmware', 'fetch-info', '--category-id', 'HP002', '--service-id', 'MDRID295400',
             '--decrypt', '--key',
@@ -172,6 +179,19 @@ def test_firmware_fetch_info_decrypt(runner: CliRunner) -> None:
         ])
     assert result.exit_code == 0
     assert 'firmware 2.5.1' in result.output
+    assert 'contents/fw.bin' in result.output
+
+
+def test_firmware_fetch_info_decrypt_ids_and_key_from_config(
+        runner: CliRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    key = bytes(range(16))
+    config = tmp_path / 'config.toml'
+    config.write_text(f'key = "{key.hex()}"\ncategory_id = "HP002"\nservice_id = "MDRID295400"\n')
+    monkeypatch.setattr('mdrtool.config.config_path', lambda: config)
+    with niquests_mock.mock() as mock:
+        mock.get(_INFO_URL).respond(content=_encrypted_info_body(_FW_INFO_XML, key))
+        result = runner.invoke(main, ['firmware', 'fetch-info', '--decrypt'])
+    assert result.exit_code == 0
     assert 'contents/fw.bin' in result.output
 
 

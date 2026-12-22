@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from mdrtool.config import resolve_key
+from mdrtool.config import load_update_params, resolve_key
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -40,3 +40,22 @@ def test_resolve_key_invalid_type(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr('mdrtool.config.config_path', lambda: config)
     with pytest.raises(ValueError, match='array of byte values'):
         resolve_key(None)
+
+
+def test_load_update_params(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    config = tmp_path / 'config.toml'
+    config.write_text('category_id = "HP002"\nservice_id = "MDRID295400"\n')
+    monkeypatch.setattr('mdrtool.config.config_path', lambda: config)
+    assert load_update_params() == {'category_id': 'HP002', 'service_id': 'MDRID295400'}
+
+
+def test_load_update_params_partial(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    config = tmp_path / 'config.toml'
+    config.write_text('category_id = "HP002"\n')
+    monkeypatch.setattr('mdrtool.config.config_path', lambda: config)
+    assert load_update_params() is None
+
+
+def test_load_update_params_absent(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr('mdrtool.config.config_path', lambda: tmp_path / 'missing.toml')
+    assert load_update_params() is None
