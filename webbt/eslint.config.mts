@@ -68,4 +68,13 @@ export default defineConfig(
     files: ['eslint.config.mts'],
     ...tseslint.configs.disableTypeChecked,
   },
+  {
+    // The service worker is served as is, outside the TypeScript project.
+    files: ['public/sw.js'],
+    ...tseslint.configs.disableTypeChecked,
+    languageOptions: {
+      ...tseslint.configs.disableTypeChecked.languageOptions,
+      globals: globals.serviceworker,
+    },
+  },
 );

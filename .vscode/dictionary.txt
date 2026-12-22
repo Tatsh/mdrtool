@@ -170,6 +170,7 @@ libsonnet
 lightingdefaultcolorcolortype
 lightingdefaultcolorcustomcolor
 lightingmode
+linecap
 linkautoswitchforheadsets
 linkautoswitchforspeaker
 linkbuds
@@ -181,6 +182,7 @@ locatone
 logparamloginquiredtype
 lspx
 manylinux
+maskable
 mdrid
 mdrtool
 medias
@@ -250,6 +252,7 @@ pytest
 pythonhosted
 quickaccess
 quickaccesseasysetting
+rect
 regen
 reggaehorn
 repeattaptrainingmode
@@ -273,6 +276,7 @@ sdptool
 secureboot
 sens
 seqpacket
+serviceworker
 setattr
 shellcheck
 shellformat

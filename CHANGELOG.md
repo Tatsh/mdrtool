@@ -49,6 +49,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
     and can be forgotten.
   - A link for each device (`#/device/...`), so a refresh or a bookmark opens the same device.
   - The last known settings show at once when switching devices and refresh in the background.
+  - Installable as an app, and usable offline after the first visit.
 
 ## [0.0.1] - 2026-00-00
 
