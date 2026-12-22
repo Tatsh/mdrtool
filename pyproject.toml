@@ -9,6 +9,7 @@ dev = [
   "mypy>=2.4.1",
   "ruff==0.17.7",
   "ty>=1.4.0",
+  "types-defusedxml>=0.7.0.20260504",
   "yapf>=0.43.0"
 ]
 docs = [
@@ -46,8 +47,11 @@ classifiers = [
 dependencies = [
   "bascom>=0.2.0",
   "click>=8.5.1",
+  "defusedxml>=0.7.1",
   "niquests-cache>=0.2.4",
   "niquests>=3.21.5",
+  "platformdirs>=4.15.1",
+  "pycryptodome>=4.8.0",
   "typing-extensions>=4.16.0"
 ]
 description = "Control Sony MDR (\"Tandem\") Bluetooth headphones from the command line."
@@ -198,8 +202,12 @@ extend-ignore-names = ["test_*"]
 
 [tool.ruff.lint.per-file-ignores]
 "mdrtool/features.py" = ["magic-value-comparison"]
-"mdrtool/firmware.py" = ["async-function-with-timeout", "magic-value-comparison"]
-"mdrtool/main.py" = ["boolean-annotated-positional-parameter", "too-many-parameters"]
+"mdrtool/firmware.py" = [
+  "async-function-with-timeout",
+  "magic-value-comparison",
+  "suspicious-pycrypto-import"
+]
+"mdrtool/main.py" = ["too-many-parameters", "boolean-annotated-positional-parameter"]
 "mdrtool/protocol.py" = ["async-function-with-timeout", "magic-value-comparison"]
 "mdrtool/transport.py" = [
   "async-function-with-timeout",
@@ -212,6 +220,8 @@ extend-ignore-names = ["test_*"]
   "unused-self"
 ]
 "tests/test_features.py" = ["unused-async"]
+"tests/test_firmware.py" = ["suspicious-pycrypto-import"]
+"tests/test_main.py" = ["suspicious-pycrypto-import"]
 "tests/test_protocol.py" = ["unused-class-method-parameter", "unused-self"]
 "tests/test_transport.py" = ["boolean-positional-value-in-call"]
 

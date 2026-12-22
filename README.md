@@ -85,19 +85,34 @@ Linux where the standard library has no `AF_BLUETOOTH` support.
 
 ### Firmware
 
-Firmware commands read the plaintext container header and the update lookup, and can flash a `.bin`
-you provide.
+Firmware commands read the plaintext container header and the update lookup, decrypt `info.xml`
+with a key you supply, and flash firmware.
 
 ```shell
 mdrtool firmware header firmware.bin           # dump the plaintext container header
 mdrtool -a AA:BB:CC:DD:EE:FF firmware params   # print seg1/seg2 and the info.xml URL
-mdrtool -a AA:BB:CC:DD:EE:FF firmware fetch-info --decrypt
+mdrtool -a AA:BB:CC:DD:EE:FF firmware fetch-info --decrypt --key <hex>
+mdrtool -a AA:BB:CC:DD:EE:FF firmware update --force --key <hex>   # fetch and flash
 mdrtool -a AA:BB:CC:DD:EE:FF firmware update firmware.bin --force --fw-version 1.2.3
 ```
 
-Flashing requires `--force` and a `.bin` you supply. Three transfer stacks match the app: `tandem`
-(over the MDR link), `csr` (CSR GAIA), and `mtk` (Airoha RACE). All three write firmware. The
-transfer sequences follow the protocol documentation and the public `race-toolkit` packet formats,
-and are **unverified against hardware**, so flashing may damage the device. One step stops at a
-documented boundary and reports it: `fetch-info --decrypt` does not decrypt the `info.xml` body
-because the keys are in the Sony app.
+The `info.xml` body is AES or 3DES encrypted. The key is not included; supply it with `-K/--key` as
+a hex string, or store it in the configuration file. `firmware fetch-info --decrypt` verifies the
+body digest, prints the firmware distribution, and prints the update notice in the current locale.
+
+Flashing requires `--force`. With a `.bin` path the local file is flashed, and `--fw-version` is
+required for the `tandem` method. Without a path the firmware URL is read from the decrypted
+`info.xml` and the `.bin` is downloaded, so a key is required. Three transfer stacks match the app:
+`tandem` (over the MDR link), `csr` (CSR GAIA), and `mtk` (Airoha RACE). The transfer sequences
+follow the protocol documentation and the public `race-toolkit` packet formats, and are **unverified
+against hardware**, so flashing may damage the device.
+
+### Configuration
+
+The decryption key can be stored in `config.toml` in the user configuration directory (the
+platform-specific path from `platformdirs`, such as `~/.config/mdrtool/config.toml` on Linux). The
+key is an array of byte values or a hex string.
+
+```toml
+key = [0x01, 0x02, 0x03]
+```

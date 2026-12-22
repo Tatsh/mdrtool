@@ -3,11 +3,11 @@ Firmware container parsing and the firmware-update lookup.
 
 Two separate files are involved. The ``.bin`` upgrade file is a container with a plaintext header
 and an encrypted payload, parsed by :py:func:`parse_container`. The ``info.xml`` lookup file
-identifies which firmware to fetch for a device, reached at a URL built from two identifiers read
-from the headphones (the category and service identifiers, the two path segments of the URL).
-Neither the payload of the container nor the body of ``info.xml`` is decrypted here. The decryption
-keys are in the Sony app and are not reproduced. :py:func:`decrypt_info_xml` raises
-:py:class:`NotImplementedError`.
+identifies which firmware to fetch for a device, arrived at by a URL built from two identifiers read
+from the headphones (the category and service identifiers, the two path segments of the URL). The
+payload of the container is not decrypted here. The body of ``info.xml`` is decrypted by
+:py:func:`decrypt_info_xml` with a key the user supplies, and :py:func:`parse_info_xml` reads the
+firmware distribution and the localized notices from it.
 """
 from __future__ import annotations
 
@@ -15,6 +15,8 @@ from typing import TYPE_CHECKING, Literal, NamedTuple
 import hashlib
 import logging
 
+from Crypto.Cipher import AES, DES3
+from defusedxml import ElementTree
 import niquests
 
 from .constants import LARGE_DATA_MDR
@@ -25,10 +27,12 @@ if TYPE_CHECKING:
     from .protocol import Link
     from .typing import UpdateParams
 
-__all__ = ('FirmwareContainer', 'FirmwareRecord', 'InfoFile', 'InfoXMLDecryptionError',
-           'MalformedContainerError', 'TandemFotaError', 'decrypt_info_xml', 'fetch_info_file',
-           'format_container', 'info_xml_url', 'parse_container', 'parse_update_params',
-           'read_update_params', 'tandem_fota_update')
+__all__ = ('Distribution', 'FirmwareContainer', 'FirmwareRecord', 'InfoFile',
+           'InfoXMLDecryptionError', 'InformationFile', 'MalformedContainerError',
+           'TandemFotaError', 'decrypt_info_xml', 'fetch_firmware_binary', 'fetch_info_file',
+           'firmware_distribution', 'format_container', 'info_xml_url', 'localized_description',
+           'parse_container', 'parse_info_xml', 'parse_update_params', 'read_update_params',
+           'tandem_fota_update')
 
 log = logging.getLogger(__name__)
 
@@ -43,6 +47,24 @@ _SEGMENT_COLUMNS = 3
 _INFO_URL = 'https://info.update.sony.net/{category_id}/{service_id}/info/info.xml'
 _ENCRYPTION_NAMES = {'ENC0001': 'none', 'ENC0002': '3DES', 'ENC0003': 'AES'}
 _DIGEST_NAMES = {'HAS0001': 'none', 'HAS0002': 'MD5', 'HAS0003': 'SHA-1'}
+_DIGEST_FACTORIES = {'HAS0002': hashlib.md5, 'HAS0003': hashlib.sha1}
+_FW_INSTALL_TYPE = 'binary'
+_LOCALE_LANGUAGES = {
+    'de': 'German',
+    'en': 'English',
+    'es': 'Spanish',
+    'fi': 'Finnish',
+    'fr': 'French',
+    'it': 'Italian',
+    'ja': 'Japanese',
+    'ko': 'Korean',
+    'nl': 'Dutch',
+    'pt': 'Portuguese',
+    'ru': 'Russian',
+    'sv': 'Swedish',
+    'tr': 'Turkish'
+}
+_TRADITIONAL_CHINESE_REGIONS = {'HK', 'MO', 'TW'}
 _MAC_TYPES: dict[str, tuple[int, int]] = {
     'none': (0x00, 0x00),
     'md5': (0x01, 0x20),
@@ -70,8 +92,8 @@ class TandemFotaError(Exception):
     """Raised when the Tandem FOTA firmware transfer fails."""
 
 
-class InfoXMLDecryptionError(NotImplementedError):
-    """Raised because ``info.xml`` body decryption is not implemented."""
+class InfoXMLDecryptionError(Exception):
+    """Raised when the ``info.xml`` body cannot be decrypted or its digest does not match."""
 
 
 class FirmwareRecord(NamedTuple):
@@ -108,7 +130,7 @@ class InfoFile(NamedTuple):
     header: Mapping[str, str]
     """Key-value header fields."""
     body: bytes
-    """Encrypted body bytes. Decryption is not implemented."""
+    """Encrypted body bytes, decrypted by :py:func:`decrypt_info_xml`."""
     @property
     def digest_algorithm(self) -> str:
         """Readable name of the body digest algorithm from the ``daid`` field."""
@@ -118,6 +140,38 @@ class InfoFile(NamedTuple):
     def encryption(self) -> str:
         """Readable name of the body encryption from the ``eaid`` field."""
         return _ENCRYPTION_NAMES.get(self.header.get('eaid', ''), 'unknown')
+
+
+class Distribution(NamedTuple):
+    """One downloadable item in an ``info.xml`` apply condition."""
+
+    id_: str
+    """Distribution identifier, such as ``FW`` or ``Disclaimer``."""
+    install_type: str
+    """Install type, such as ``binary`` for firmware or ``notice`` for a disclaimer."""
+    uri: str
+    """Download URL."""
+    mac: str
+    """Message authentication code of the item as an ASCII hex string."""
+    size: int
+    """Size of the item in bytes."""
+    version: str
+    """Version string of the item."""
+
+
+class InformationFile(NamedTuple):
+    """Parsed contents of a decrypted ``info.xml`` body."""
+
+    version: str
+    """Format version of the file."""
+    last_update: str
+    """Last-update timestamp of the file."""
+    distributions: tuple[Distribution, ...]
+    """Every distribution across all apply conditions, in document order."""
+    descriptions: Mapping[str, str]
+    """Notice text by Sony language name, such as ``English`` or ``Chinese(Simplified)``."""
+    default_language: str
+    """Language name to fall back to when no localized notice matches."""
 
 
 def parse_container(data: bytes) -> FirmwareContainer:
@@ -388,23 +442,191 @@ async def fetch_info_file(url: str, *, timeout: float = 30.0) -> InfoFile:
     return InfoFile(header, body)
 
 
-def decrypt_info_xml(info: InfoFile) -> bytes:
+async def fetch_firmware_binary(uri: str, *, timeout: float = 120.0) -> bytes:
     """
-    Decrypt the body of an ``info.xml`` file.
+    Download a firmware distribution.
+
+    Parameters
+    ----------
+    uri : str
+        The distribution URL.
+    timeout : float
+        Request timeout in seconds.
+
+    Returns
+    -------
+    bytes
+        The downloaded file contents.
+    """
+    async with niquests.AsyncSession() as session:
+        response = await session.get(uri, timeout=timeout)
+    response.raise_for_status()
+    return response.content or b''
+
+
+def decrypt_info_xml(info: InfoFile, key: bytes | None, params: UpdateParams) -> bytes:
+    """
+    Decrypt the body of an ``info.xml`` file and verify its digest.
+
+    The ``eaid`` header field selects the cipher: ``ENC0003`` is AES, ``ENC0002`` is 3DES, both in
+    ECB mode with zero padding, and ``ENC0001`` is plaintext. When the ``daid`` field requests a
+    digest, the decrypted body is verified against the ``digest`` header field.
 
     Parameters
     ----------
     info : InfoFile
         A fetched ``info.xml`` file.
+    key : bytes | None
+        The decryption key. Required for AES and 3DES, ignored for plaintext bodies.
+    params : UpdateParams
+        The category and service identifiers, part of the digest input.
+
+    Returns
+    -------
+    bytes
+        The decrypted ``info.xml`` body.
 
     Raises
     ------
     InfoXMLDecryptionError
-        Always. The decryption keys are in the Sony app and are not reproduced here.
+        When the key is absent for an encrypted body, the encryption is unsupported, or the digest
+        does not match (most often a wrong key).
     """
-    msg = (f'Decryption of the info.xml body ({info.encryption} encryption, '
-           f'{info.digest_algorithm} digest) is not implemented. The keys are in the Sony app.')
-    raise InfoXMLDecryptionError(msg)
+    eaid = info.header.get('eaid', 'ENC0001')
+    match eaid:
+        case 'ENC0003':
+            body = AES.new(_require_key(key, info), AES.MODE_ECB).decrypt(info.body).rstrip(b'\x00')
+        case 'ENC0002':
+            body = DES3.new(_require_key(key, info),
+                            DES3.MODE_ECB).decrypt(info.body).rstrip(b'\x00')
+        case 'ENC0001':
+            body = info.body
+        case _:
+            msg = f'Unsupported info.xml encryption {eaid!r}.'
+            raise InfoXMLDecryptionError(msg)
+    _verify_info_digest(info, body, params)
+    return body
+
+
+def _require_key(key: bytes | None, info: InfoFile) -> bytes:
+    if key is None:
+        msg = f'A key is required to decrypt the {info.encryption} info.xml body.'
+        raise InfoXMLDecryptionError(msg)
+    return key
+
+
+def _verify_info_digest(info: InfoFile, body: bytes, params: UpdateParams) -> None:
+    factory = _DIGEST_FACTORIES.get(info.header.get('daid', ''))
+    if factory is None:
+        return
+    inner = factory(body, usedforsecurity=False).hexdigest().encode('ascii')
+    digest_input = inner + params['service_id'].encode() + params['category_id'].encode()
+    computed = factory(digest_input, usedforsecurity=False).hexdigest()
+    if computed != info.header.get('digest', ''):
+        msg = 'The info.xml digest does not match. The key is most likely wrong.'
+        raise InfoXMLDecryptionError(msg)
+
+
+def parse_info_xml(body: bytes) -> InformationFile:
+    """
+    Parse a decrypted ``info.xml`` body.
+
+    Parameters
+    ----------
+    body : bytes
+        The decrypted ``info.xml`` body.
+
+    Returns
+    -------
+    InformationFile
+        The distributions and localized notices from every apply condition.
+
+    Raises
+    ------
+    MalformedContainerError
+        When the body is not well-formed XML.
+    """
+    try:
+        root = ElementTree.fromstring(body)
+    except ElementTree.ParseError as e:
+        msg = f'The info.xml body is not well-formed XML: {e}'
+        raise MalformedContainerError(msg) from e
+    distributions = tuple(
+        Distribution(id_=node.get('ID', ''),
+                     install_type=node.get('InstallType', ''),
+                     uri=node.get('URI', ''),
+                     mac=node.get('MAC', ''),
+                     size=int(node.get('Size', '0')),
+                     version=node.get('Version', '')) for node in root.iter('Distribution'))
+    descriptions = {node.get('Lang', ''): (node.text or '') for node in root.iter('Description')}
+    container = next(iter(root.iter('Descriptions')), None)
+    default_language = container.get('DefaultLang',
+                                     'English') if container is not None else 'English'
+    return InformationFile(version=root.get('Version', ''),
+                           last_update=root.get('LastUpdate', ''),
+                           distributions=distributions,
+                           descriptions=descriptions,
+                           default_language=default_language)
+
+
+def firmware_distribution(info: InformationFile) -> Distribution:
+    """
+    Find the firmware distribution in a parsed ``info.xml``.
+
+    Parameters
+    ----------
+    info : InformationFile
+        A parsed ``info.xml``.
+
+    Returns
+    -------
+    Distribution
+        The first distribution with a ``binary`` install type.
+
+    Raises
+    ------
+    MalformedContainerError
+        When no firmware distribution is present.
+    """
+    for distribution in info.distributions:
+        if distribution.install_type == _FW_INSTALL_TYPE:
+            return distribution
+    msg = 'The info.xml has no firmware distribution.'
+    raise MalformedContainerError(msg)
+
+
+def localized_description(info: InformationFile, locale: str) -> str:
+    """
+    Select the notice text for a POSIX locale.
+
+    Parameters
+    ----------
+    info : InformationFile
+        A parsed ``info.xml``.
+    locale : str
+        A POSIX locale such as ``fr_FR.UTF-8`` or ``zh_TW``.
+
+    Returns
+    -------
+    str
+        The notice text for the locale, or the default-language text when none matches, or an empty
+        string when neither is present.
+    """
+    language = _language_from_locale(locale)
+    return info.descriptions.get(language) or info.descriptions.get(info.default_language, '')
+
+
+def _language_from_locale(locale: str) -> str:
+    base = locale.partition('.')[0].partition('@')[0].replace('-', '_')
+    primary, _, rest = base.partition('_')
+    region = rest.partition('_')[0].upper()
+    if primary.lower() == 'zh':
+        if region in _TRADITIONAL_CHINESE_REGIONS or 'Hant' in base:
+            return 'Chinese(Traditional)'
+        return 'Chinese(Simplified)'
+    if primary.lower() == 'pt' and region == 'BR':
+        return 'Brazilian'
+    return _LOCALE_LANGUAGES.get(primary.lower(), '')
 
 
 def _describe_record(record: FirmwareRecord) -> str:

@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, cast
 import asyncio
 import json
+import os
 import re
 
 from bascom import setup_logging
@@ -13,6 +14,7 @@ from typing_extensions import override
 import click
 import niquests
 
+from .config import config_path, resolve_key
 from .constants import (
     APO,
     DATA_TYPE,
@@ -36,13 +38,18 @@ from .features import (
     query,
 )
 from .firmware import (
+    InfoXMLDecryptionError,
     MalformedContainerError,
     TandemFotaError,
     decrypt_info_xml,
+    fetch_firmware_binary,
     fetch_info_file,
+    firmware_distribution,
     format_container,
     info_xml_url,
+    localized_description,
     parse_container,
+    parse_info_xml,
     read_update_params,
     tandem_fota_update,
 )
@@ -221,7 +228,8 @@ def _run_async(coro: Coroutine[Any, Any, None]) -> None:
     try:
         asyncio.run(coro)
     except (CommandError, MalformedContainerError, TandemFotaError, GaiaError, RaceFotaError,
-            UnknownBackendError, UnsupportedPlatform, FileNotFoundError, TimeoutError) as e:
+            UnknownBackendError, UnsupportedPlatform, InfoXMLDecryptionError,
+            niquests.RequestException, FileNotFoundError, TimeoutError) as e:
         raise click.ClickException(str(e)) from e
 
 
@@ -255,11 +263,30 @@ _connection_options = (
                  help='Seconds to collect replies after a command.'),
 )
 
+_key_option = click.option('-K',
+                           '--key',
+                           'key_hex',
+                           help='Decryption key as a hex string. Overrides the config file.')
+
 
 def _with_connection(func: Callable[..., None]) -> Callable[..., None]:
     for option in reversed(_connection_options):
         func = option(func)
     return func
+
+
+def _resolve_key(key_hex: str | None) -> bytes | None:
+    try:
+        return resolve_key(key_hex)
+    except ValueError as e:
+        raise click.ClickException(str(e)) from e
+
+
+def _current_locale() -> str:
+    for name in ('LC_ALL', 'LC_MESSAGES', 'LANG'):
+        if value := os.environ.get(name):
+            return value
+    return 'C'
 
 
 def _connection_from(address: str | None, backend: str | None, channel: int | None, *,
@@ -952,12 +979,18 @@ def firmware_params(inquired_type: int, address: str | None, backend: str | None
               default=0x10,
               type=_INT,
               help='UpdtInquiredType to request (default 0x10, Tandem FOTA).')
-@click.option('--decrypt', is_flag=True, help='Attempt to decrypt the body (not implemented).')
+@click.option('--decrypt',
+              is_flag=True,
+              help='Decrypt the body with the key and print the firmware distribution.')
+@_key_option
 @_with_connection
 def firmware_fetch_info(category_id: str | None, service_id: str | None, inquired_type: int,
-                        address: str | None, backend: str | None, channel: int | None, *,
-                        decrypt: bool, dry_run: bool, v1: bool, wait: float) -> None:
-    """Fetch info.xml and print its header. Decryption of the body is not implemented."""
+                        key_hex: str | None, address: str | None, backend: str | None,
+                        channel: int | None, *, decrypt: bool, dry_run: bool, v1: bool,
+                        wait: float) -> None:
+    """Fetch info.xml and print its header, and with --decrypt the firmware distribution."""
+    key = _resolve_key(key_hex) if decrypt else None
+
     async def run() -> None:
         params: UpdateParams
         if category_id is not None and service_id is not None:
@@ -971,26 +1004,29 @@ def firmware_fetch_info(category_id: str | None, service_id: str | None, inquire
                 await link.close()
         url = info_xml_url(params)
         click.echo(f'info.xml URL: {url}')
-        try:
-            info = await fetch_info_file(url)
-        except niquests.RequestException as e:
-            msg = f'Failed to fetch info.xml: {e}'
-            raise click.ClickException(msg) from e
+        info = await fetch_info_file(url)
         click.echo(f'encryption: {info.encryption}, digest: {info.digest_algorithm}')
-        for key, value in sorted(info.header.items()):
-            click.echo(f'  {key}: {value}')
+        for name, value in sorted(info.header.items()):
+            click.echo(f'  {name}: {value}')
         if decrypt:
-            try:
-                decrypt_info_xml(info)
-            except NotImplementedError as e:
-                click.echo(str(e), err=True)
-                raise click.exceptions.Exit(2) from e
+            if key is None and info.header.get('eaid', 'ENC0001') != 'ENC0001':
+                msg = (f'A key is required to decrypt this info.xml body. Pass --key, or set a key '
+                       f'in {config_path()}.')
+                raise click.ClickException(msg)
+            parsed = parse_info_xml(decrypt_info_xml(info, key, params))
+            distribution = firmware_distribution(parsed)
+            click.echo(f'firmware {distribution.version}: {distribution.uri} '
+                       f'({distribution.size} bytes)')
+            if notice := localized_description(parsed, _current_locale()):
+                click.echo(notice)
 
     _run_async(run())
 
 
 @firmware.command(name='update')
-@click.argument('path', type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.argument('path',
+                required=False,
+                type=click.Path(exists=True, dir_okay=False, path_type=Path))
 @click.option('--force',
               is_flag=True,
               help='Required. Acknowledge that flashing may damage the device.')
@@ -998,50 +1034,89 @@ def firmware_fetch_info(category_id: str | None, service_id: str | None, inquire
               type=click.Choice(('tandem', 'csr', 'mtk')),
               default='tandem',
               help='Transfer stack: tandem (MDR), csr (GAIA), or mtk (RACE).')
-@click.option('--fw-version', help='Firmware version string (required for tandem).')
+@click.option('--fw-version',
+              help='Firmware version string (required for tandem with a local file).')
 @click.option('--file-name', help='File name reported to the device (default: the file basename).')
 @click.option('--mac-type',
               type=click.Choice(('none', 'md5', 'sha1')),
               default='md5',
               help='Digest algorithm for the tandem message authentication code.')
+@click.option(
+    '--inquired-type',
+    default=0x10,
+    type=_INT,
+    help='UpdtInquiredType to request when fetching info.xml (default 0x10, Tandem FOTA).')
+@_key_option
 @_with_connection
-def firmware_update(path: Path, method: str, fw_version: str | None, file_name: str | None,
-                    mac_type: str, address: str | None, backend: str | None, channel: int | None, *,
-                    force: bool, dry_run: bool, v1: bool, wait: float) -> None:
+def firmware_update(path: Path | None, method: str, fw_version: str | None, file_name: str | None,
+                    mac_type: str, inquired_type: int, key_hex: str | None, address: str | None,
+                    backend: str | None, channel: int | None, *, force: bool, dry_run: bool,
+                    v1: bool, wait: float) -> None:
     """
-    Flash a firmware .bin you provide. Requires --force.
+    Flash firmware. Requires --force. Give a local .bin, or omit it to fetch over info.xml.
 
-    Three transfer stacks are supported, matching the app: tandem (over the MDR link), csr (CSR GAIA
-    VM upgrade), and mtk (Airoha RACE). Every sequence is unverified against hardware, and flashing
-    may permanently damage the device.
+    With a PATH, the local .bin is flashed. Without one, the firmware URL is read from the decrypted
+    info.xml, which needs a key (--key or the config file), and the .bin is downloaded. Three
+    transfer stacks are supported, matching the app: tandem (over the MDR link), csr (CSR GAIA VM
+    upgrade), and mtk (Airoha RACE). Every sequence is unverified against hardware, and flashing may
+    permanently damage the device.
 
     Raises
     ------
     click.UsageError
-        When --force is absent, or --fw-version is absent for the tandem method.
-    click.ClickException
-        When the file cannot be parsed or the transfer fails.
+        When --force is absent, or a firmware version is unavailable for the tandem method.
     """
     if not force:
         msg = ('Firmware flashing may permanently damage the device and is unverified. '
-               'Pass --force to proceed. You must provide the .bin file yourself.')
+               'Pass --force to proceed.')
         raise click.UsageError(msg)
-    data = path.read_bytes()
-    try:
-        parse_container(data)
-    except MalformedContainerError as e:
-        raise click.ClickException(str(e)) from e
     conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
     if conn.dry_run:
-        click.echo(f'Would transfer {len(data)} bytes via {method} ({len(data)} byte image).')
+        source = 'the provided .bin' if path is not None else 'info.xml'
+        click.echo(f'Would resolve firmware from {source} and transfer it via {method}.')
         return
-    if method == 'tandem' and fw_version is None:
-        msg = 'The tandem method needs --fw-version.'
+    if method == 'tandem' and path is not None and fw_version is None:
+        msg = 'The tandem method needs --fw-version with a local file.'
         raise click.UsageError(msg)
-    if method == 'tandem':
-        _run_async(_update_tandem(conn, data, fw_version, file_name or path.name, mac_type))
-    else:
-        _run_async(_update_service(conn, data, method))
+    key = _resolve_key(key_hex) if path is None else None
+
+    async def run() -> None:
+        data, version, name = await _resolve_firmware(conn, path, key, inquired_type)
+        parse_container(data)
+        if method == 'tandem':
+            effective_version = fw_version or version
+            if effective_version is None:
+                msg = 'The tandem method needs a firmware version.'
+                raise click.UsageError(msg)
+            await _update_tandem(conn, data, effective_version, file_name or name, mac_type)
+        else:
+            await _update_service(conn, data, method)
+
+    _run_async(run())
+
+
+async def _resolve_firmware(conn: Connection, path: Path | None, key: bytes | None,
+                            inquired_type: int) -> tuple[bytes, str | None, str]:
+    if path is not None:
+        return await asyncio.to_thread(path.read_bytes), None, path.name
+    link, _ = await _connect(conn)
+    try:
+        params = await read_update_params(link, inquired_type)
+    finally:
+        await link.close()
+    info = await fetch_info_file(info_xml_url(params))
+    if key is None and info.header.get('eaid', 'ENC0001') != 'ENC0001':
+        msg = (f'A key is required to decrypt info.xml. Pass --key, or set a key in '
+               f'{config_path()}.')
+        raise click.ClickException(msg)
+    parsed = parse_info_xml(decrypt_info_xml(info, key, params))
+    distribution = firmware_distribution(parsed)
+    if notice := localized_description(parsed, _current_locale()):
+        click.echo(notice)
+    click.echo(f'Downloading firmware {distribution.version} ({distribution.size} bytes) from '
+               f'{distribution.uri}')
+    data = await fetch_firmware_binary(distribution.uri)
+    return data, distribution.version, distribution.uri.rsplit('/', 1)[-1]
 
 
 async def _update_tandem(conn: Connection, data: bytes, fw_version: str | None, file_name: str,

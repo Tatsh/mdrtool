@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+import hashlib
 import logging
 
+from Crypto.Cipher import AES
 import niquests_mock
 import pytest
 
@@ -136,7 +138,7 @@ def test_firmware_update_dry_run(runner: CliRunner, tmp_path: Path) -> None:
         main, ['firmware', 'update',
                str(path), '--force', '--fw-version', '2.5.1', '-n'])
     assert result.exit_code == 0
-    assert 'Would transfer' in result.output
+    assert 'Would resolve firmware' in result.output
 
 
 def test_firmware_fetch_info_with_ids(runner: CliRunner) -> None:
@@ -147,6 +149,44 @@ def test_firmware_fetch_info_with_ids(runner: CliRunner) -> None:
             main, ['firmware', 'fetch-info', '--category-id', 'cat', '--service-id', 'svc'])
     assert result.exit_code == 0
     assert 'encryption: AES' in result.output
+
+
+def test_firmware_fetch_info_decrypt(runner: CliRunner) -> None:
+    xml = (b'<?xml version="1.0"?><InformationFile Version="1.0"><ApplyConditions><ApplyCondition>'
+           b'<Distributions><Distribution ID="FW" InstallType="binary" MAC="aa" Size="42" '
+           b'URI="https://info.update.sony.net/HP002/MDRID295400/contents/fw.bin" Version="2.5.1"/>'
+           b'</Distributions></ApplyCondition></ApplyConditions></InformationFile>')
+    key = bytes(range(16))
+    inner = hashlib.sha1(xml, usedforsecurity=False).hexdigest().encode('ascii')
+    digest = hashlib.sha1(inner + b'MDRID295400' + b'HP002', usedforsecurity=False).hexdigest()
+    padded = xml + b'\x00' * (-len(xml) % AES.block_size)
+    body = (f'eaid:ENC0003\r\ndaid:HAS0003\r\ndigest:{digest}'.encode() + b'\r\n\r\n' +
+            AES.new(key, AES.MODE_ECB).encrypt(padded))
+    with niquests_mock.mock() as mock:
+        mock.get('https://info.update.sony.net/HP002/MDRID295400/info/info.xml').respond(
+            content=body)
+        result = runner.invoke(main, [
+            'firmware', 'fetch-info', '--category-id', 'HP002', '--service-id', 'MDRID295400',
+            '--decrypt', '--key',
+            key.hex()
+        ])
+    assert result.exit_code == 0
+    assert 'firmware 2.5.1' in result.output
+    assert 'contents/fw.bin' in result.output
+
+
+def test_firmware_fetch_info_decrypt_without_key(runner: CliRunner, tmp_path: Path,
+                                                 monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr('mdrtool.config.config_path', lambda: tmp_path / 'missing.toml')
+    with niquests_mock.mock() as mock:
+        mock.get('https://info.update.sony.net/HP002/MDRID295400/info/info.xml').respond(
+            content=b'eaid:ENC0003\r\n\r\ncipher')
+        result = runner.invoke(main, [
+            'firmware', 'fetch-info', '--category-id', 'HP002', '--service-id', 'MDRID295400',
+            '--decrypt'
+        ])
+    assert result.exit_code != 0
+    assert 'key is required' in result.output
 
 
 def test_codec_connected(runner: CliRunner, mocker: MockerFixture,

@@ -1,19 +1,27 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+import hashlib
 
+from Crypto.Cipher import AES
 import niquests_mock
 import pytest
 
 from mdrtool.constants import ACK, DATA_TYPE, LARGE_DATA_MDR
 from mdrtool.firmware import (
+    Distribution,
+    InfoFile,
     InfoXMLDecryptionError,
+    InformationFile,
     MalformedContainerError,
     TandemFotaError,
     decrypt_info_xml,
     fetch_info_file,
+    firmware_distribution,
     info_xml_url,
+    localized_description,
     parse_container,
+    parse_info_xml,
     parse_update_params,
     tandem_fota_update,
 )
@@ -91,16 +99,6 @@ async def test_fetch_info_file_splits_header_and_body() -> None:
 
 
 @pytest.mark.asyncio
-async def test_decrypt_info_xml_not_implemented() -> None:
-    url = info_xml_url({'category_id': 'cat', 'service_id': 'svc'})
-    with niquests_mock.mock() as mock:
-        mock.get(url).respond(content=_info_content((b'eaid:ENC0003',), b'cipherbytes'))
-        info = await fetch_info_file(url)
-    with pytest.raises(InfoXMLDecryptionError):
-        decrypt_info_xml(info)
-
-
-@pytest.mark.asyncio
 async def test_tandem_fota_update_transfers(
         make_link: Callable[[list[bytes]], tuple[Link, ScriptedTransport]]) -> None:
     start = b'\x39\x12\x03\x00' + (4).to_bytes(4, 'big') + (0).to_bytes(4, 'big')
@@ -148,3 +146,92 @@ async def test_tandem_fota_update_enter_error(
                                  fw_version='2.5.1',
                                  file_name='fw.bin',
                                  mac_type='none')
+
+
+_INFO_XML = (
+    b'<?xml version="1.0" encoding="UTF-8"?>'
+    b'<InformationFile LastUpdate="2025-12-05T07:56:49Z" Version="1.0">'
+    b'<ApplyConditions><ApplyCondition><Distributions>'
+    b'<Distribution ID="FW" InstallType="binary" MAC="aa" Size="5684240" '
+    b'URI="https://info.update.sony.net/HP002/MDRID295400/contents/0008/fw.bin" '
+    b'Version="2.5.1"/>'
+    b'<Distribution ID="Disclaimer" InstallType="notice" MAC="bb" Size="100" '
+    b'URI="https://info.update.sony.net/x/notice.xml" Version="1"/>'
+    b'</Distributions><Descriptions DefaultLang="English">'
+    b'<Description Lang="English" Title="GB"><![CDATA[Do not insert cables.]]></Description>'
+    b'<Description Lang="French" Title="FR"><![CDATA[Ne pas inserer.]]></Description>'
+    b'<Description Lang="Chinese(Traditional)" Title="CT"><![CDATA[trad]]></Description>'
+    b'</Descriptions></ApplyCondition></ApplyConditions></InformationFile>')
+
+
+def _encrypt_info(xml: bytes, key: bytes, daid: str = 'HAS0003') -> InfoFile:
+    padded = xml + b'\x00' * (-len(xml) % AES.block_size)
+    factory = {'HAS0002': hashlib.md5, 'HAS0003': hashlib.sha1}[daid]
+    inner = factory(xml, usedforsecurity=False).hexdigest().encode('ascii')
+    digest = factory(inner + b'MDRID295400' + b'HP002', usedforsecurity=False).hexdigest()
+    header = {'eaid': 'ENC0003', 'daid': daid, 'digest': digest}
+    return InfoFile(header, AES.new(key, AES.MODE_ECB).encrypt(padded))
+
+
+def test_parse_info_xml() -> None:
+    info = parse_info_xml(_INFO_XML)
+    assert info.version == '1.0'
+    assert info.default_language == 'English'
+    assert len(info.distributions) == 2
+    assert info.descriptions['French'] == 'Ne pas inserer.'
+
+
+def test_parse_info_xml_rejects_malformed() -> None:
+    with pytest.raises(MalformedContainerError):
+        parse_info_xml(b'<InformationFile>')
+
+
+def test_firmware_distribution() -> None:
+    distribution = firmware_distribution(parse_info_xml(_INFO_XML))
+    assert distribution.id_ == 'FW'
+    assert distribution.size == 5684240
+    assert distribution.uri.endswith('fw.bin')
+
+
+def test_firmware_distribution_missing() -> None:
+    info = InformationFile('1.0', '', (Distribution('X', 'notice', 'u', 'm', 1, '1'),), {},
+                           'English')
+    with pytest.raises(MalformedContainerError):
+        firmware_distribution(info)
+
+
+@pytest.mark.parametrize(('locale', 'expected'), [
+    ('en_US.UTF-8', 'Do not insert cables.'),
+    ('fr_FR.UTF-8', 'Ne pas inserer.'),
+    ('zh_TW', 'trad'),
+    ('zh_CN', 'Do not insert cables.'),
+    ('xx_YY', 'Do not insert cables.'),
+])
+def test_localized_description(locale: str, expected: str) -> None:
+    assert localized_description(parse_info_xml(_INFO_XML), locale) == expected
+
+
+def test_decrypt_info_xml_roundtrip() -> None:
+    key = bytes(range(16))
+    info = _encrypt_info(_INFO_XML, key)
+    assert decrypt_info_xml(info, key, {
+        'category_id': 'HP002',
+        'service_id': 'MDRID295400'
+    }) == _INFO_XML
+
+
+def test_decrypt_info_xml_wrong_key_fails_digest() -> None:
+    info = _encrypt_info(_INFO_XML, bytes(range(16)))
+    with pytest.raises(InfoXMLDecryptionError):
+        decrypt_info_xml(info, bytes(16), {'category_id': 'HP002', 'service_id': 'MDRID295400'})
+
+
+def test_decrypt_info_xml_requires_key() -> None:
+    info = _encrypt_info(_INFO_XML, bytes(range(16)))
+    with pytest.raises(InfoXMLDecryptionError):
+        decrypt_info_xml(info, None, {'category_id': 'HP002', 'service_id': 'MDRID295400'})
+
+
+def test_decrypt_info_xml_plaintext() -> None:
+    info = InfoFile({'eaid': 'ENC0001'}, b'<xml/>')
+    assert decrypt_info_xml(info, None, {'category_id': 'c', 'service_id': 's'}) == b'<xml/>'

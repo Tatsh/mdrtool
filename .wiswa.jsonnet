@@ -25,7 +25,8 @@ local utils = import 'utils.libjsonnet';
           'per-file-ignores'+: {
             'mdrtool/main.py'+: ['boolean-annotated-positional-parameter'],
             'mdrtool/features.py': ['magic-value-comparison'],
-            'mdrtool/firmware.py': ['async-function-with-timeout', 'magic-value-comparison'],
+            'mdrtool/firmware.py': ['async-function-with-timeout', 'magic-value-comparison',
+                                    'suspicious-pycrypto-import'],
             'mdrtool/protocol.py': ['async-function-with-timeout', 'magic-value-comparison'],
             'mdrtool/transport.py': ['async-function-with-timeout',
                                      'boolean-positional-value-in-call',
@@ -33,6 +34,8 @@ local utils = import 'utils.libjsonnet';
             'tests/conftest.py': ['boolean-positional-value-in-call',
                                   'unused-class-method-parameter', 'unused-self'],
             'tests/test_features.py': ['unused-async'],
+            'tests/test_firmware.py': ['suspicious-pycrypto-import'],
+            'tests/test_main.py': ['suspicious-pycrypto-import'],
             'tests/test_protocol.py': ['unused-class-method-parameter', 'unused-self'],
             'tests/test_transport.py': ['boolean-positional-value-in-call'],
           },
@@ -40,10 +43,18 @@ local utils = import 'utils.libjsonnet';
       },
       poetry+: {
         dependencies+: {
+          defusedxml: utils.latestPypiPackageVersionCaret('defusedxml'),
           niquests: utils.latestPypiPackageVersionCaret('niquests'),
           'niquests-cache': utils.latestPypiPackageVersionCaret('niquests-cache'),
+          platformdirs: utils.latestPypiPackageVersionCaret('platformdirs'),
+          pycryptodome: utils.latestPypiPackageVersionCaret('pycryptodome'),
         },
         group+: {
+          dev+: {
+            dependencies+: {
+              'types-defusedxml': utils.latestPypiPackageVersionCaret('types-defusedxml'),
+            },
+          },
           tests+: {
             dependencies+: {
               'niquests-mock': utils.latestPypiPackageVersionCaret('niquests-mock'),
