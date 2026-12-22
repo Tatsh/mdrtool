@@ -217,6 +217,22 @@ def test_firmware_fetch_info_decrypt_without_key(runner: CliRunner, tmp_path: Pa
     assert 'key is required' in result.output
 
 
+def test_firmware_fetch_info_dry_run_with_ids(runner: CliRunner) -> None:
+    result = runner.invoke(main, [
+        'firmware', 'fetch-info', '--category-id', 'HP002', '--service-id', 'MDRID295400', '-n'
+    ])
+    assert result.exit_code == 0
+    assert 'info.xml URL' in result.output
+
+
+def test_firmware_fetch_info_dry_run_reads_frame(runner: CliRunner, tmp_path: Path,
+                                                 monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr('mdrtool.config.config_path', lambda: tmp_path / 'missing.toml')
+    result = runner.invoke(main, ['firmware', 'fetch-info', '-a', 'AA:BB:CC:DD:EE:FF', '-n'])
+    assert result.exit_code == 0
+    assert 'table 1: 36 10' in result.output
+
+
 def test_codec_connected(runner: CliRunner, mocker: MockerFixture,
                          make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
     transport = make_transport([encode(ACK, 1, b''), encode(DATA_TYPE[1], 0, b'\x13\x02\x02'), b''])
@@ -260,5 +276,56 @@ def test_firmware_tandem_connected(
         str(path), '-a', 'AA:BB:CC:DD:EE:FF', '--force', '--fw-version', '2.5.1', '--mac-type',
         'none'
     ])
+    assert result.exit_code == 0
+    assert 'Transfer complete' in result.output
+
+
+def test_firmware_update_tandem_requires_version(runner: CliRunner, tmp_path: Path) -> None:
+    path = tmp_path / 'fw.bin'
+    path.write_bytes(bytes(range(32)) + b'\xff' * (0x100 - 32) + b'\x00\x01\x00\x00body')
+    result = runner.invoke(main,
+                           ['firmware', 'update',
+                            str(path), '-a', 'AA:BB:CC:DD:EE:FF', '--force'])
+    assert result.exit_code == 2
+
+
+def _tandem_script() -> list[bytes]:
+    start = b'\x39\x12\x03\x00' + (4096).to_bytes(4, 'big') + (0).to_bytes(4, 'big')
+    execute = b'\x39\x13\x06\x00' + (30).to_bytes(2, 'big')
+    return [
+        encode(ACK, 1, b''),
+        encode(DATA_TYPE[1], 0, b'\x33\x10\x01'),
+        encode(ACK, 0, b''),
+        encode(DATA_TYPE[1], 1, b'\x39\x11\x01\x00'),
+        encode(ACK, 1, b''),
+        encode(DATA_TYPE[1], 0, start),
+        encode(ACK, 0, b''),
+        encode(ACK, 1, b''),
+        encode(DATA_TYPE[1], 1, b'\x39\x11\x04\x00'),
+        encode(ACK, 0, b''),
+        encode(DATA_TYPE[1], 0, execute),
+    ]
+
+
+def test_firmware_update_auto_fetch(
+        runner: CliRunner, mocker: MockerFixture, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+        make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+    key = bytes(range(16))
+    container = bytes(range(32)) + b'\xff' * (0x100 - 32) + b'\x00\x01\x00\x00ABCDEFG'
+    fw_url = 'https://info.update.sony.net/HP002/MDRID295400/contents/fw.bin'
+    xml = ('<?xml version="1.0"?><InformationFile Version="1.0"><ApplyConditions><ApplyCondition>'
+           '<Distributions><Distribution ID="FW" InstallType="binary" MAC="aa" Size="'
+           f'{len(container)}" URI="{fw_url}" Version="2.5.1"/></Distributions>'
+           '</ApplyCondition></ApplyConditions></InformationFile>').encode()
+    config = tmp_path / 'config.toml'
+    config.write_text(f'key = "{key.hex()}"\ncategory-id = "HP002"\nservice-id = "MDRID295400"\n')
+    monkeypatch.setattr('mdrtool.config.config_path', lambda: config)
+    _mock_backend(mocker, make_transport(_tandem_script()))
+    with niquests_mock.mock() as mock:
+        mock.get(_INFO_URL).respond(content=_encrypted_info_body(xml, key))
+        mock.get(fw_url).respond(content=container)
+        result = runner.invoke(
+            main,
+            ['firmware', 'update', '-a', 'AA:BB:CC:DD:EE:FF', '--force', '--mac-type', 'none'])
     assert result.exit_code == 0
     assert 'Transfer complete' in result.output

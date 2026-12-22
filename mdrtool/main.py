@@ -997,6 +997,9 @@ def firmware_fetch_info(category_id: str | None, service_id: str | None, inquire
             params = {'category_id': category_id, 'service_id': service_id}
         elif (config_params := load_update_params()) is not None:
             params = config_params
+        elif dry_run:
+            click.echo(f'table 1: 36 {inquired_type:02x}')
+            return
         else:
             conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
             link, _ = await _connect(conn)
@@ -1006,6 +1009,8 @@ def firmware_fetch_info(category_id: str | None, service_id: str | None, inquire
                 await link.close()
         url = info_xml_url(params)
         click.echo(f'info.xml URL: {url}')
+        if dry_run:
+            return
         info = await fetch_info_file(url)
         click.echo(f'encryption: {info.encryption}, digest: {info.digest_algorithm}')
         for name, value in sorted(info.header.items()):
@@ -1035,10 +1040,10 @@ def firmware_fetch_info(category_id: str | None, service_id: str | None, inquire
 @click.option('--method',
               type=click.Choice(('tandem', 'csr', 'mtk')),
               default='tandem',
-              help='Transfer stack: tandem (MDR), csr (GAIA), or mtk (RACE).')
+              help='Transfer stack, one of tandem (MDR), csr (GAIA), or mtk (RACE).')
 @click.option('--fw-version',
               help='Firmware version string (required for tandem with a local file).')
-@click.option('--file-name', help='File name reported to the device (default: the file basename).')
+@click.option('--file-name', help='File name reported to the device (default the file basename).')
 @click.option('--mac-type',
               type=click.Choice(('none', 'md5', 'sha1')),
               default='md5',
@@ -1058,7 +1063,7 @@ def firmware_update(path: Path | None, method: str, fw_version: str | None, file
     Flash firmware. Requires --force. Give a local .bin, or omit it to fetch over info.xml.
 
     With a PATH, the local .bin is flashed. Without one, the firmware URL is read from the decrypted
-    info.xml, which needs a key (--key or the config file), and the .bin is downloaded. Three
+    info.xml. Decryption needs a key (--key or the config file), and the .bin is downloaded. Three
     transfer stacks are supported, matching the app: tandem (over the MDR link), csr (CSR GAIA VM
     upgrade), and mtk (Airoha RACE). Every sequence is unverified against hardware, and flashing may
     permanently damage the device.
