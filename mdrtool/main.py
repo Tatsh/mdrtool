@@ -1058,7 +1058,7 @@ def firmware_fetch_info(category_id: str | None, service_id: str | None, inquire
             _check_info_key(info, keys)
             body = decrypt_info_xml(info, keys, params)
             if show_xml:
-                click.echo(body.decode('utf-8', 'replace'))
+                click.echo(body.decode('utf-8', 'replace').strip())
             if decrypt:
                 parsed = parse_info_xml(body)
                 distribution = firmware_distribution(parsed)
