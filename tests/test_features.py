@@ -263,6 +263,17 @@ def test_query_lengths(req: Request, length: int) -> None:
     (Request(feature='eq', action='get',
              inquired_type=0x03), bytes([0x5b, 0x03, 0x02, 0x10, 0x00, 0x01, 0x20, 0x00, 0x05
                                          ]), 2, 'bands: Clear Bass, 5 (0x20)'),
+    (Request(feature='eq', action='get'),
+     bytes.fromhex('510006150a0c000010001100120013001400150016001700a000a100a200'), 0,
+     ('6 bands, 21 level steps (displayed = wire - 10), ULT2 additional step 10\npresets: 00 off, '
+      '10 bright, 11 excited, 12 mellow, 13 relaxed, 14 vocal, 15 treble, 16 bass, 17 speech, '
+      'a0 custom, a1 user_setting1, a2 user_setting2')),
+    (Request(feature='eq', action='get'), bytes.fromhex('5100050b'), 0,
+     '5 bands, 11 level steps (displayed = wire - 5)\npresets: '),
+    (Request(feature='eq', action='get'), bytes.fromhex('57000002060a0a0a0a0a0a'), 1,
+     'preset off, ULT ult2, wire levels 10 10 10 10 10 10'),
+    (Request(feature='eq',
+             action='get'), bytes.fromhex('5700a0020505'), 1, 'preset custom, wire levels 5 5'),
     (Request(feature='speak-to-chat', action='get', v1=True), bytes([0xf7, 0x05, 0x00, 0x01
                                                                      ]), 0, 'speak to chat on'),
     (Request(feature='speak-to-chat', action='detail-get',

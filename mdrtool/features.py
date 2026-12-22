@@ -696,6 +696,20 @@ def _dec_ncasm_caps(rx: bytes) -> str:
     return f'type {rx[1]:#04x}: {rx[2:].hex(" ")}'
 
 
+def _eq_presets(rx: bytes, i: int) -> tuple[list[str], int] | None:
+    if i >= len(rx):
+        return None
+    presets: list[str] = []
+    for _ in range(rx[i]):
+        if i + 2 >= len(rx) or rx[i + 2] > 0x80 or i + 3 + rx[i + 2] > len(rx):
+            return None
+        pid, ln = rx[i + 1], rx[i + 2]
+        label = rx[i + 3:i + 3 + ln].decode('utf-8', 'replace')
+        presets.append(f'{pid:02x} {_name(EQ_PRESETS, pid)}' + (f' "{label}"' if label else ''))
+        i += 2 + ln
+    return presets, i
+
+
 def _dec_eq_cap(rx: bytes, *, v1: bool) -> str:
     t = rx[1]
     if t == (0x02 if v1 else 0x01):
@@ -704,24 +718,27 @@ def _dec_eq_cap(rx: bytes, *, v1: bool) -> str:
     out = f'{bands} bands, {steps} level steps (displayed = wire - {(steps - 1) // 2})'
     if t == 0x31 and not v1:
         return out
-    i = 4
-    if t == 0x03 and not v1:
+    i = 5 if t == 0x03 and not v1 else 4
+    parsed = _eq_presets(rx, i)
+    # Some ULT devices include the ULT2 additional step byte even when the capability reply is
+    # tagged type 0x00. The preset count then sits one byte later.
+    if parsed is None and i == 4:
+        alt = _eq_presets(rx, 5)
+        if alt is not None:
+            parsed, i = alt, 5
+    if i == 5:
         out += f', ULT2 additional step {rx[4]}'
-        i = 5
-    presets = []
-    for _ in range(rx[i]):
-        pid, ln = rx[i + 1], rx[i + 2]
-        label = rx[i + 3:i + 3 + ln].decode('utf-8', 'replace')
-        presets.append(f'{pid:02x} {_name(EQ_PRESETS, pid)}' + (f' "{label}"' if label else ''))
-        i += 2 + ln
-    return out + '\npresets: ' + ', '.join(presets)
+    return out + '\npresets: ' + (', '.join(parsed[0]) if parsed else rx[i:].hex(' '))
 
 
 def _parse_eq_param(rx: bytes, *, v1: bool) -> tuple[int | None, int | None, list[int]]:
     t = rx[1]
     if t == 0x31 and not v1:
         return None, None, list(rx[3:3 + rx[2]])
-    if not v1 and t in {0x03, 0x05}:
+    # Some ULT devices send the ULT-mode layout (preset, mode, count, levels) even when the reply
+    # is tagged type 0x00; the plain layout then does not consume the whole payload.
+    ult = len(rx) > 4 and len(rx) == 5 + rx[4]
+    if not v1 and (t in {0x03, 0x05} or (ult and len(rx) != 4 + rx[3])):
         return rx[2], rx[3], list(rx[5:5 + rx[4]])
     return rx[2], None, list(rx[4:4 + rx[3]])
 
