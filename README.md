@@ -104,13 +104,14 @@ with a key you supply, and flash firmware.
 ```shell
 mdrtool firmware header firmware.bin           # dump the plaintext container header
 mdrtool firmware params                        # print seg1/seg2 and the info.xml URL
-mdrtool firmware fetch-info --decrypt --key <hex>
-mdrtool firmware update --force --key <hex>    # fetch and flash
+mdrtool firmware fetch-info --decrypt --aes-key <hex>
+mdrtool firmware update --force --aes-key <hex>   # fetch and flash
 mdrtool firmware update firmware.bin --force --fw-version 1.2.3
 ```
 
-The `info.xml` body is AES or 3DES encrypted. The key is not included; supply it with `-K/--key` as
-a hex string, or store it in the configuration file. `firmware fetch-info --decrypt` verifies the
+The `info.xml` body is AES (`ENC0003`) or 3DES (`ENC0002`) encrypted, and each cipher uses its own
+key. The keys are not included; supply the matching key with `--aes-key` or `--des3-key` as a hex
+string, or store it in the configuration file. `firmware fetch-info --decrypt` verifies the
 body digest, prints the firmware distribution, and prints the update notice in the current locale.
 
 Flashing requires `--force`. With a `.bin` path the local file is flashed, and `--fw-version` is
@@ -123,13 +124,15 @@ may damage the device.
 ### Configuration
 
 Settings can be stored in `config.toml` in the user configuration directory (the platform-specific
-path from `platformdirs`, such as `~/.config/mdrtool/config.toml` on Linux). The decryption key is
-an array of byte values or a hex string. The default category and service identifiers avoid the
-device read when both are set. A command-line `--category-id`/`--service-id` wins, then the
-configuration file, then the value read from the headphones.
+path from `platformdirs`, such as `~/.config/mdrtool/config.toml` on Linux). The decryption keys are
+`aes-key` for AES (`ENC0003`) and `des3-key` for 3DES (`ENC0002`); each is a single byte value, an
+array of byte values, or a hex string. The default category and service identifiers avoid the device
+read when both are set. A command-line `--category-id`/`--service-id` wins, then the configuration
+file, then the value read from the headphones.
 
 ```toml
-key = [0x01, 0x02, 0x03]
+aes-key = [0x01, 0x02, 0x03]
+des3-key = 5
 category-id = 'HP002'
 service-id = 'MDRID295400'
 ```
