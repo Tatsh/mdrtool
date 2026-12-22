@@ -234,7 +234,7 @@ def _run_async(coro: Coroutine[Any, Any, None]) -> None:
         asyncio.run(coro)
     except (CommandError, MalformedContainerError, TandemFotaError, GaiaError, RaceFotaError,
             UnknownBackendError, UnsupportedPlatform, InfoXMLDecryptionError,
-            niquests.RequestException, FileNotFoundError, TimeoutError) as e:
+            niquests.RequestException, OSError) as e:
         raise click.ClickException(str(e)) from e
 
 

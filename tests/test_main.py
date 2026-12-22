@@ -650,6 +650,16 @@ def test_restore_toggle(runner: CliRunner, mocker: MockerFixture, tmp_path: Path
     assert any(b'\xe8\x01\x00' in frame for frame in transport.sent)
 
 
+def test_connect_oserror_reports_cleanly(runner: CliRunner, mocker: MockerFixture) -> None:
+    backend = mocker.Mock()
+    backend.discover_channel = mocker.AsyncMock(return_value=(3, 2))
+    backend.connect = mocker.AsyncMock(side_effect=OSError(16, 'Device or resource busy'))
+    mocker.patch('mdrtool.main.default_backend', return_value=backend)
+    result = runner.invoke(main, ['info', '-a', 'AA:BB:CC:DD:EE:FF'])
+    assert result.exit_code == 1
+    assert 'busy' in result.stderr
+
+
 def test_firmware_header_malformed(runner: CliRunner, tmp_path: Path) -> None:
     path = tmp_path / 'bad.bin'
     path.write_bytes(b'short')
