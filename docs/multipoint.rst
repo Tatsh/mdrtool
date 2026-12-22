@@ -1,7 +1,7 @@
-.. _multipoint-multipoint-issue-159:
+.. _multipoint-multipoint:
 
-Multipoint (issue #159)
-=======================
+Multipoint
+==========
 
 Unverified against hardware; read from Sound Connect 13.4.0.
 

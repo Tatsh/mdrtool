@@ -1,7 +1,7 @@
-.. _reset-settings-reset-settings-issue-162:
+.. _reset-settings-reset-settings:
 
-Reset settings (issue #162)
-===========================
+Reset settings
+==============
 
 Unverified against hardware; read from Sound Connect 13.4.0.
 

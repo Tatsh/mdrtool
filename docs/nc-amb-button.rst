@@ -1,7 +1,7 @@
-.. _nc-amb-button-ncamb-button-custom-action-issue-165:
+.. _nc-amb-button-ncamb-button-custom-action:
 
-NC/AMB button custom action (issue #165)
-========================================
+NC/AMB button custom action
+===========================
 
 Unverified against hardware; read from Sound Connect 13.4.0.
 

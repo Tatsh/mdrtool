@@ -1,7 +1,7 @@
-.. _adaptive-sound-control-adaptive-sound-control-issue-161:
+.. _adaptive-sound-control-adaptive-sound-control:
 
-Adaptive Sound Control (issue #161)
-===================================
+Adaptive Sound Control
+======================
 
 Unverified against hardware; read from Sound Connect 13.4.0.
 

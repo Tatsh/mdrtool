@@ -1,7 +1,7 @@
-.. _backup-restore-backuprestore-settings-issue-163:
+.. _backup-restore-backuprestore-settings:
 
-Backup/restore settings (issue #163)
-====================================
+Backup/restore settings
+=======================
 
 Unverified against hardware; read from Sound Connect 13.4.0.
 

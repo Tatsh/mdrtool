@@ -1,7 +1,7 @@
-.. _voice-guidance-voice-guidance-toggle-language-volume-issue-164:
+.. _voice-guidance-voice-guidance-toggle-language-volume:
 
-Voice guidance: toggle, language, volume (issue #164)
-=====================================================
+Voice guidance: toggle, language, volume
+========================================
 
 Unverified against hardware; read from Sound Connect 13.4.0.
 

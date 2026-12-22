@@ -1,7 +1,7 @@
-.. _speak-to-chat-speak-to-chat-issue-160:
+.. _speak-to-chat-speak-to-chat:
 
-Speak to chat (issue #160)
-==========================
+Speak to chat
+=============
 
 Unverified against hardware; read from Sound Connect 13.4.0.
 
