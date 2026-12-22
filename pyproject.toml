@@ -199,7 +199,7 @@ extend-ignore-names = ["test_*"]
 [tool.ruff.lint.per-file-ignores]
 "mdrtool/features.py" = ["magic-value-comparison"]
 "mdrtool/firmware.py" = ["async-function-with-timeout", "magic-value-comparison"]
-"mdrtool/main.py" = ["too-many-parameters"]
+"mdrtool/main.py" = ["boolean-annotated-positional-parameter", "too-many-parameters"]
 "mdrtool/protocol.py" = ["async-function-with-timeout", "magic-value-comparison"]
 "mdrtool/transport.py" = [
   "async-function-with-timeout",

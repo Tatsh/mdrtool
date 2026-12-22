@@ -23,6 +23,7 @@ local utils = import 'utils.libjsonnet';
           ignore+: ['unused-function-parameter', 'unused-method-parameter',
                     'unused-static-method-parameter'],
           'per-file-ignores'+: {
+            'mdrtool/main.py'+: ['boolean-annotated-positional-parameter'],
             'mdrtool/features.py': ['magic-value-comparison'],
             'mdrtool/firmware.py': ['async-function-with-timeout', 'magic-value-comparison'],
             'mdrtool/protocol.py': ['async-function-with-timeout', 'magic-value-comparison'],

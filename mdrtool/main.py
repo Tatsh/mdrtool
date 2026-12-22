@@ -229,7 +229,21 @@ def _run(conn: Connection, req: Request) -> None:
     _run_async(_execute(conn, req))
 
 
+def _enable_debug(ctx: click.Context, _param: click.Parameter, value: bool) -> None:
+    if value and not ctx.ensure_object(dict).get('debug'):
+        ctx.ensure_object(dict)['debug'] = True
+        setup_logging(debug=True, loggers={'mdrtool': {}})
+
+
+_debug_option = click.option('-d',
+                             '--debug',
+                             is_flag=True,
+                             is_eager=True,
+                             expose_value=False,
+                             callback=_enable_debug,
+                             help='Enable debug level logging.')
 _connection_options = (
+    _debug_option,
     click.option('-a', '--address', callback=_address, help='Headphones Bluetooth address.'),
     click.option('--backend', help='Bluetooth backend name (default: first available).'),
     click.option('--channel', type=int, help='RFCOMM channel (default: discover with SDP).'),
@@ -262,13 +276,16 @@ def _connection_from(address: str | None, backend: str | None, channel: int | No
 
 
 @click.group(context_settings={'help_option_names': ('-h', '--help')})
-@click.option('-d', '--debug', is_flag=True, help='Enable debug level logging.')
-def main(*, debug: bool = False) -> None:
-    """Control Sony MDR Bluetooth headphones from the command line."""
-    setup_logging(debug=debug, loggers={'mdrtool': {}})
+@_debug_option
+@click.pass_context
+def main(ctx: click.Context) -> None:
+    """Control Sony MDR Bluetooth headphones from the command line. Pass -d anywhere for debug."""
+    if not ctx.ensure_object(dict).get('debug'):
+        setup_logging(debug=False, loggers={'mdrtool': {}})
 
 
 @main.command()
+@_debug_option
 def backends() -> None:
     """List the Bluetooth backends available in this environment."""
     names = available_backends()
@@ -460,6 +477,7 @@ def auto_power_off(element: str, address: str | None, backend: str | None, chann
 
 
 @main.group(name='voice-guidance')
+@_debug_option
 def voice_guidance() -> None:
     """Voice guidance on, off, volume, and language."""
 
@@ -509,6 +527,7 @@ def voice_guidance_language(language: int, address: str | None, backend: str | N
 
 
 @main.group(name='nc-amb-button')
+@_debug_option
 def nc_amb_button() -> None:
     """Manage assignable NC/AMB button actions."""
 
@@ -568,6 +587,7 @@ def nc_amb_button_cycle(modes: tuple[str, ...], address: str | None, backend: st
 
 
 @main.group()
+@_debug_option
 def multipoint() -> None:
     """Multipoint paired-device management."""
 
@@ -644,6 +664,7 @@ def multipoint_caps(address: str | None, backend: str | None, channel: int | Non
 
 
 @main.group()
+@_debug_option
 def eq() -> None:
     """Equaliser presets, bands, and sound effects."""
 
@@ -872,12 +893,14 @@ for _feature, (_v2_spec, _v1_spec, _doc) in TOGGLES.items():
 
 
 @main.group()
+@_debug_option
 def firmware() -> None:
     """Firmware container and update-lookup commands."""
 
 
 @firmware.command(name='header')
 @click.argument('path', type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@_debug_option
 def firmware_header(path: Path) -> None:
     """
     Print the plaintext header of a firmware .bin file.

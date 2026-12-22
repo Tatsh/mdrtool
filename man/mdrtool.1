@@ -35,7 +35,7 @@ Control Sony MDR (\(dqTandem\(dq) Bluetooth headphones from the command line.
 .SH COMMANDS
 .SS mdrtool
 .sp
-Control Sony MDR Bluetooth headphones from the command line.
+Control Sony MDR Bluetooth headphones from the command line. Pass \-d anywhere for debug.
 .sp
 Usage
 .INDENT 0.0
@@ -72,6 +72,11 @@ Options
 .TP
 .B \-\-inquired\-type <inquired_type>
 Inquired type override.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-d, \-\-debug
+Enable debug level logging.
 .UNINDENT
 .INDENT 0.0
 .TP
@@ -129,6 +134,11 @@ Options
 .TP
 .B \-\-inquired\-type <inquired_type>
 SENSE inquired type.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-d, \-\-debug
+Enable debug level logging.
 .UNINDENT
 .INDENT 0.0
 .TP
@@ -200,6 +210,11 @@ Inquired type override.
 .UNINDENT
 .INDENT 0.0
 .TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
+.INDENT 0.0
+.TP
 .B \-a, \-\-address <address>
 Headphones Bluetooth address.
 .UNINDENT
@@ -257,6 +272,11 @@ Inquired type override.
 .UNINDENT
 .INDENT 0.0
 .TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
+.INDENT 0.0
+.TP
 .B \-a, \-\-address <address>
 Headphones Bluetooth address.
 .UNINDENT
@@ -305,6 +325,13 @@ mdrtool backends [OPTIONS]
 .EE
 .UNINDENT
 .UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
 .SS backup
 .sp
 Save supported settings to a JSON file (local, no cloud).
@@ -320,6 +347,11 @@ mdrtool backup [OPTIONS] FILE
 .UNINDENT
 .sp
 Options
+.INDENT 0.0
+.TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
 .INDENT 0.0
 .TP
 .B \-a, \-\-address <address>
@@ -376,6 +408,11 @@ Options
 .TP
 .B \-\-threshold
 Request levels with thresholds (v2).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-d, \-\-debug
+Enable debug level logging.
 .UNINDENT
 .INDENT 0.0
 .TP
@@ -436,6 +473,11 @@ Inquired type override.
 .UNINDENT
 .INDENT 0.0
 .TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
+.INDENT 0.0
+.TP
 .B \-a, \-\-address <address>
 Headphones Bluetooth address.
 .UNINDENT
@@ -490,6 +532,11 @@ Options
 .TP
 .B \-\-inquired\-type <inquired_type>
 Inquired type override.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-d, \-\-debug
+Enable debug level logging.
 .UNINDENT
 .INDENT 0.0
 .TP
@@ -550,6 +597,11 @@ Inquired type override.
 .UNINDENT
 .INDENT 0.0
 .TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
+.INDENT 0.0
+.TP
 .B \-a, \-\-address <address>
 Headphones Bluetooth address.
 .UNINDENT
@@ -607,6 +659,11 @@ Inquired type override.
 .UNINDENT
 .INDENT 0.0
 .TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
+.INDENT 0.0
+.TP
 .B \-a, \-\-address <address>
 Headphones Bluetooth address.
 .UNINDENT
@@ -659,6 +716,11 @@ mdrtool codec [OPTIONS]
 Options
 .INDENT 0.0
 .TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
+.INDENT 0.0
+.TP
 .B \-a, \-\-address <address>
 Headphones Bluetooth address.
 .UNINDENT
@@ -706,6 +768,11 @@ Options
 .TP
 .B \-\-inquired\-type <inquired_type>
 Inquired type override.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-d, \-\-debug
+Enable debug level logging.
 .UNINDENT
 .INDENT 0.0
 .TP
@@ -759,6 +826,11 @@ mdrtool device\-info [OPTIONS] {model|fw|series|display\-fw|functions}
 .UNINDENT
 .sp
 Options
+.INDENT 0.0
+.TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
 .INDENT 0.0
 .TP
 .B \-a, \-\-address <address>
@@ -818,6 +890,11 @@ Inquired type override.
 .UNINDENT
 .INDENT 0.0
 .TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
+.INDENT 0.0
+.TP
 .B \-a, \-\-address <address>
 Headphones Bluetooth address.
 .UNINDENT
@@ -870,6 +947,11 @@ mdrtool dsee\-indicator [OPTIONS]
 Options
 .INDENT 0.0
 .TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
+.INDENT 0.0
+.TP
 .B \-a, \-\-address <address>
 Headphones Bluetooth address.
 .UNINDENT
@@ -911,6 +993,13 @@ mdrtool eq [OPTIONS] COMMAND [ARGS]...
 .EE
 .UNINDENT
 .UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
 .SS bands
 .sp
 Set band levels, as displayed values.
@@ -945,6 +1034,11 @@ Types 03 and 05.
 .TP
 .B \-\-preset <preset>
 Preset edited.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-d, \-\-debug
+Enable debug level logging.
 .UNINDENT
 .INDENT 0.0
 .TP
@@ -1034,6 +1128,11 @@ Preset edited.
 .UNINDENT
 .INDENT 0.0
 .TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
+.INDENT 0.0
+.TP
 .B \-a, \-\-address <address>
 Headphones Bluetooth address.
 .UNINDENT
@@ -1088,6 +1187,11 @@ Options
 .TP
 .B \-\-inquired\-type <inquired_type>
 EqEbbInquiredType override.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-d, \-\-debug
+Enable debug level logging.
 .UNINDENT
 .INDENT 0.0
 .TP
@@ -1153,6 +1257,11 @@ Language of preset names.
 .UNINDENT
 .INDENT 0.0
 .TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
+.INDENT 0.0
+.TP
 .B \-a, \-\-address <address>
 Headphones Bluetooth address.
 .UNINDENT
@@ -1208,6 +1317,11 @@ Types 03 and 05: off, ult1, or ult2.
 .UNINDENT
 .INDENT 0.0
 .TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
+.INDENT 0.0
+.TP
 .B \-a, \-\-address <address>
 Headphones Bluetooth address.
 .UNINDENT
@@ -1256,6 +1370,13 @@ mdrtool firmware [OPTIONS] COMMAND [ARGS]...
 .EE
 .UNINDENT
 .UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
 .SS fetch\-info
 .sp
 Fetch info.xml and print its header. Decryption of the body is not implemented.
@@ -1290,6 +1411,11 @@ UpdtInquiredType to request (default 0x10, Tandem FOTA).
 .TP
 .B \-\-decrypt
 Attempt to decrypt the body (not implemented).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-d, \-\-debug
+Enable debug level logging.
 .UNINDENT
 .INDENT 0.0
 .TP
@@ -1341,6 +1467,13 @@ mdrtool firmware header [OPTIONS] PATH
 .UNINDENT
 .UNINDENT
 .sp
+Options
+.INDENT 0.0
+.TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
+.sp
 Arguments
 .INDENT 0.0
 .TP
@@ -1366,6 +1499,11 @@ Options
 .TP
 .B \-\-inquired\-type <inquired_type>
 UpdtInquiredType to request (default 0x10, Tandem FOTA).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-d, \-\-debug
+Enable debug level logging.
 .UNINDENT
 .INDENT 0.0
 .TP
@@ -1462,6 +1600,11 @@ none | md5 | sha1
 .UNINDENT
 .INDENT 0.0
 .TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
+.INDENT 0.0
+.TP
 .B \-a, \-\-address <address>
 Headphones Bluetooth address.
 .UNINDENT
@@ -1519,6 +1662,11 @@ Inquired type override.
 .UNINDENT
 .INDENT 0.0
 .TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
+.INDENT 0.0
+.TP
 .B \-a, \-\-address <address>
 Headphones Bluetooth address.
 .UNINDENT
@@ -1571,6 +1719,11 @@ mdrtool info [OPTIONS]
 Options
 .INDENT 0.0
 .TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
+.INDENT 0.0
+.TP
 .B \-a, \-\-address <address>
 Headphones Bluetooth address.
 .UNINDENT
@@ -1612,6 +1765,13 @@ mdrtool multipoint [OPTIONS] COMMAND [ARGS]...
 .EE
 .UNINDENT
 .UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
 .SS caps
 .sp
 Read the maximum paired and connected device counts.
@@ -1631,6 +1791,11 @@ Options
 .TP
 .B \-\-inquired\-type <inquired_type>
 Device\-list type.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-d, \-\-debug
+Enable debug level logging.
 .UNINDENT
 .INDENT 0.0
 .TP
@@ -1681,6 +1846,11 @@ Options
 .TP
 .B \-\-inquired\-type <inquired_type>
 Device\-list type.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-d, \-\-debug
+Enable debug level logging.
 .UNINDENT
 .INDENT 0.0
 .TP
@@ -1741,6 +1911,11 @@ Device\-list type.
 .UNINDENT
 .INDENT 0.0
 .TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
+.INDENT 0.0
+.TP
 .B \-a, \-\-address <address>
 Headphones Bluetooth address.
 .UNINDENT
@@ -1791,6 +1966,11 @@ mdrtool multipoint handover [OPTIONS] {on|off}
 .UNINDENT
 .sp
 Options
+.INDENT 0.0
+.TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
 .INDENT 0.0
 .TP
 .B \-a, \-\-address <address>
@@ -1850,6 +2030,11 @@ Device\-list type.
 .UNINDENT
 .INDENT 0.0
 .TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
+.INDENT 0.0
+.TP
 .B \-a, \-\-address <address>
 Headphones Bluetooth address.
 .UNINDENT
@@ -1897,6 +2082,11 @@ Options
 .TP
 .B \-\-inquired\-type <inquired_type>
 Device\-list type.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-d, \-\-debug
+Enable debug level logging.
 .UNINDENT
 .INDENT 0.0
 .TP
@@ -1957,6 +2147,11 @@ Device\-list type.
 .UNINDENT
 .INDENT 0.0
 .TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
+.INDENT 0.0
+.TP
 .B \-a, \-\-address <address>
 Headphones Bluetooth address.
 .UNINDENT
@@ -2014,6 +2209,11 @@ Device\-list type.
 .UNINDENT
 .INDENT 0.0
 .TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
+.INDENT 0.0
+.TP
 .B \-a, \-\-address <address>
 Headphones Bluetooth address.
 .UNINDENT
@@ -2062,6 +2262,13 @@ mdrtool nc\-amb\-button [OPTIONS] COMMAND [ARGS]...
 .EE
 .UNINDENT
 .UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
 .SS cycle
 .sp
 Set the modes the NC/AMB key cycles through (v2).
@@ -2086,6 +2293,11 @@ The key preset.
 .TP
 .B \-\-gesture <gesture>
 Action whose function is the cycle.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-d, \-\-debug
+Enable debug level logging.
 .UNINDENT
 .INDENT 0.0
 .TP
@@ -2141,6 +2353,11 @@ mdrtool nc\-amb\-button functions [OPTIONS]
 Options
 .INDENT 0.0
 .TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
+.INDENT 0.0
+.TP
 .B \-a, \-\-address <address>
 Headphones Bluetooth address.
 .UNINDENT
@@ -2186,6 +2403,11 @@ mdrtool nc\-amb\-button get [OPTIONS]
 Options
 .INDENT 0.0
 .TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
+.INDENT 0.0
+.TP
 .B \-a, \-\-address <address>
 Headphones Bluetooth address.
 .UNINDENT
@@ -2229,6 +2451,11 @@ mdrtool nc\-amb\-button set [OPTIONS] PRESETS...
 .UNINDENT
 .sp
 Options
+.INDENT 0.0
+.TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
 .INDENT 0.0
 .TP
 .B \-a, \-\-address <address>
@@ -2303,6 +2530,11 @@ Noise\-cancelling value.
 .UNINDENT
 .INDENT 0.0
 .TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
+.INDENT 0.0
+.TP
 .B \-a, \-\-address <address>
 Headphones Bluetooth address.
 .UNINDENT
@@ -2360,6 +2592,11 @@ Inquired type override.
 .UNINDENT
 .INDENT 0.0
 .TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
+.INDENT 0.0
+.TP
 .B \-a, \-\-address <address>
 Headphones Bluetooth address.
 .UNINDENT
@@ -2412,6 +2649,11 @@ mdrtool power\-off [OPTIONS]
 Options
 .INDENT 0.0
 .TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
+.INDENT 0.0
+.TP
 .B \-a, \-\-address <address>
 Headphones Bluetooth address.
 .UNINDENT
@@ -2459,6 +2701,11 @@ Options
 .TP
 .B \-\-inquired\-type <inquired_type>
 Inquired type override.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-d, \-\-debug
+Enable debug level logging.
 .UNINDENT
 .INDENT 0.0
 .TP
@@ -2512,6 +2759,11 @@ mdrtool raw [OPTIONS] {1|2} PAYLOAD...
 .UNINDENT
 .sp
 Options
+.INDENT 0.0
+.TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
 .INDENT 0.0
 .TP
 .B \-a, \-\-address <address>
@@ -2587,6 +2839,11 @@ Confirm the reset.
 .UNINDENT
 .INDENT 0.0
 .TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
+.INDENT 0.0
+.TP
 .B \-a, \-\-address <address>
 Headphones Bluetooth address.
 .UNINDENT
@@ -2630,6 +2887,11 @@ mdrtool restore [OPTIONS] FILE
 .UNINDENT
 .sp
 Options
+.INDENT 0.0
+.TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
 .INDENT 0.0
 .TP
 .B \-a, \-\-address <address>
@@ -2686,6 +2948,11 @@ Options
 .TP
 .B \-\-inquired\-type <inquired_type>
 Inquired type override.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-d, \-\-debug
+Enable debug level logging.
 .UNINDENT
 .INDENT 0.0
 .TP
@@ -2776,6 +3043,11 @@ on | off
 .UNINDENT
 .INDENT 0.0
 .TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
+.INDENT 0.0
+.TP
 .B \-a, \-\-address <address>
 Headphones Bluetooth address.
 .UNINDENT
@@ -2830,6 +3102,11 @@ Options
 .TP
 .B \-\-inquired\-type <inquired_type>
 Inquired type override.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-d, \-\-debug
+Enable debug level logging.
 .UNINDENT
 .INDENT 0.0
 .TP
@@ -2890,6 +3167,11 @@ Inquired type override.
 .UNINDENT
 .INDENT 0.0
 .TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
+.INDENT 0.0
+.TP
 .B \-a, \-\-address <address>
 Headphones Bluetooth address.
 .UNINDENT
@@ -2944,6 +3226,11 @@ Options
 .TP
 .B \-\-inquired\-type <inquired_type>
 Inquired type override.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-d, \-\-debug
+Enable debug level logging.
 .UNINDENT
 .INDENT 0.0
 .TP
@@ -3006,6 +3293,11 @@ Inquired type override.
 .UNINDENT
 .INDENT 0.0
 .TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
+.INDENT 0.0
+.TP
 .B \-a, \-\-address <address>
 Headphones Bluetooth address.
 .UNINDENT
@@ -3054,6 +3346,13 @@ mdrtool voice\-guidance [OPTIONS] COMMAND [ARGS]...
 .EE
 .UNINDENT
 .UNINDENT
+.sp
+Options
+.INDENT 0.0
+.TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
 .SS language
 .sp
 Set the voice\-guidance language.
@@ -3069,6 +3368,11 @@ mdrtool voice\-guidance language [OPTIONS] LANGUAGE
 .UNINDENT
 .sp
 Options
+.INDENT 0.0
+.TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
 .INDENT 0.0
 .TP
 .B \-a, \-\-address <address>
@@ -3125,6 +3429,11 @@ Options
 .TP
 .B \-\-inquired\-type <inquired_type>
 Inquired type override.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-d, \-\-debug
+Enable debug level logging.
 .UNINDENT
 .INDENT 0.0
 .TP
@@ -3195,6 +3504,11 @@ Inquired type override (0x20 or 0x21).
 .UNINDENT
 .INDENT 0.0
 .TP
+.B \-d, \-\-debug
+Enable debug level logging.
+.UNINDENT
+.INDENT 0.0
+.TP
 .B \-a, \-\-address <address>
 Headphones Bluetooth address.
 .UNINDENT
@@ -3249,6 +3563,11 @@ Options
 .TP
 .B \-\-inquired\-type <inquired_type>
 Inquired type override.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-d, \-\-debug
+Enable debug level logging.
 .UNINDENT
 .INDENT 0.0
 .TP

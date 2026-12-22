@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+import logging
 
 import niquests_mock
 import pytest
@@ -37,6 +38,24 @@ def test_backends(runner: CliRunner) -> None:
     result = runner.invoke(main, ['backends'])
     assert result.exit_code == 0
     assert 'rfcomm' in result.output
+
+
+@pytest.mark.parametrize('args', [
+    ['-d', 'codec', '-n'],
+    ['codec', '-n', '-d'],
+    ['eq', 'preset', 'rock', '-d', '-n'],
+    ['eq', '-d', 'preset', 'rock', '-n'],
+    ['backends', '-d'],
+])
+def test_debug_flag_accepted_anywhere(runner: CliRunner, args: list[str]) -> None:
+    assert runner.invoke(main, args).exit_code == 0
+
+
+def test_debug_flag_sets_debug_level(runner: CliRunner) -> None:
+    runner.invoke(main, ['codec', '-n'])
+    assert logging.getLogger('mdrtool').getEffectiveLevel() == logging.INFO
+    runner.invoke(main, ['codec', '-n', '-d'])
+    assert logging.getLogger('mdrtool').getEffectiveLevel() == logging.DEBUG
 
 
 @pytest.mark.parametrize(('args', 'fragment'), [
