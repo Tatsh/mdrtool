@@ -36,10 +36,18 @@ def test_help(runner: CliRunner) -> None:
     assert 'Sony MDR' in result.output
 
 
-def test_backends(runner: CliRunner) -> None:
+def test_backends(runner: CliRunner, mocker: MockerFixture) -> None:
+    mocker.patch('mdrtool.main.available_backends', return_value=('rfcomm',))
     result = runner.invoke(main, ['backends'])
     assert result.exit_code == 0
     assert 'rfcomm' in result.output
+
+
+def test_backends_none_available(runner: CliRunner, mocker: MockerFixture) -> None:
+    mocker.patch('mdrtool.main.available_backends', return_value=())
+    result = runner.invoke(main, ['backends'])
+    assert result.exit_code == 0
+    assert 'No Bluetooth backend is available.' in result.output
 
 
 @pytest.mark.parametrize('args', [

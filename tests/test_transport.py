@@ -9,7 +9,6 @@ from mdrtool.transport import (
     RFCOMMTransport,
     UnknownBackendError,
     UnsupportedPlatform,
-    available_backends,
     default_backend,
     get_backend,
 )
@@ -31,8 +30,9 @@ def test_rfcomm_is_available_returns_bool() -> None:
     assert isinstance(RFCOMMTransport.is_available(), bool)
 
 
-def test_default_backend_is_registered() -> None:
-    assert default_backend() in {get_backend(name) for name in available_backends()}
+def test_default_backend_is_registered(mocker: MockerFixture) -> None:
+    mocker.patch.object(RFCOMMTransport, 'is_available', return_value=True)
+    assert default_backend() is RFCOMMTransport
 
 
 def test_default_backend_unsupported_platform(mocker: MockerFixture) -> None:
