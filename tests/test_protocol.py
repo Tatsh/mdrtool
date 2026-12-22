@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 from typing_extensions import override
 import pytest
 
-from mdrtool.constants import ACK, DATA_TYPE
+from mdrtool.constants import ACK, DATA_TYPE, END, ESC, START
 from mdrtool.protocol import (
     AckReceived,
     Connection,
@@ -57,6 +57,14 @@ class _FakeTransport(Transport):
         self.sent.append(data)
 
 
+def _frame_with_body(body: bytes) -> bytes:
+    out = bytearray((START,))
+    for b in body:
+        out += bytes((ESC, b & ~0x10)) if b in {START, END, ESC} else bytes((b,))
+    out.append(END)
+    return bytes(out)
+
+
 @pytest.mark.parametrize('payload', [b'', b'\x12\x02', b'\x3e\x3d\x3c', bytes(range(256))])
 def test_encode_decode_round_trip(payload: bytes) -> None:
     data_type, seq, out = decode(encode(0x0C, 1, payload))
@@ -73,6 +81,20 @@ def test_decode_bad_checksum() -> None:
     frame[-2] ^= 0xFF
     with pytest.raises(FrameError):
         decode(bytes(frame))
+
+
+def test_decode_length_field_mismatch() -> None:
+    body = bytearray((DATA_TYPE[1], 0)) + (99).to_bytes(4, 'big') + b'\x13\x02\x02'
+    body.append(sum(body) & 0xFF)
+    with pytest.raises(FrameError, match='length'):
+        decode(_frame_with_body(bytes(body)))
+
+
+def test_frame_buffer_drops_undecodable_frame() -> None:
+    body = bytearray((DATA_TYPE[1], 0)) + (3).to_bytes(4, 'big') + b'\x13\x02\x02'
+    body.append((sum(body) + 1) & 0xFF)
+    buffer = FrameBuffer()
+    assert buffer.feed(_frame_with_body(bytes(body))) == []
 
 
 @pytest.mark.asyncio
@@ -94,6 +116,48 @@ async def test_link_request_times_out() -> None:
     transport = _FakeTransport([encode(ACK, 1, b'')])
     with pytest.raises(TimeoutError):
         await Link(transport).request(1, b'\x12\x02')
+
+
+@pytest.mark.asyncio
+async def test_link_request_matches_reply_before_ack() -> None:
+    transport = _FakeTransport([encode(DATA_TYPE[1], 0, b'\x13\x02\x02') + encode(ACK, 1, b'')])
+    assert await Link(transport).request(1, b'\x12\x02') == b'\x13\x02\x02'
+
+
+@pytest.mark.asyncio
+async def test_link_request_skips_non_matching_reply() -> None:
+    transport = _FakeTransport([
+        encode(ACK, 1, b''),
+        encode(DATA_TYPE[1], 1, b'\xff\x02') + encode(DATA_TYPE[1], 0, b'\x13\x02\x02'),
+    ])
+    assert await Link(transport).request(1, b'\x12\x02') == b'\x13\x02\x02'
+
+
+@pytest.mark.asyncio
+async def test_link_request_skips_non_matching_and_duplicate_before_ack() -> None:
+    transport = _FakeTransport([
+        encode(DATA_TYPE[1], 0, b'\xff\x02') + encode(DATA_TYPE[1], 0, b'\xff\x02') +
+        encode(ACK, 1, b''),
+        encode(DATA_TYPE[1], 1, b'\x13\x02\x02'),
+    ])
+    assert await Link(transport).request(1, b'\x12\x02') == b'\x13\x02\x02'
+
+
+@pytest.mark.asyncio
+async def test_link_send_times_out_without_ack() -> None:
+    transport = _FakeTransport([])
+    with pytest.raises(TimeoutError):
+        await Link(transport).send(1, b'\x12\x02', retries=2)
+
+
+@pytest.mark.asyncio
+async def test_link_receive_handles_ack_and_duplicate() -> None:
+    transport = _FakeTransport([
+        encode(ACK, 1, b'') + encode(DATA_TYPE[1], 0, b'\x13\x02\x02') +
+        encode(DATA_TYPE[1], 0, b'\x13\x02\x02'),
+    ])
+    seen = [item async for item in Link(transport).receive(0.1)]
+    assert seen == [(1, b'\x13\x02\x02')]
 
 
 def test_frame_buffer_reassembles_split_frame() -> None:

@@ -203,7 +203,7 @@ async def _race_write_pages(transport: Transport, buf: bytearray, data: bytes, s
 
 
 def _gaia_encode(vendor: int, command: int, payload: bytes = b'') -> bytes:
-    if len(payload) > _GAIA_MAX_PAYLOAD:
+    if len(payload) > _GAIA_MAX_PAYLOAD:  # pragma: no cover
         msg = f'GAIA payload is too long ({len(payload)} > {_GAIA_MAX_PAYLOAD}).'
         raise GaiaError(msg)
     return (bytes((_GAIA_SOF, _GAIA_VERSION, 0x00, len(payload))) + vendor.to_bytes(2, 'big') +

@@ -160,5 +160,131 @@ def test_decode_protocol_v2() -> None:
         'v2 protocol 00000001, table 1 on, table 2 off')
 
 
+def test_decode_protocol_v1() -> None:
+    assert decode_protocol(b'\x01\x00\x00\x01') == 'v1 protocol 0001'
+
+
 def test_decode_functions() -> None:
     assert decode_functions(b'\x07\x00\x02\x10\x20') == '10 20'
+
+
+@pytest.mark.parametrize(('req', 'expected'), [
+    (Request(feature='ncasm', state='nc', v1=True,
+             inquired_type=0x01), [(1, bytes.fromhex('68 01 00 01'))]),
+    (Request(feature='ncasm', state='nc', v1=True), [(1, bytes.fromhex('68 02 11 02 02 01 00 00'))
+                                                     ]),
+    (Request(feature='ncasm', state='nc', v1=True,
+             inquired_type=0x03), [(1, bytes.fromhex('68 03 11 01 00 00'))]),
+    (Request(feature='eq', action='bands', levels=(0,),
+             v1=True), [(1, bytes.fromhex('58 01 ff 01 05'))]),
+    (Request(feature='eq', action='bands', levels=(0,),
+             inquired_type=0x31), [(1, bytes.fromhex('58 31 01 05'))]),
+    (Request(feature='eq', action='bands', levels=(0,),
+             inquired_type=0x03), [(1, bytes.fromhex('58 03 a0 00 01 05'))]),
+    (Request(feature='dsee', action='auto', inquired_type=0x0b), [(1, bytes.fromhex('e8 0b 01'))]),
+    (Request(feature='multipoint', action='connect', v1=True,
+             target=b'AA:BB:CC:DD:EE:FF'), [(2, b'\x3c\x01\x00\x01AA:BB:CC:DD:EE:FF')]),
+    (Request(feature='speak-to-chat', action='detail',
+             v1=True), [(1, bytes.fromhex('fc 05 00 00 00 00'))]),
+    (Request(feature='speak-to-chat', action='detail',
+             inquired_type=0x02), [(1, bytes.fromhex('fc 02 00 01 00'))]),
+    (Request(feature='auto-power-off', element='30min',
+             v1=True), [(1, bytes.fromhex('f8 04 01 01 01'))]),
+])
+def test_build_more_payloads(req: Request, expected: list[tuple[int, bytes]]) -> None:
+    assert build(req) == expected
+
+
+@pytest.mark.parametrize('req', [
+    Request(feature='asc', action='start', v1=True),
+    Request(feature='auto-standby', action='on', v1=True),
+    Request(feature='eq', action='bands', levels=(100,)),
+    Request(feature='ncasm', state='ambient', v1=True),
+    Request(feature='ncasm', state='nc', v1=True, inquired_type=0x04),
+    Request(feature='ncasm', state='nc', inquired_type=0x99),
+    Request(feature='does-not-exist'),
+    Request(feature='multipoint', action='nonsense'),
+    Request(feature='nc-amb-button', action='cycle', v1=True, modes=('nc', 'ambient', 'off')),
+    Request(feature='nc-amb-button'),
+    Request(feature='eq', action='ebb'),
+    Request(feature='eq', action='clear-bass'),
+    Request(feature='eq', action='nonsense'),
+    Request(feature='auto-power-off', element='15min', v1=True),
+])
+def test_build_error_paths(req: Request) -> None:
+    with pytest.raises(CommandError):
+        build(req)
+
+
+def test_query_display_fw_v1_rejected() -> None:
+    with pytest.raises(CommandError):
+        query(Request(feature='device-info', action='display-fw', v1=True))
+
+
+@pytest.mark.parametrize(('req', 'length'), [
+    (Request(feature='battery', which='single', v1=True), 1),
+    (Request(feature='device-info', action='functions', v1=True), 1),
+    (Request(feature='eq', action='get', inquired_type=0x01), 2),
+    (Request(feature='device-info', action='display-fw'), 1),
+])
+def test_query_lengths(req: Request, length: int) -> None:
+    assert len(query(req)) == length
+
+
+@pytest.mark.parametrize(('req', 'reply', 'idx', 'expected'), [
+    (Request(feature='multipoint', action='list'), bytes([0x37, 0x00, 0x01]) +
+     b'AA:BB:CC:DD:EE:FF' + bytes([0x01, 0x03]) + b'ABC' + bytes([0x00]), 0,
+     'AA:BB:CC:DD:EE:FF  connected (slot 1)  ABC\nplayback: slot 0'),
+    (Request(feature='multipoint', action='list'), bytes([0x37, 0x02, 0x01]) +
+     b'AA:BB:CC:DD:EE:FF' + bytes([0x01, 0x12, 0x34, 0x56, 0x03]) + b'ABC' + bytes([0x00]), 0,
+     'AA:BB:CC:DD:EE:FF  connected (slot 1)  ABC  CoD 123456\nplayback: slot 0'),
+    (Request(feature='ncasm', state='get',
+             v1=True), bytes([0x67, 0x02, 0x11, 0x02, 0x02, 0x01, 0x00, 0x05]), 0,
+     ('type 0x02: effect=0x11 nc_setting_type=0x02 nc_value=0x02 asm_setting_type=0x01 '
+      'asm_id=0x00 asm_value=0x05')),
+    (Request(feature='ncasm', state='caps'), bytes([0x61, 0x17, 0x02, 0x00, 0x01
+                                                    ]), 0, 'type 0x17: 02 00 01'),
+    (Request(feature='eq', action='get', inquired_type=0x01), bytes([0x51, 0x01, 0x05, 0x0b
+                                                                     ]), 0, 'EBB range 5..11'),
+    (Request(feature='eq', action='get'), bytes([0x51, 0x00, 0x05, 0x0b, 0x01, 0xa0, 0x03]) +
+     b'abc', 0, '5 bands, 11 level steps (displayed = wire - 5)\npresets: a0 custom "abc"'),
+    (Request(feature='eq', action='get', inquired_type=0x31), bytes(
+        [0x51, 0x31, 0x05, 0x0b]), 0, '5 bands, 11 level steps (displayed = wire - 5)'),
+    (Request(feature='eq', action='get',
+             inquired_type=0x03), bytes([0x51, 0x03, 0x05, 0x0b, 0x02, 0x01, 0xa0, 0x00]), 0,
+     '5 bands, 11 level steps (displayed = wire - 5), ULT2 additional step 2\npresets: a0 custom'),
+    (Request(feature='eq', action='get', inquired_type=0x31), bytes([0x57, 0x31, 0x02, 0x05, 0x05
+                                                                     ]), 1, 'wire levels 5 5'),
+    (Request(feature='eq', action='get', inquired_type=0x03),
+     bytes([0x57, 0x03, 0xa0, 0x01, 0x02, 0x05, 0x05]), 1, ('preset custom, ULT ult1, '
+                                                            'wire levels 5 5')),
+    (Request(feature='eq', action='get', inquired_type=0x01), bytes([0x57, 0x01, 0xfb
+                                                                     ]), 1, 'EBB level -5'),
+    (Request(feature='eq', action='get',
+             inquired_type=0x03), bytes([0x5b, 0x03, 0x02, 0x10, 0x00, 0x01, 0x20, 0x00, 0x05
+                                         ]), 2, 'bands: Clear Bass, 5 (0x20)'),
+    (Request(feature='speak-to-chat', action='get', v1=True), bytes([0xf7, 0x05, 0x00, 0x01
+                                                                     ]), 0, 'speak to chat on'),
+    (Request(feature='speak-to-chat', action='detail-get',
+             v1=True), bytes([0xfb, 0x05, 0x00, 0x01, 0x01, 0x00
+                              ]), 0, 'sensitivity high, mode-out fast, voice focus on'),
+    (Request(feature='speak-to-chat', action='detail-get', inquired_type=0x02),
+     bytes([0xfb, 0x02, 0x01, 0x00, 0x00]), 0, 'sensitivity high, mode-out fast, voice focus on'),
+    (Request(feature='voice-guidance', action='get', inquired_type=0x20), bytes(
+        [0x47, 0x20, 0xfe]), 0, 'guidance volume -2'),
+    (Request(feature='nc-amb-button',
+             action='functions'), bytes([0xfb, 0x03, 0x01, 0xa0, 0x01, 0x01, 0x02
+                                         ]), 0, 'preset 0xa0: action 0x01 -> function 0x02'),
+])
+def test_more_reply_decoders(req: Request, reply: bytes, idx: int, expected: str) -> None:
+    assert query(req)[idx][2](reply) == expected
+
+
+@pytest.mark.parametrize(('req', 'reply', 'idx'), [
+    (Request(feature='multipoint', action='list'), bytes([0x37, 0x00, 0x01]) +
+     b'AA:BB:CC:DD:EE:FF' + bytes([0x01, 0x03]) + b'ABC' + bytes([0x00, 0x00]), 0),
+    (Request(feature='ncasm', state='get'), bytes([0x67, 0x17, 0x01, 0x01]), 0),
+])
+def test_reply_decoder_errors(req: Request, reply: bytes, idx: int) -> None:
+    with pytest.raises(CommandError):
+        query(req)[idx][2](reply)

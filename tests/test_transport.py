@@ -7,6 +7,7 @@ import pytest
 
 from mdrtool.transport import (
     RFCOMMTransport,
+    Transport,
     UnknownBackendError,
     UnsupportedPlatform,
     default_backend,
@@ -45,6 +46,25 @@ def _sdptool_process(mocker: MockerFixture, stdout: bytes) -> object:
     process = mocker.Mock()
     process.communicate = mocker.AsyncMock(return_value=(stdout, b''))
     return process
+
+
+@pytest.mark.asyncio
+async def test_discover_service_channel_base_not_implemented() -> None:
+    with pytest.raises(NotImplementedError):
+        await Transport.discover_service_channel('AA:BB:CC:DD:EE:FF', 'uuid')
+
+
+@pytest.mark.asyncio
+async def test_rfcomm_connect(mocker: MockerFixture) -> None:
+    sock = mocker.Mock()
+    mocker.patch('mdrtool.transport.socket.socket', return_value=sock)
+    loop = mocker.Mock()
+    loop.sock_connect = mocker.AsyncMock()
+    mocker.patch('mdrtool.transport.asyncio.get_running_loop', return_value=loop)
+    transport = await RFCOMMTransport.connect('AA:BB:CC:DD:EE:FF', 5)
+    assert isinstance(transport, RFCOMMTransport)
+    sock.setblocking.assert_called_once_with(False)
+    loop.sock_connect.assert_awaited_once_with(sock, ('AA:BB:CC:DD:EE:FF', 5))
 
 
 @pytest.mark.asyncio

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 import hashlib
+import json
 import logging
 
 from Crypto.Cipher import AES
@@ -329,3 +330,354 @@ def test_firmware_update_auto_fetch(
             ['firmware', 'update', '-a', 'AA:BB:CC:DD:EE:FF', '--force', '--mac-type', 'none'])
     assert result.exit_code == 0
     assert 'Transfer complete' in result.output
+
+
+def _params_reply() -> bytes:
+    return bytes((0x37, 0x10, 5)) + b'HP002' + bytes((11,)) + b'MDRID295400'
+
+
+def _params_script() -> list[bytes]:
+    return [encode(ACK, 1, b''), encode(DATA_TYPE[1], 0, _params_reply()), b'']
+
+
+def _container() -> bytes:
+    return bytes(range(32)) + b'\xff' * (0x100 - 32) + b'\x00\x01\x00\x00ABCDEFG'
+
+
+def test_int_type_invalid(runner: CliRunner) -> None:
+    result = runner.invoke(main, ['asc', 'start', '-n', '--inquired-type', 'oops'])
+    assert result.exit_code == 2
+    assert 'not a valid integer' in result.output
+
+
+def test_address_invalid(runner: CliRunner) -> None:
+    result = runner.invoke(main, ['codec', '-a', 'nothex', '-n'])
+    assert result.exit_code == 2
+    assert 'Not a Bluetooth address' in result.output
+
+
+def test_int_list_invalid(runner: CliRunner) -> None:
+    result = runner.invoke(main, ['eq', 'clear-bass', '3', '--bands', 'a,b,c', '-n'])
+    assert result.exit_code == 2
+    assert 'Expected a list of integers' in result.output
+
+
+@pytest.mark.parametrize(('value', 'exit_code', 'fragment'), [
+    ('0x10', 0, '68 17 01 01'),
+    ('bogus', 2, 'Expected one of'),
+])
+def test_byte_or_name_numeric_and_invalid(runner: CliRunner, value: str, exit_code: int,
+                                          fragment: str) -> None:
+    result = runner.invoke(main, ['ncasm', 'nc', '--nc-value', value, '-n'])
+    assert result.exit_code == exit_code
+    assert fragment in result.output
+
+
+def test_select_backend_unknown(runner: CliRunner) -> None:
+    result = runner.invoke(main, ['codec', '-a', 'AA:BB:CC:DD:EE:FF', '--backend', 'bogus'])
+    assert result.exit_code == 1
+    assert 'bogus' in result.stderr
+
+
+def test_connect_discover_no_channel(
+        runner: CliRunner, mocker: MockerFixture,
+        make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+    backend = mocker.Mock()
+    backend.discover_channel = mocker.AsyncMock(return_value=None)
+    backend.connect = mocker.AsyncMock(return_value=make_transport([]))
+    mocker.patch('mdrtool.main.default_backend', return_value=backend)
+    result = runner.invoke(main, ['codec', '-a', 'AA:BB:CC:DD:EE:FF'])
+    assert result.exit_code == 1
+    assert 'No MDR service' in result.stderr
+
+
+def test_connect_channel_skips_discovery(
+        runner: CliRunner, mocker: MockerFixture,
+        make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+    transport = make_transport([encode(ACK, 1, b''), encode(DATA_TYPE[1], 0, b'\x13\x02\x02'), b''])
+    _mock_backend(mocker, transport)
+    result = runner.invoke(main, ['codec', '-a', 'AA:BB:CC:DD:EE:FF', '--channel', '3'])
+    assert result.exit_code == 0
+    assert 'codec AAC' in result.output
+
+
+def test_v1_downgrade_and_query_timeout(
+        runner: CliRunner, mocker: MockerFixture,
+        make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+    backend = mocker.Mock()
+    backend.discover_channel = mocker.AsyncMock(return_value=(3, 1))
+    backend.connect = mocker.AsyncMock(return_value=make_transport([encode(ACK, 1, b''), b'']))
+    mocker.patch('mdrtool.main.default_backend', return_value=backend)
+    result = runner.invoke(main, ['codec', '-a', 'AA:BB:CC:DD:EE:FF'])
+    assert result.exit_code == 0
+    assert 'v1 service' in result.stderr
+
+
+def test_build_echo_received_frames(
+        runner: CliRunner, mocker: MockerFixture,
+        make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+    transport = make_transport(
+        [encode(ACK, 1, b''),
+         encode(DATA_TYPE[1], 0, b'\x69\x17\x01\x01\x00\x00\x00'), b''])
+    _mock_backend(mocker, transport)
+    result = runner.invoke(main, ['ncasm', 'nc', '-a', 'AA:BB:CC:DD:EE:FF'])
+    assert result.exit_code == 0
+    assert 'table 1:' in result.output
+
+
+def test_run_async_wraps_error(runner: CliRunner, mocker: MockerFixture) -> None:
+    backend = mocker.Mock()
+    backend.discover_channel = mocker.AsyncMock(return_value=(3, 2))
+    backend.connect = mocker.AsyncMock(side_effect=TimeoutError('boom'))
+    mocker.patch('mdrtool.main.default_backend', return_value=backend)
+    result = runner.invoke(main, ['codec', '-a', 'AA:BB:CC:DD:EE:FF'])
+    assert result.exit_code == 1
+    assert 'boom' in result.stderr
+
+
+def test_resolve_key_invalid(runner: CliRunner) -> None:
+    result = runner.invoke(main, [
+        'firmware', 'fetch-info', '--category-id', 'x', '--service-id', 'y', '--decrypt', '--key',
+        'zz'
+    ])
+    assert result.exit_code == 1
+
+
+def test_info_connected(runner: CliRunner, mocker: MockerFixture,
+                        make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+    transport = make_transport(
+        [encode(ACK, 1, b''),
+         encode(DATA_TYPE[1], 0, b'\x01\x00\x01\x02\x03\x04\x01\x00'), b''])
+    _mock_backend(mocker, transport)
+    result = runner.invoke(main, ['info', '-a', 'AA:BB:CC:DD:EE:FF'])
+    assert result.exit_code == 0
+    assert 'v2 protocol' in result.output
+
+
+def test_reset_requires_yes(runner: CliRunner) -> None:
+    result = runner.invoke(main, ['reset', '-a', 'AA:BB:CC:DD:EE:FF'])
+    assert result.exit_code == 2
+    assert 'reset needs --yes' in result.stderr
+
+
+def test_clear_bass_dry_run_needs_bands(runner: CliRunner) -> None:
+    result = runner.invoke(main, ['eq', 'clear-bass', '3', '-n'])
+    assert result.exit_code == 2
+    assert 'needs both --bands and --index' in result.stderr
+
+
+def test_clear_bass_connected(runner: CliRunner, mocker: MockerFixture,
+                              make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+    transport = make_transport([
+        encode(ACK, 1, b''),
+        encode(DATA_TYPE[1], 0, b'\x51\x00\x00\x0b'),
+        encode(ACK, 1, b''),
+        encode(DATA_TYPE[1], 1, b'\x57\x00\x00\x05\x05\x05\x05\x05\x05'),
+        encode(ACK, 1, b''),
+        encode(DATA_TYPE[1], 0, b'\x5b\x00\x01\x10\x00\x01'),
+        encode(ACK, 1, b''),
+        encode(DATA_TYPE[1], 1, b'\x59\x00\x01'),
+        b'',
+    ])
+    _mock_backend(mocker, transport)
+    result = runner.invoke(main, ['eq', 'clear-bass', '3', '-a', 'AA:BB:CC:DD:EE:FF'])
+    assert result.exit_code == 0
+    assert 'table 1:' in result.output
+
+
+def test_clear_bass_connected_v1(
+        runner: CliRunner, mocker: MockerFixture,
+        make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+    backend = mocker.Mock()
+    backend.discover_channel = mocker.AsyncMock(return_value=(3, 1))
+    backend.connect = mocker.AsyncMock(return_value=make_transport([
+        encode(ACK, 1, b''),
+        encode(DATA_TYPE[1], 0, b'\x51\x01\x00\x0b'),
+        encode(ACK, 1, b''),
+        encode(DATA_TYPE[1], 1, b'\x57\x01\x00\x05\x05\x05\x05\x05\x05'),
+        encode(ACK, 1, b''),
+        encode(DATA_TYPE[1], 0, b'\x5b\x01\x01\x10\x00\x01'),
+        encode(ACK, 1, b''),
+        b'',
+    ]))
+    mocker.patch('mdrtool.main.default_backend', return_value=backend)
+    result = runner.invoke(main, ['eq', 'clear-bass', '3', '-a', 'AA:BB:CC:DD:EE:FF'])
+    assert result.exit_code == 0
+
+
+def test_firmware_params_dry_run(runner: CliRunner) -> None:
+    result = runner.invoke(main, ['firmware', 'params', '-n'])
+    assert result.exit_code == 0
+    assert 'table 1: 36 10' in result.output
+
+
+def test_backup_connected(runner: CliRunner, mocker: MockerFixture, tmp_path: Path,
+                          make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+    transport = make_transport([encode(ACK, 1, b''), encode(DATA_TYPE[1], 0, b'\xf7\x0c\x00')])
+    _mock_backend(mocker, transport)
+    out = tmp_path / 'backup.json'
+    result = runner.invoke(main, ['backup', str(out), '-a', 'AA:BB:CC:DD:EE:FF'])
+    assert result.exit_code == 0
+    assert 'Saved speak-to-chat' in result.output
+    assert 'skipped' in result.stderr
+    assert json.loads(out.read_text())['speak-to-chat']['ret'] == 'f70c00'
+
+
+def test_restore_connected(runner: CliRunner, mocker: MockerFixture, tmp_path: Path,
+                           make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+    transport = make_transport([encode(ACK, 1, b'')])
+    _mock_backend(mocker, transport)
+    saved = tmp_path / 'backup.json'
+    saved.write_text(json.dumps({'nc-amb-button': {'table': 1, 'ret': 'f70300'}}))
+    result = runner.invoke(main, ['restore', str(saved), '-a', 'AA:BB:CC:DD:EE:FF'])
+    assert result.exit_code == 0
+    assert 'nc-amb-button: restored.' in result.output
+
+
+def test_firmware_header_malformed(runner: CliRunner, tmp_path: Path) -> None:
+    path = tmp_path / 'bad.bin'
+    path.write_bytes(b'short')
+    result = runner.invoke(main, ['firmware', 'header', str(path)])
+    assert result.exit_code == 1
+
+
+def test_firmware_params_connected(
+        runner: CliRunner, mocker: MockerFixture,
+        make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+    _mock_backend(mocker, make_transport(_params_script()))
+    result = runner.invoke(main, ['firmware', 'params', '-a', 'AA:BB:CC:DD:EE:FF'])
+    assert result.exit_code == 0
+    assert 'category_id (seg1): HP002' in result.output
+    assert 'info.xml URL' in result.output
+
+
+def test_firmware_fetch_info_auto_connect(
+        runner: CliRunner, mocker: MockerFixture, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+        make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+    monkeypatch.setattr('mdrtool.config.config_path', lambda: tmp_path / 'missing.toml')
+    _mock_backend(mocker, make_transport(_params_script()))
+    with niquests_mock.mock() as mock:
+        mock.get(_INFO_URL).respond(content=b'eaid:ENC0003\r\n\r\ncipher')
+        result = runner.invoke(main, ['firmware', 'fetch-info', '-a', 'AA:BB:CC:DD:EE:FF'])
+    assert result.exit_code == 0
+    assert 'info.xml URL' in result.output
+    assert 'encryption: AES' in result.output
+
+
+def test_firmware_fetch_info_decrypt_notice(runner: CliRunner,
+                                            monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ('LC_ALL', 'LC_MESSAGES', 'LANG'):
+        monkeypatch.delenv(name, raising=False)
+    key = bytes(range(16))
+    xml = (b'<?xml version="1.0"?><InformationFile Version="1.0"><ApplyConditions><ApplyCondition>'
+           b'<Distributions><Distribution ID="FW" InstallType="binary" MAC="aa" Size="42" '
+           b'URI="https://info.update.sony.net/HP002/MDRID295400/contents/fw.bin" Version="2.5.1"/>'
+           b'</Distributions><Descriptions DefaultLang="English">'
+           b'<Description Lang="English">Update notice here.</Description></Descriptions>'
+           b'</ApplyCondition></ApplyConditions></InformationFile>')
+    with niquests_mock.mock() as mock:
+        mock.get(_INFO_URL).respond(content=_encrypted_info_body(xml, key))
+        result = runner.invoke(main, [
+            'firmware', 'fetch-info', '--category-id', 'HP002', '--service-id', 'MDRID295400',
+            '--decrypt', '--key',
+            key.hex()
+        ])
+    assert result.exit_code == 0
+    assert 'Update notice here.' in result.output
+
+
+def test_firmware_update_auto_requires_key(
+        runner: CliRunner, mocker: MockerFixture, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+        make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+    monkeypatch.setattr('mdrtool.config.config_path', lambda: tmp_path / 'missing.toml')
+    _mock_backend(mocker, make_transport(_params_script()))
+    with niquests_mock.mock() as mock:
+        mock.get(_INFO_URL).respond(content=b'eaid:ENC0003\r\n\r\ncipher')
+        result = runner.invoke(main, ['firmware', 'update', '-a', 'AA:BB:CC:DD:EE:FF', '--force'])
+    assert result.exit_code == 1
+    assert 'key is required to decrypt info.xml' in result.stderr
+
+
+def test_firmware_update_csr_auto_fetch(
+        runner: CliRunner, mocker: MockerFixture, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+        make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+    for name in ('LC_ALL', 'LC_MESSAGES', 'LANG'):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr('mdrtool.config.config_path', lambda: tmp_path / 'missing.toml')
+    key = bytes(range(16))
+    container = _container()
+    fw_url = 'https://info.update.sony.net/HP002/MDRID295400/contents/fw.bin'
+    xml = ('<?xml version="1.0"?><InformationFile Version="1.0"><ApplyConditions><ApplyCondition>'
+           '<Distributions><Distribution ID="FW" InstallType="binary" MAC="aa" Size="'
+           f'{len(container)}" URI="{fw_url}" Version="2.5.1"/></Distributions>'
+           '<Descriptions DefaultLang="English"><Description Lang="English">Notice.</Description>'
+           '</Descriptions></ApplyCondition></ApplyConditions></InformationFile>').encode()
+    _mock_backend(mocker, make_transport(_params_script()))
+    gaia = mocker.patch('mdrtool.main.gaia_vm_upgrade', new=mocker.AsyncMock())
+    with niquests_mock.mock() as mock:
+        mock.get(_INFO_URL).respond(content=_encrypted_info_body(xml, key))
+        mock.get(fw_url).respond(content=container)
+        result = runner.invoke(main, [
+            'firmware', 'update', '-a', 'AA:BB:CC:DD:EE:FF', '--force', '--method', 'csr', '--key',
+            key.hex()
+        ])
+    assert result.exit_code == 0
+    assert 'Notice.' in result.output
+    assert 'Transfer complete.' in result.output
+    gaia.assert_awaited_once()
+
+
+def test_firmware_update_mtk_local(
+        runner: CliRunner, mocker: MockerFixture, tmp_path: Path,
+        make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+    _mock_backend(mocker, make_transport([]))
+    race = mocker.patch('mdrtool.main.race_fota_update', new=mocker.AsyncMock())
+    path = tmp_path / 'fw.bin'
+    path.write_bytes(_container())
+    result = runner.invoke(main, [
+        'firmware', 'update',
+        str(path), '-a', 'AA:BB:CC:DD:EE:FF', '--force', '--method', 'mtk', '--channel', '3'
+    ])
+    assert result.exit_code == 0
+    assert 'Transfer complete.' in result.output
+    race.assert_awaited_once()
+
+
+def test_connect_service_discovery_unsupported(
+        runner: CliRunner, mocker: MockerFixture, tmp_path: Path,
+        make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+    backend = mocker.Mock()
+    backend.discover_channel = mocker.AsyncMock(return_value=(3, 2))
+    backend.discover_service_channel = mocker.AsyncMock(side_effect=NotImplementedError)
+    backend.connect = mocker.AsyncMock(return_value=make_transport([]))
+    backend.name = 'scripted'
+    mocker.patch('mdrtool.main.default_backend', return_value=backend)
+    mocker.patch('mdrtool.main.race_fota_update', new=mocker.AsyncMock())
+    path = tmp_path / 'fw.bin'
+    path.write_bytes(_container())
+    result = runner.invoke(
+        main,
+        ['firmware', 'update',
+         str(path), '-a', 'AA:BB:CC:DD:EE:FF', '--force', '--method', 'mtk'])
+    assert result.exit_code == 1
+    assert 'cannot discover services' in result.stderr
+
+
+def test_connect_service_not_found(
+        runner: CliRunner, mocker: MockerFixture, tmp_path: Path,
+        make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+    backend = mocker.Mock()
+    backend.discover_channel = mocker.AsyncMock(return_value=(3, 2))
+    backend.discover_service_channel = mocker.AsyncMock(return_value=None)
+    backend.connect = mocker.AsyncMock(return_value=make_transport([]))
+    backend.name = 'scripted'
+    mocker.patch('mdrtool.main.default_backend', return_value=backend)
+    mocker.patch('mdrtool.main.gaia_vm_upgrade', new=mocker.AsyncMock())
+    path = tmp_path / 'fw.bin'
+    path.write_bytes(_container())
+    result = runner.invoke(
+        main,
+        ['firmware', 'update',
+         str(path), '-a', 'AA:BB:CC:DD:EE:FF', '--force', '--method', 'csr'])
+    assert result.exit_code == 1
+    assert 'was not found' in result.stderr

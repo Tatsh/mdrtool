@@ -95,6 +95,7 @@ version_provider = "pep621"
 
 [tool.coverage.report]
 exclude_also = ["if TYPE_CHECKING:"]
+fail_under = 100
 omit = ["conftest.py", "mdrtool/__main__.py", "tests.py", "tests/*/test_*.py", "tests/test_*.py"]
 show_missing = true
 

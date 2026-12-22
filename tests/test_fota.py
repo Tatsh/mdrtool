@@ -58,6 +58,62 @@ async def test_gaia_vm_upgrade_error(
         await gaia_vm_upgrade(transport, b'ABCD')
 
 
+@pytest.mark.asyncio
+async def test_gaia_vm_upgrade_full_flow(
+        make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+    transport = make_transport([
+        _gaia_event(0x14),
+        _gaia_event(0x02),
+        _gaia_event(0x03, (4).to_bytes(4, 'big') + (0).to_bytes(4, 'big')),
+        _gaia_event(0x55),
+        _gaia_event(0x0F),
+        _gaia_event(0x12),
+    ])
+    seen: list[tuple[int, int]] = []
+    await gaia_vm_upgrade(transport, b'ABCD', lambda done, total: seen.append((done, total)))
+    assert seen == [(4, 4)]
+    commit_cfm = [
+        f for f in transport.sent
+        if f[0] == 0xFF and f[6:8] == (0x0642).to_bytes(2, 'big') and f[8] == 0x10
+    ]
+    assert len(commit_cfm) == 1
+
+
+@pytest.mark.asyncio
+async def test_gaia_recv_skips_non_event(
+        make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+    transport = make_transport([
+        _gaia_frame(0x000A, 0x0642, b''),
+        _gaia_event(0x14),
+        _gaia_event(0x02),
+        _gaia_event(0x12),
+    ])
+    await gaia_vm_upgrade(transport, b'ABCD')
+
+
+@pytest.mark.asyncio
+async def test_gaia_expect_wrong_opcode(
+        make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+    transport = make_transport([_gaia_event(0x02)])
+    with pytest.raises(GaiaError, match='Expected GAIA VMU'):
+        await gaia_vm_upgrade(transport, b'ABCD')
+
+
+@pytest.mark.asyncio
+async def test_gaia_no_response(make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+    transport = make_transport([])
+    with pytest.raises(GaiaError, match='No response'):
+        await gaia_vm_upgrade(transport, b'ABCD')
+
+
+@pytest.mark.asyncio
+async def test_gaia_reassembles_partial_packet(
+        make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+    frame = _gaia_event(0x14)
+    transport = make_transport([frame[:10], frame[10:], _gaia_event(0x02), _gaia_event(0x12)])
+    await gaia_vm_upgrade(transport, b'ABCD')
+
+
 def test_fota_checksum_matches_reference() -> None:
     assert fota_checksum(b'\x01') == 0x8C
     assert fota_checksum(b'\x00') == 0x00
@@ -89,3 +145,45 @@ async def test_race_status_error(
     transport = make_transport([_race_frame(0x1C00, b'\x01')])
     with pytest.raises(RaceFotaError):
         await race_fota_update(transport, b'ABCD')
+
+
+@pytest.mark.asyncio
+async def test_race_fota_skips_blank_page_and_reports_progress(
+        make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+    info = b'\x00\x00\x00' + (0x1000).to_bytes(4, 'little') + (0x200).to_bytes(4, 'little')
+    transport = make_transport([
+        _race_frame(0x1C00, info),
+        _race_frame(0x0404, b'\x00'),
+        _race_frame(0x1C01, b'\x00'),
+        _race_frame(0x1C02, b'\x00'),
+    ])
+    seen: list[tuple[int, int]] = []
+    await race_fota_update(transport, b'\xff' * 0x100, lambda done, total: seen.append(
+        (done, total)))
+    assert seen == [(0x100, 0x100)]
+    assert [f for f in transport.sent if f[0] == 0x15] == []
+
+
+@pytest.mark.asyncio
+async def test_race_fota_no_response(
+        make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+    transport = make_transport([])
+    with pytest.raises(RaceFotaError, match='No response'):
+        await race_fota_update(transport, b'ABCD')
+
+
+@pytest.mark.asyncio
+async def test_race_recv_skips_wrong_id_and_reassembles(
+        make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+    info = b'\x00\x00\x00' + (0x1000).to_bytes(4, 'little') + (0x200).to_bytes(4, 'little')
+    right = _race_frame(0x1C00, info)
+    transport = make_transport([
+        _race_frame(0x9999, b'\x00'),
+        right[:10],
+        right[10:],
+        _race_frame(0x0404, b'\x00'),
+        _race_frame(0x0402, b'\x00'),
+        _race_frame(0x1C01, b'\x00'),
+        _race_frame(0x1C02, b'\x00'),
+    ])
+    await race_fota_update(transport, b'\x11' * 0x100)

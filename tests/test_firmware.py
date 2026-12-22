@@ -10,6 +10,8 @@ import pytest
 from mdrtool.constants import ACK, DATA_TYPE, LARGE_DATA_MDR
 from mdrtool.firmware import (
     Distribution,
+    FirmwareContainer,
+    FirmwareRecord,
     InfoFile,
     InfoXMLDecryptionError,
     InformationFile,
@@ -19,11 +21,13 @@ from mdrtool.firmware import (
     fetch_firmware_binary,
     fetch_info_file,
     firmware_distribution,
+    format_container,
     info_xml_url,
     localized_description,
     parse_container,
     parse_info_xml,
     parse_update_params,
+    read_update_params,
     tandem_fota_update,
 )
 from mdrtool.protocol import decode, encode
@@ -270,3 +274,162 @@ async def test_fetch_firmware_binary() -> None:
     with niquests_mock.mock() as mock:
         mock.get(url).respond(content=b'\x00\x01firmware')
         assert await fetch_firmware_binary(url) == b'\x00\x01firmware'
+
+
+def test_parse_container_skips_trailing_padding() -> None:
+    data = (bytes(range(32)) + b'\xff' * (0x100 - 32) + bytes(
+        (0x13, 0x00, 0x02, 0x00)) + b'hi' + b'\xff' * 4)
+    container = parse_container(data)
+    assert len(container.records) == 1
+    assert container.records[0].value == b'hi'
+    assert container.payload_offset == len(data)
+    assert container.payload_size == 0
+
+
+def test_format_container_describes_all_record_types() -> None:
+    segments = (2).to_bytes(4, 'little') + b''.join(
+        w.to_bytes(4, 'little') for w in (0x10, 0x20, 0x30, 0x40, 0x50, 0x60))
+    digests = (2).to_bytes(4, 'little') + b'\xaa\xbb'
+    records = (
+        FirmwareRecord(0x100, 0x13, b'label\x00'),
+        FirmwareRecord(0x110, 0x12, segments),
+        FirmwareRecord(0x120, 0x14, digests),
+        FirmwareRecord(0x130, 0x99, b'\x01\x02\x03'),
+        FirmwareRecord(0x140, 0x12, b'\x00'),
+        FirmwareRecord(0x150, 0x99, bytes(range(20))),
+    )
+    out = format_container(FirmwareContainer(bytes(range(32)), records, 0x170, 0x180))
+    assert "label 'label'" in out
+    assert 'segment table: 2 rows' in out
+    assert 'per-segment digests: 2 x 1 bytes' in out
+    assert 'value 01 02 03' in out
+    assert ' ...' in out
+
+
+@pytest.mark.asyncio
+async def test_read_update_params(
+        make_link: Callable[[list[bytes]], tuple[Link, ScriptedTransport]]) -> None:
+    reply = b'\x37\x10' + bytes((3,)) + b'cat' + bytes((3,)) + b'svc'
+    link, _ = make_link([_ack(), _data_frame(reply, 0)])
+    assert await read_update_params(link) == {'category_id': 'cat', 'service_id': 'svc'}
+
+
+@pytest.mark.asyncio
+async def test_tandem_fota_no_start_reply(
+        make_link: Callable[[list[bytes]], tuple[Link, ScriptedTransport]]) -> None:
+    link, _ = make_link([
+        _ack(),
+        _data_frame(b'\x33\x10\x01', 0),
+        _ack(),
+        _data_frame(b'\x39\x11\x01\x00', 1),
+        _ack(),
+        _data_frame(b'\x39\x12\x99\x00', 0),
+    ])
+    with pytest.raises(TandemFotaError, match='No START_TRANSFER'):
+        await tandem_fota_update(link,
+                                 b'ABCDEFG',
+                                 fw_version='2.5.1',
+                                 file_name='fw.bin',
+                                 mac_type='none')
+
+
+@pytest.mark.asyncio
+async def test_tandem_fota_start_error_result(
+        make_link: Callable[[list[bytes]], tuple[Link, ScriptedTransport]]) -> None:
+    link, _ = make_link([
+        _ack(),
+        _data_frame(b'\x33\x10\x01', 0),
+        _ack(),
+        _data_frame(b'\x39\x11\x01\x00', 1),
+        _ack(),
+        _data_frame(b'\x39\x12\x03\x02', 0),
+    ])
+    with pytest.raises(TandemFotaError):
+        await tandem_fota_update(link,
+                                 b'ABCDEFG',
+                                 fw_version='2.5.1',
+                                 file_name='fw.bin',
+                                 mac_type='sha1')
+
+
+@pytest.mark.asyncio
+async def test_tandem_fota_file_present_execute_rejected(
+        make_link: Callable[[list[bytes]], tuple[Link, ScriptedTransport]]) -> None:
+    link, transport = make_link([
+        _ack(),
+        _data_frame(b'\x33\x10\x01', 0),
+        _ack(),
+        _data_frame(b'\x39\x11\x01\x00', 1),
+        _ack(),
+        _data_frame(b'\x39\x12\x03\x04', 0),
+        _ack(),
+        _data_frame(b'\x39\x11\x04\x00', 1),
+        _ack(),
+        _data_frame(b'\x39\x13\x06\x01', 0),
+    ])
+    with pytest.raises(TandemFotaError, match='EXECUTE'):
+        await tandem_fota_update(link,
+                                 b'ABCDEFG',
+                                 fw_version='2.5.1',
+                                 file_name='fw.bin',
+                                 mac_type='md5')
+    assert not any(decode(f)[0] == LARGE_DATA_MDR for f in transport.sent)
+
+
+@pytest.mark.asyncio
+async def test_tandem_fota_rejects_empty_string(
+        make_link: Callable[[list[bytes]], tuple[Link, ScriptedTransport]]) -> None:
+    link, _ = make_link([])
+    with pytest.raises(TandemFotaError, match='1 to 128'):
+        await tandem_fota_update(link,
+                                 b'ABCDEFG',
+                                 fw_version='',
+                                 file_name='fw.bin',
+                                 mac_type='none')
+
+
+@pytest.mark.asyncio
+async def test_tandem_fota_require_result_wrong_command(
+        make_link: Callable[[list[bytes]], tuple[Link, ScriptedTransport]]) -> None:
+    link, _ = make_link([
+        _ack(),
+        _data_frame(b'\x33\x10\x01', 0),
+        _ack(),
+        _data_frame(b'\x39\x11\x99\x00', 1),
+    ])
+    with pytest.raises(TandemFotaError, match='Unexpected reply'):
+        await tandem_fota_update(link,
+                                 b'ABCDEFG',
+                                 fw_version='2.5.1',
+                                 file_name='fw.bin',
+                                 mac_type='none')
+
+
+@pytest.mark.asyncio
+async def test_tandem_fota_zero_max_packet(
+        make_link: Callable[[list[bytes]], tuple[Link, ScriptedTransport]]) -> None:
+    start = b'\x39\x12\x03\x00' + (0).to_bytes(4, 'big') + (0).to_bytes(4, 'big')
+    link, _ = make_link([
+        _ack(),
+        _data_frame(b'\x33\x10\x01', 0),
+        _ack(),
+        _data_frame(b'\x39\x11\x01\x00', 1),
+        _ack(),
+        _data_frame(start, 0),
+    ])
+    with pytest.raises(TandemFotaError, match='zero maximum packet'):
+        await tandem_fota_update(link,
+                                 b'ABCDEFG',
+                                 fw_version='2.5.1',
+                                 file_name='fw.bin',
+                                 mac_type='none')
+
+
+@pytest.mark.asyncio
+async def test_fetch_info_file_ignores_lines_without_colon() -> None:
+    url = info_xml_url({'category_id': 'cat', 'service_id': 'svc'})
+    with niquests_mock.mock() as mock:
+        mock.get(url).respond(content=b'eaid:ENC0003\r\nnocolon\r\n\r\nbody')
+        info = await fetch_info_file(url)
+    assert info.encryption == 'AES'
+    assert info.body == b'body'

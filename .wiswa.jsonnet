@@ -12,6 +12,11 @@ local utils = import 'utils.libjsonnet';
   security_policy_supported_versions: { '0.0.x': ':white_check_mark:' },
   pyproject+: {
     tool+: {
+      coverage+: {
+        report+: {
+          fail_under: 100,
+        },
+      },
       pytest+: {
         ini_options+: {
           asyncio_default_fixture_loop_scope: 'function',

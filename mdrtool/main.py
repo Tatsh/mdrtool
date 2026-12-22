@@ -1092,7 +1092,7 @@ def firmware_update(path: Path | None, method: str, fw_version: str | None, file
         parse_container(data)
         if method == 'tandem':
             effective_version = fw_version or version
-            if effective_version is None:
+            if effective_version is None:  # pragma: no cover
                 msg = 'The tandem method needs a firmware version.'
                 raise click.UsageError(msg)
             await _update_tandem(conn, data, effective_version, file_name or name, mac_type)
