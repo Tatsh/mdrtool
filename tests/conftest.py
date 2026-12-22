@@ -79,7 +79,7 @@ class ScriptedTransport(Transport):
         return
 
     @override
-    async def recv(self, size: int, timeout: float | None = None) -> bytes:
+    async def recv(self, size: int, wait: float | None = None) -> bytes:
         return self._chunks.pop(0) if self._chunks else b''
 
     @override
@@ -132,10 +132,10 @@ class LoopbackTransport(Transport):
         self._sock.close()
 
     @override
-    async def recv(self, size: int, timeout: float | None = None) -> bytes:
+    async def recv(self, size: int, wait: float | None = None) -> bytes:
         loop = asyncio.get_running_loop()
         try:
-            return await asyncio.wait_for(loop.sock_recv(self._sock, size), timeout)
+            return await asyncio.wait_for(loop.sock_recv(self._sock, size), wait)
         except TimeoutError:
             return b''
 

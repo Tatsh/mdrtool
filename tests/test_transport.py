@@ -5,6 +5,7 @@ import socket
 
 import pytest
 
+from mdrtool.constants import SERVICE_UUIDS
 from mdrtool.transport import (
     RFCOMMTransport,
     Transport,
@@ -15,7 +16,14 @@ from mdrtool.transport import (
 )
 
 if TYPE_CHECKING:
+    from unittest.mock import Mock
+
     from pytest_mock import MockerFixture
+
+_SDP_RESPONSE = bytes(
+    (0x07, 0x00, 0x00, 0x00, 0x18, 0x00, 0x15, 0x35, 0x13, 0x35, 0x11, 0x09, 0x00, 0x04, 0x35, 0x0c,
+     0x35, 0x03, 0x19, 0x01, 0x00, 0x35, 0x05, 0x19, 0x00, 0x03, 0x08, 0x09, 0x00))
+_MDR_UUID = SERVICE_UUIDS[0][0]
 
 
 def test_get_backend_returns_registered() -> None:
@@ -42,10 +50,20 @@ def test_default_backend_unsupported_platform(mocker: MockerFixture) -> None:
         default_backend()
 
 
-def _sdptool_process(mocker: MockerFixture, stdout: bytes) -> object:
-    process = mocker.Mock()
-    process.communicate = mocker.AsyncMock(return_value=(stdout, b''))
-    return process
+def _mock_l2cap(mocker: MockerFixture,
+                response: bytes = _SDP_RESPONSE,
+                *,
+                connect_error: bool = False) -> Mock:
+    mocker.patch('mdrtool.transport.socket.AF_BLUETOOTH', 31, create=True)
+    mocker.patch('mdrtool.transport.socket.BTPROTO_L2CAP', 0, create=True)
+    sock: Mock = mocker.Mock()
+    mocker.patch('mdrtool.transport.socket.socket', return_value=sock)
+    loop = mocker.Mock()
+    loop.sock_connect = mocker.AsyncMock(side_effect=OSError if connect_error else None)
+    loop.sock_sendall = mocker.AsyncMock()
+    loop.sock_recv = mocker.AsyncMock(return_value=response)
+    mocker.patch('mdrtool.transport.asyncio.get_running_loop', return_value=loop)
+    return sock
 
 
 @pytest.mark.asyncio
@@ -70,25 +88,28 @@ async def test_rfcomm_connect(mocker: MockerFixture) -> None:
 
 
 @pytest.mark.asyncio
-async def test_discover_channel_requires_sdptool(mocker: MockerFixture) -> None:
-    mocker.patch('mdrtool.transport.shutil.which', return_value=None)
-    with pytest.raises(FileNotFoundError):
-        await RFCOMMTransport.discover_channel('AA:BB:CC:DD:EE:FF')
+async def test_discover_service_channel(mocker: MockerFixture) -> None:
+    _mock_l2cap(mocker)
+    channel = await RFCOMMTransport.discover_service_channel('AA:BB:CC:DD:EE:FF', _MDR_UUID)
+    assert channel == 9
 
 
 @pytest.mark.asyncio
-async def test_discover_channel_parses_output(mocker: MockerFixture) -> None:
-    mocker.patch('mdrtool.transport.shutil.which', return_value='/usr/bin/sdptool')
-    mocker.patch('mdrtool.transport.asyncio.create_subprocess_exec',
-                 mocker.AsyncMock(return_value=_sdptool_process(mocker, b'Channel: 9\n')))
-    assert await RFCOMMTransport.discover_channel('AA:BB:CC:DD:EE:FF') == (9, 2)
+async def test_discover_service_channel_connect_error(mocker: MockerFixture) -> None:
+    sock = _mock_l2cap(mocker, connect_error=True)
+    assert await RFCOMMTransport.discover_service_channel('AA:BB:CC:DD:EE:FF', _MDR_UUID) is None
+    sock.close.assert_called_once_with()
+
+
+@pytest.mark.asyncio
+async def test_discover_channel_returns_first_match(mocker: MockerFixture) -> None:
+    _mock_l2cap(mocker)
+    assert await RFCOMMTransport.discover_channel('AA:BB:CC:DD:EE:FF') == (9, SERVICE_UUIDS[0][1])
 
 
 @pytest.mark.asyncio
 async def test_discover_channel_absent(mocker: MockerFixture) -> None:
-    mocker.patch('mdrtool.transport.shutil.which', return_value='/usr/bin/sdptool')
-    mocker.patch('mdrtool.transport.asyncio.create_subprocess_exec',
-                 mocker.AsyncMock(return_value=_sdptool_process(mocker, b'no service')))
+    _mock_l2cap(mocker, bytes((0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00)))
     assert await RFCOMMTransport.discover_channel('AA:BB:CC:DD:EE:FF') is None
 
 

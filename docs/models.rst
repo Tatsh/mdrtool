@@ -670,7 +670,7 @@ Per-device values no app code or published capture gives. Frames per
      - Outcome → meaning
    * - 1
      - Table set of WI-1000XM2, WH-H910N, WH-H810 (and confirmation for any model above)
-     - SDP browse (``sdptool records <addr>``) for the MDR service UUIDs
+     - SDP browse for the MDR service UUIDs
      - ``96CC203E-5068-46AD-B32D-E316F5E069BA`` only → table set 1;
        ``956C7B26-D49A-4BA8-B03F-B17D393CB6E2`` present → table set 2 (the app prefers it)
    * - 2

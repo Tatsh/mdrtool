@@ -13,14 +13,12 @@ from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, ClassVar
 import asyncio
 import logging
-import re
-import shutil
 import socket
-import subprocess as sp
 
 from typing_extensions import override
 
 from .constants import SERVICE_UUIDS
+from .sdp import rfcomm_channel, service_search_attribute_request
 
 if TYPE_CHECKING:
     from typing import Self
@@ -29,7 +27,8 @@ __all__ = ('RFCOMMTransport', 'Transport', 'UnknownBackendError', 'UnsupportedPl
            'available_backends', 'default_backend', 'get_backend', 'register_backend')
 
 log = logging.getLogger(__name__)
-_CHANNEL_RE = re.compile(r'Channel:\s*(\d+)')
+_SDP_PSM = 1
+_SDP_RESPONSE_MAX = 4096
 _BACKENDS: dict[str, type[Transport]] = {}
 
 
@@ -130,21 +129,21 @@ class Transport(ABC):
         """Close the connection."""
 
     @abstractmethod
-    async def recv(self, size: int, timeout: float | None = None) -> bytes:
+    async def recv(self, size: int, wait: float | None = None) -> bytes:
         """
-        Read up to ``size`` bytes, waiting at most ``timeout`` seconds.
+        Read up to ``size`` bytes, waiting at most ``wait`` seconds.
 
         Parameters
         ----------
         size : int
             Maximum number of bytes to read.
-        timeout : float | None
+        wait : float | None
             Seconds to wait for data. ``None`` blocks until data arrives.
 
         Returns
         -------
         bytes
-            The bytes read, or an empty value when the timeout elapses first.
+            The bytes read, or an empty value when no data arrives in time.
         """
 
     @abstractmethod
@@ -164,7 +163,8 @@ class RFCOMMTransport(Transport):
     Asynchronous RFCOMM transport over the standard library ``socket`` module.
 
     This backend needs a Python built with ``AF_BLUETOOTH`` support, available on Linux only.
-    Channel discovery shells out to ``sdptool`` from BlueZ.
+    Channel discovery queries the device's SDP server over an L2CAP socket, so it needs no external
+    tools.
     """
     name: ClassVar[str] = 'rfcomm'
 
@@ -175,7 +175,7 @@ class RFCOMMTransport(Transport):
     @override
     async def connect(cls, address: str, channel: int) -> Self:
         sock = socket.socket(socket.AF_BLUETOOTH, socket.SOCK_STREAM, socket.BTPROTO_RFCOMM)
-        sock.setblocking(False)
+        sock.setblocking(False)  # ruff: ignore[boolean-positional-value-in-call]
         await asyncio.get_running_loop().sock_connect(sock, (address, channel))
         return cls(sock)
 
@@ -191,19 +191,18 @@ class RFCOMMTransport(Transport):
     @classmethod
     @override
     async def discover_service_channel(cls, address: str, uuid: str) -> int | None:
-        if not shutil.which('sdptool'):
-            msg = 'sdptool was not found. Install BlueZ, or pass the channel explicitly.'
-            raise FileNotFoundError(msg)
-        process = await asyncio.create_subprocess_exec('sdptool',
-                                                       'search',
-                                                       '--bdaddr',
-                                                       address,
-                                                       uuid,
-                                                       stdout=sp.PIPE,
-                                                       stderr=sp.DEVNULL)
-        out, _ = await process.communicate()
-        match = _CHANNEL_RE.search(out.decode())
-        return int(match.group(1)) if match else None
+        sock = socket.socket(socket.AF_BLUETOOTH, socket.SOCK_SEQPACKET, socket.BTPROTO_L2CAP)
+        sock.setblocking(False)  # ruff: ignore[boolean-positional-value-in-call]
+        loop = asyncio.get_running_loop()
+        try:
+            await loop.sock_connect(sock, (address, _SDP_PSM))
+            await loop.sock_sendall(sock, service_search_attribute_request(uuid))
+            response = await loop.sock_recv(sock, _SDP_RESPONSE_MAX)
+        except OSError:
+            return None
+        finally:
+            sock.close()
+        return rfcomm_channel(response)
 
     @classmethod
     @override
@@ -215,10 +214,10 @@ class RFCOMMTransport(Transport):
         self._sock.close()
 
     @override
-    async def recv(self, size: int, timeout: float | None = None) -> bytes:
+    async def recv(self, size: int, wait: float | None = None) -> bytes:
         loop = asyncio.get_running_loop()
         try:
-            return await asyncio.wait_for(loop.sock_recv(self._sock, size), timeout)
+            return await asyncio.wait_for(loop.sock_recv(self._sock, size), wait)
         except TimeoutError:
             return b''
 

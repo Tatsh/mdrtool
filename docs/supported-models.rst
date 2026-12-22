@@ -1607,8 +1607,8 @@ Hardware verification
 Cells no code, capture or Sony document fixes. Frames per :doc:`transport <transport>`, sequence
 ``00``; send each on the MDR RFCOMM channel after an SDP lookup.
 
-- **HV-1 (Gen)**, rows 8–9, 23, 30, 32–43, 47, 49–50, 53, 56. Send: SDP browse
-  (``sdptool records <addr>``), then ``3E 0C 00 00 00 00 02 00 00 0E 3C`` on the channel found.
+- **HV-1 (Gen)**, rows 8–9, 23, 30, 32–43, 47, 49–50, 53, 56. Send: an SDP browse, then
+  ``3E 0C 00 00 00 00 02 00 00 0E 3C`` on the channel found.
   Read: ``956C7B26-D49A-4BA8-B03F-B17D393CB6E2`` present → v2 (the app takes it first); only
   ``96CC203E-5068-46AD-B32D-E316F5E069BA`` → v1. Confirm with HV-2's reply length.
 

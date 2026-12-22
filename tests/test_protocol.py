@@ -49,7 +49,7 @@ class _FakeTransport(Transport):
         return
 
     @override
-    async def recv(self, size: int, timeout: float | None = None) -> bytes:
+    async def recv(self, size: int, wait: float | None = None) -> bytes:
         return self._chunks.pop(0) if self._chunks else b''
 
     @override

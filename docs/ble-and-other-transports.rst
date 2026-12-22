@@ -1701,7 +1701,7 @@ hardware-tested open-source project determines it. GATT steps use any LE client 
        (the app ignores it either way)
    * - 3
      - Which record carries ``443cce33-…``
-     - Classic SDP browse of the headphones (``sdptool records <addr>``) and LE GATT
+     - Classic SDP browse of the headphones and LE GATT
        primary-service discovery
      - Found as an SDP service class in a record → note its service name (attribute ``0x0100``) and
        protocol list; found only as a GATT primary service → the cached service-UUID list learned

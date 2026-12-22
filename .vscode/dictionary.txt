@@ -31,7 +31,6 @@ avrcp
 backupfile
 backuprestore
 bascom
-bdaddr
 bisto
 bluetoothctl
 bondable
@@ -266,6 +265,7 @@ sdist
 sdptool
 secureboot
 sens
+seqpacket
 setattr
 shellcheck
 shellformat
