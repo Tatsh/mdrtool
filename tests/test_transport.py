@@ -56,6 +56,8 @@ async def test_discover_service_channel_base_not_implemented() -> None:
 
 @pytest.mark.asyncio
 async def test_rfcomm_connect(mocker: MockerFixture) -> None:
+    mocker.patch('mdrtool.transport.socket.AF_BLUETOOTH', 31, create=True)
+    mocker.patch('mdrtool.transport.socket.BTPROTO_RFCOMM', 3, create=True)
     sock = mocker.Mock()
     mocker.patch('mdrtool.transport.socket.socket', return_value=sock)
     loop = mocker.Mock()
