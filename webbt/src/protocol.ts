@@ -37,17 +37,29 @@ export function decode(frame: Uint8Array): Frame {
   }
   const body: number[] = [];
   for (let i = 1; i < frame.length - 1; i++) {
-    body.push(frame[i] === ESC ? frame[++i] | 0x10 : frame[i]);
+    const b = byte(frame, i);
+    body.push(b === ESC ? byte(frame, ++i) | 0x10 : b);
   }
   const sum = body.slice(0, -1).reduce((a, b) => a + b, 0) & 0xff;
   if (sum !== body[body.length - 1]) {
     throw new Error('Frame checksum is wrong.');
   }
-  const len = ((body[2] << 24) | (body[3] << 16) | (body[4] << 8) | body[5]) >>> 0;
+  // A body shorter than the header fails the length check below.
+  const [dataType = 0, seq = 0, l0 = 0, l1 = 0, l2 = 0, l3 = 0] = body;
+  const len = ((l0 << 24) | (l1 << 16) | (l2 << 8) | l3) >>> 0;
   if (len !== body.length - 7) {
     throw new Error('Frame length field disagrees with the payload length.');
   }
-  return { dataType: body[0], payload: Uint8Array.from(body.slice(6, -1)), seq: body[1] };
+  return { dataType, payload: Uint8Array.from(body.slice(6, -1)), seq };
+}
+
+/** Read the byte at `index` of a reply. Throws a `RangeError` when the reply is shorter. */
+export function byte(data: Uint8Array, index: number): number {
+  const value = data[index];
+  if (value === undefined) {
+    throw new RangeError('The reply is too short.');
+  }
+  return value;
 }
 
 export function tableOf(dataType: number): number {

@@ -53,13 +53,16 @@ import {
   type Info,
   type NCMode,
   type Toggle,
+  type VoiceGuidance,
 } from './features.ts';
+import { byte } from './protocol.ts';
 import type { Session } from './session.ts';
 
 type Run = (action: () => Promise<unknown>) => void;
 
 interface Props {
   onClose: () => void;
+  onForget: () => void;
   onError: (message: string) => void;
   onReconnect: () => void;
   session: Session;
@@ -68,29 +71,51 @@ interface Props {
 /** GET requests that fill the reply store for every feature the device announces. */
 function initialRequests(info: Info): [number, number[]][] {
   const out: [number, number[]][] = batteryTypes(info).map((t) => [1, [0x22, t]]);
-  if (info.t1.has(0x12)) out.push([1, [0x12, 0x02]]);
-  if (info.t1.has(0x13)) out.push([1, [0x12, 0x03]]);
+  if (info.t1.has(0x12)) {
+    out.push([1, [0x12, 0x02]]);
+  }
+  if (info.t1.has(0x13)) {
+    out.push([1, [0x12, 0x03]]);
+  }
   const nc = ncasmType(info);
   if (nc !== undefined) {
-    if (nc >= 0x13 && nc !== 0x21) out.push([1, [0x60, nc]]);
+    if (nc >= 0x13 && nc !== 0x21) {
+      out.push([1, [0x60, nc]]);
+    }
     out.push([1, [0x66, nc]]);
   }
   const eq = eqType(info);
   if (eq !== undefined) {
     out.push([1, [0x50, eq, 0x01]], [1, [0x56, eq]], [1, [0x5a, eq]]);
   }
-  if (info.t1.has(0x51)) out.push([1, [0x50, 0x01, 0x01]], [1, [0x56, 0x01]]);
+  if (info.t1.has(0x51)) {
+    out.push([1, [0x50, 0x01, 0x01]], [1, [0x56, 0x01]]);
+  }
   const stc = stcType(info);
-  if (stc !== undefined) out.push([1, [0xf6, stc]], [1, [0xfa, stc]]);
-  if (info.t1.has(0xf3)) out.push([1, [0xf0, 0x03]], [1, [0xf6, 0x03]]);
+  if (stc !== undefined) {
+    out.push([1, [0xf6, stc]], [1, [0xfa, stc]]);
+  }
+  if (info.t1.has(0xf3)) {
+    out.push([1, [0xf0, 0x03]], [1, [0xf6, 0x03]]);
+  }
   const vg = voiceGuidance(info);
-  if (vg && vg.type >= 0) out.push([2, [0x46, vg.type]]);
-  if (vg?.volume !== undefined) out.push([2, [0x46, vg.volume]]);
+  if (vg && vg.type >= 0) {
+    out.push([2, [0x46, vg.type]]);
+  }
+  if (vg?.volume !== undefined) {
+    out.push([2, [0x46, vg.volume]]);
+  }
   const apo = apoType(info);
-  if (apo !== undefined) out.push([1, [0x20, apo]], [1, [0x26, apo]]);
+  if (apo !== undefined) {
+    out.push([1, [0x20, apo]], [1, [0x26, apo]]);
+  }
   const mp = multipointType(info);
-  if (mp !== undefined) out.push([2, [0x36, mp]]);
-  for (const t of toggles(info)) out.push([t.table, [t.prefix[0] - 2, t.prefix[1]]]);
+  if (mp !== undefined) {
+    out.push([2, [0x36, mp]]);
+  }
+  for (const t of toggles(info)) {
+    out.push([t.table, [t.prefix[0] - 2, t.prefix[1]]]);
+  }
   return out;
 }
 
@@ -153,15 +178,25 @@ function Status({ info, s }: { info: Info; s: Session }) {
   const level = (lv: number, ch: number) => `${lv}% (${name(CHARGING, ch)})`;
   const chips: string[] = [];
   for (const rx of battery) {
-    if (!rx) continue;
-    if ((rx[1] & 0x07) === 0x01) {
-      chips.push(`Left ${level(rx[2], rx[3])}`, `Right ${level(rx[4], rx[5])}`);
+    if (!rx) {
+      continue;
+    }
+    const side = byte(rx, 1) & 0x07;
+    if (side === 0x01) {
+      chips.push(
+        `Left ${level(byte(rx, 2), byte(rx, 3))}`,
+        `Right ${level(byte(rx, 4), byte(rx, 5))}`,
+      );
     } else {
-      chips.push(`${(rx[1] & 0x07) === 0x02 ? 'Case' : 'Battery'} ${level(rx[2], rx[3])}`);
+      chips.push(`${side === 0x02 ? 'Case' : 'Battery'} ${level(byte(rx, 2), byte(rx, 3))}`);
     }
   }
-  if (codec) chips.push(`Codec ${name(CODECS, codec[2])}`);
-  if (dsee) chips.push(`${name(UPSCALING, dsee[2])} ${name(UPSCALING_STATUS, dsee[3])}`);
+  if (codec) {
+    chips.push(`Codec ${name(CODECS, byte(codec, 2))}`);
+  }
+  if (dsee) {
+    chips.push(`${name(UPSCALING, byte(dsee, 2))} ${name(UPSCALING_STATUS, byte(dsee, 3))}`);
+  }
   return (
     <Section title={info.model || 'Headphones'}>
       <Typography color="text.secondary" variant="body2">
@@ -189,8 +224,9 @@ function NoiseControl({ run, s, type }: { run: Run; s: Session; type: number }) 
   const state = rx && parseNCASM(rx);
   const ranges = parseNCASMCaps(s.get(1, 0x60, type));
   const [level, setLevel] = useState<number | null>(null);
-  if (!state)
+  if (!state) {
     return <Section title="Noise control">{rx ? 'Unrecognised reply.' : 'Loading…'}</Section>;
+  }
   const f = state.fields;
   const send = (mode: NCMode, changes: Record<string, number> = {}) =>
     run(() => s.set(1, buildNCASM(type, mode, { ...f, ...changes })));
@@ -213,7 +249,7 @@ function NoiseControl({ run, s, type }: { run: Run; s: Session; type: number }) 
         <Choice
           label="Noise cancelling"
           onChange={(v) => send('nc', { nc_value: v })}
-          options={ncValues(type).map((v) => [v, NC_VALUES[v]])}
+          options={ncValues(type).map((v) => [v, name(NC_VALUES, v)])}
           value={f.nc_value}
         />
       )}
@@ -224,10 +260,10 @@ function NoiseControl({ run, s, type }: { run: Run; s: Session; type: number }) 
             marks
             max={range.max}
             min={range.min}
-            onChange={(_, v) => setLevel(v as number)}
+            onChange={(_, v) => setLevel(v)}
             onChangeCommitted={(_, v) => {
               setLevel(null);
-              send('ambient', { level: v as number });
+              send('ambient', { level: v });
             }}
             step={range.step}
             value={level ?? f.level}
@@ -270,7 +306,9 @@ function Equalizer({ run, s, type }: { run: Run; s: Session; type: number }) {
   const param = parseEQParam(s.get(1, 0x56, type));
   const labels = parseEQBands(s.get(1, 0x5a, type));
   const [draft, setDraft] = useState<number[] | null>(null);
-  if (!caps || !param) return <Section title="Equaliser">Loading…</Section>;
+  if (!caps || !param) {
+    return <Section title="Equaliser">Loading…</Section>;
+  }
   const half = (caps.steps - 1) >> 1;
   const levels = draft ?? param.levels;
   const editable = type !== 0x02 && caps.steps > 1;
@@ -308,27 +346,29 @@ function Equalizer({ run, s, type }: { run: Run; s: Session; type: number }) {
         </ToggleButtonGroup>
       )}
       {editable &&
-        levels.map((wire, i) => (
-          <Box key={i}>
-            <Typography variant="body2">
-              {labels[i] ?? `Band ${i + 1}`}: {wire - half > 0 ? '+' : ''}
-              {wire - half}
-            </Typography>
-            <Slider
-              marks
-              max={half}
-              min={-half}
-              onChange={(_, v) => setDraft(levels.with(i, (v as number) + half))}
-              onChangeCommitted={(_, v) => {
-                const wireLevels = levels.with(i, (v as number) + half);
-                setDraft(null);
-                run(() => s.set(1, buildEQ(type, param, wireLevels)));
-              }}
-              step={1}
-              value={wire - half}
-            />
-          </Box>
-        ))}
+        levels
+          .map((wire, band) => ({ band, wire }))
+          .map(({ band: i, wire }) => (
+            <Box key={i}>
+              <Typography variant="body2">
+                {labels[i] ?? `Band ${i + 1}`}: {wire - half > 0 ? '+' : ''}
+                {wire - half}
+              </Typography>
+              <Slider
+                marks
+                max={half}
+                min={-half}
+                onChange={(_, v) => setDraft(levels.with(i, v + half))}
+                onChangeCommitted={(_, v) => {
+                  const wireLevels = levels.with(i, v + half);
+                  setDraft(null);
+                  run(() => s.set(1, buildEQ(type, param, wireLevels)));
+                }}
+                step={1}
+                value={wire - half}
+              />
+            </Box>
+          ))}
     </Section>
   );
 }
@@ -337,20 +377,22 @@ function BassBoost({ run, s }: { run: Run; s: Session }) {
   const caps = s.get(1, 0x50, 0x01);
   const param = s.get(1, 0x56, 0x01);
   const [draft, setDraft] = useState<number | null>(null);
-  if (!caps || !param) return null;
+  if (!caps || !param || caps.length < 4 || param.length < 3) {
+    return null;
+  }
   return (
     <Section title="Bass level">
       <Slider
         marks
-        max={s8(caps[3])}
-        min={s8(caps[2])}
-        onChange={(_, v) => setDraft(v as number)}
+        max={s8(byte(caps, 3))}
+        min={s8(byte(caps, 2))}
+        onChange={(_, v) => setDraft(v)}
         onChangeCommitted={(_, v) => {
           setDraft(null);
-          run(() => s.set(1, [0x58, 0x01, (v as number) & 0xff]));
+          run(() => s.set(1, [0x58, 0x01, v & 0xff]));
         }}
         step={1}
-        value={draft ?? s8(param[2])}
+        value={draft ?? s8(byte(param, 2))}
         valueLabelDisplay="auto"
       />
     </Section>
@@ -372,7 +414,9 @@ const MODE_OUT: [number, string][] = [
 function SpeakToChat({ run, s, type }: { run: Run; s: Session; type: number }) {
   const param = s.get(1, 0xf6, type);
   const detail = s.get(1, 0xfa, type);
-  if (!param) return <Section title="Speak to chat">Loading…</Section>;
+  if (!param) {
+    return <Section title="Speak to chat">Loading…</Section>;
+  }
   // TYPE1 detail is sensitivity | voice focus | mode-out; TYPE2 omits voice focus.
   const d = detail ? Array.from(detail.slice(2)) : null;
   const setDetail = (index: number, value: number) =>
@@ -382,7 +426,7 @@ function SpeakToChat({ run, s, type }: { run: Run; s: Session; type: number }) {
       <OnOff
         checked={param[2] === 0}
         label="Speak to chat"
-        onChange={(on) => run(() => s.set(1, [0xf8, type, on ? 0 : 1, param[3]]))}
+        onChange={(on) => run(() => s.set(1, [0xf8, type, on ? 0 : 1, param[3] ?? 0]))}
       />
       {d && (
         <>
@@ -414,8 +458,10 @@ function SpeakToChat({ run, s, type }: { run: Run; s: Session; type: number }) {
 function KeyAssign({ run, s }: { run: Run; s: Session }) {
   const keys = parseKeyCaps(s.get(1, 0xf0, 0x03));
   const current = s.get(1, 0xf6, 0x03);
-  if (!keys.length || !current) return null;
-  const presets = Array.from(current.slice(3, 3 + current[2]));
+  if (!keys.length || !current) {
+    return null;
+  }
+  const presets = Array.from(current.slice(3, 3 + (current[2] ?? 0)));
   return (
     <Section title="Button functions">
       {keys.map((k, i) => (
@@ -431,10 +477,10 @@ function KeyAssign({ run, s }: { run: Run; s: Session }) {
   );
 }
 
-function Guidance({ info, run, s }: { info: Info; run: Run; s: Session }) {
-  const vg = voiceGuidance(info)!;
+function Guidance({ run, s, vg }: { run: Run; s: Session; vg: VoiceGuidance }) {
   const param = vg.type >= 0 ? s.get(2, 0x46, vg.type) : undefined;
-  const volume = vg.volume !== undefined ? s.get(2, 0x46, vg.volume) : undefined;
+  const volumeType = vg.volume;
+  const volume = volumeType !== undefined ? s.get(2, 0x46, volumeType) : undefined;
   const [draft, setDraft] = useState<number | null>(null);
   return (
     <Section title="Voice guidance">
@@ -446,22 +492,22 @@ function Guidance({ info, run, s }: { info: Info; run: Run; s: Session }) {
         />
       )}
       {param && vg.language && param.length > 3 && (
-        <Typography variant="body2">Language: {name(LANGUAGES, param[3])}</Typography>
+        <Typography variant="body2">Language: {name(LANGUAGES, byte(param, 3))}</Typography>
       )}
-      {volume && (
+      {volume && volumeType !== undefined && volume.length > 2 && (
         <Box>
           <Typography gutterBottom>Guidance volume</Typography>
           <Slider
             marks
             max={2}
             min={-2}
-            onChange={(_, v) => setDraft(v as number)}
+            onChange={(_, v) => setDraft(v)}
             onChangeCommitted={(_, v) => {
               setDraft(null);
-              run(() => s.set(2, [0x48, vg.volume!, (v as number) & 0xff, 0x00]));
+              run(() => s.set(2, [0x48, volumeType, v & 0xff, 0x00]));
             }}
             step={1}
-            value={draft ?? s8(volume[2])}
+            value={draft ?? s8(byte(volume, 2))}
             valueLabelDisplay="auto"
           />
         </Box>
@@ -473,13 +519,15 @@ function Guidance({ info, run, s }: { info: Info; run: Run; s: Session }) {
 function AutoPowerOff({ run, s, type }: { run: Run; s: Session; type: number }) {
   const caps = s.get(1, 0x20, type);
   const param = s.get(1, 0x26, type);
-  if (!caps || !param) return null;
-  const elements = Array.from(caps.slice(3, 3 + caps[2]));
+  if (!caps || !param) {
+    return null;
+  }
+  const elements = Array.from(caps.slice(3, 3 + (caps[2] ?? 0)));
   return (
     <Section title="Auto power off">
       <Choice
         label="Turn off after"
-        onChange={(v) => run(() => s.set(1, [0x28, type, v, v < 0x10 ? v : param[3]]))}
+        onChange={(v) => run(() => s.set(1, [0x28, type, v, v < 0x10 ? v : (param[3] ?? 0)]))}
         options={elements.map((e) => [e, name(APO, e)])}
         value={param[2]}
       />
@@ -524,11 +572,18 @@ function Multipoint({ run, s, type }: { run: Run; s: Session; type: number }) {
 
 function Setting({ run, s, t }: { run: Run; s: Session; t: Toggle }) {
   const rx = s.get(t.table, t.prefix[0] - 2, t.prefix[1]);
-  if (!rx) return null;
+  if (!rx) {
+    return null;
+  }
   const value = Array.from(rx.slice(2));
   const index = t.options.findIndex((o) => o.value.every((b, i) => value[i] === b));
-  const set = (o: number) => run(() => s.set(t.table, [...t.prefix, ...t.options[o].value]));
-  if (t.options.length === 2 && t.options[0].label === 'On') {
+  const set = (o: number) => {
+    const option = t.options[o];
+    if (option) {
+      run(() => s.set(t.table, [...t.prefix, ...option.value]));
+    }
+  };
+  if (t.options.length === 2 && t.options[0]?.label === 'On') {
     return <OnOff checked={index === 0} label={t.label} onChange={(on) => set(on ? 0 : 1)} />;
   }
   return (
@@ -541,40 +596,65 @@ function Setting({ run, s, t }: { run: Run; s: Session; t: Toggle }) {
   );
 }
 
-export default function DevicePanel({ onClose, onError, onReconnect, session: s }: Props) {
+export default function DevicePanel({
+  onClose,
+  onError,
+  onForget,
+  onReconnect,
+  session: s,
+}: Props) {
   useSyncExternalStore(s.subscribe, s.getVersion);
-  const [info, setInfo] = useState<Info | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [info, setInfo] = useState<Info | null>(s.info);
   const connected = s.connected;
+  // Each connect starts a refresh; the flag is raised during render when `connected` turns on.
+  const [refreshing, setRefreshing] = useState(connected);
+  const [wasConnected, setWasConnected] = useState(connected);
+  if (connected !== wasConnected) {
+    setWasConnected(connected);
+    if (connected) {
+      setRefreshing(true);
+    }
+  }
 
   useEffect(() => {
-    if (!connected) return;
-    let cancelled = false;
-    setLoading(true);
+    if (!connected) {
+      return;
+    }
+    const controller = new AbortController();
+    const aborted = () => controller.signal.aborted;
+    // The cached info and replies render at once; the device is read again in the background.
     void (async () => {
       try {
-        const found = await probe(s);
-        if (cancelled) return;
+        let found = s.info;
+        if (!found) {
+          found = await probe(s);
+          s.setInfo(found);
+        }
+        if (aborted()) {
+          return;
+        }
         setInfo(found);
-        // RFCOMM ports carry no device name, so the model name labels the session.
-        if (s.transport.kind === 'RFCOMM' && found.model) s.label = found.model;
         for (const [table, payload] of initialRequests(found)) {
-          await s.request(table, payload).catch((e: Error) => console.warn(e.message));
+          if (aborted()) {
+            return;
+          }
+          await s.request(table, payload).catch((e: unknown) => console.warn((e as Error).message));
         }
       } catch (e) {
         onError((e as Error).message);
       } finally {
-        setLoading(false);
+        if (!aborted()) {
+          setRefreshing(false);
+        }
       }
     })();
-    return () => {
-      cancelled = true;
-    };
+    return () => controller.abort();
   }, [connected, s, onError]);
 
   const run: Run = (action) => {
-    action().catch((e: Error) => onError(e.message));
+    action().catch((e: unknown) => onError((e as Error).message));
   };
+  const vg = info && voiceGuidance(info);
 
   const nc = info && ncasmType(info);
   const eq = info && eqType(info);
@@ -596,18 +676,36 @@ export default function DevicePanel({ onClose, onError, onReconnect, session: s 
             Reconnect
           </Button>
         )}
+        <Button color="error" onClick={onForget} title="Disconnect and revoke this page's access">
+          Forget
+        </Button>
       </Box>
       {!connected && <Alert severity="warning">The device is disconnected.</Alert>}
-      {loading && <LinearProgress />}
+      {refreshing && !info && <LinearProgress />}
       {info && (
-        <>
+        // A disabled fieldset disables every native control inside it while the refresh runs.
+        <Box
+          component="fieldset"
+          disabled={refreshing || !connected}
+          sx={{
+            '&:disabled': { opacity: 0.6 },
+            border: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 2,
+            m: 0,
+            minWidth: 0,
+            p: 0,
+            transition: 'opacity 150ms',
+          }}
+        >
           <Status info={info} s={s} />
           {nc != null && <NoiseControl run={run} s={s} type={nc} />}
           {eq != null && <Equalizer run={run} s={s} type={eq} />}
           {info.t1.has(0x51) && <BassBoost run={run} s={s} />}
           {stc != null && <SpeakToChat run={run} s={s} type={stc} />}
           {info.t1.has(0xf3) && <KeyAssign run={run} s={s} />}
-          {voiceGuidance(info) && <Guidance info={info} run={run} s={s} />}
+          {vg && <Guidance run={run} s={s} vg={vg} />}
           {mp != null && <Multipoint run={run} s={s} type={mp} />}
           {settings.length > 0 && (
             <Section title="Settings">
@@ -621,14 +719,20 @@ export default function DevicePanel({ onClose, onError, onReconnect, session: s 
             <Box>
               <Button
                 color="error"
-                onClick={() => run(() => s.send(1, [0x24, 0x03, 0x01]))}
+                onClick={() =>
+                  // The headphones may switch off before acknowledging, so a timeout is not an error.
+                  void s
+                    .send(1, [0x24, 0x03, 0x01])
+                    .catch(() => undefined)
+                    .then(onClose)
+                }
                 variant="outlined"
               >
                 Power off
               </Button>
             </Box>
           )}
-        </>
+        </Box>
       )}
     </Stack>
   );

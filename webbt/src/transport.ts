@@ -14,6 +14,8 @@ export const RFCOMM_SERVICE = '956c7b26-d49a-4ba8-b03f-b17d393cb6e2';
 
 export interface Transport {
   readonly id: string;
+  /** Identifies the device across page loads, for routes and bookmarks. */
+  readonly key: string;
   readonly kind: 'GATT' | 'RFCOMM';
   label: string;
   close(): Promise<void>;
@@ -40,8 +42,13 @@ export class GATTTransport implements Transport {
     return `gatt:${this.device.id}`;
   }
 
-  async close(): Promise<void> {
+  get key(): string {
+    return `le-${this.device.id}`;
+  }
+
+  close(): Promise<void> {
     this.device.gatt?.disconnect();
+    return Promise.resolve();
   }
 
   async forget(): Promise<void> {
@@ -64,6 +71,7 @@ export class GATTTransport implements Transport {
       throw new Error(
         `${this.label} does not expose the MDR over GATT service (${(e as Error).message}). ` +
           `Sony services found: ${sony}. Connect it as a classic device instead.`,
+        { cause: e },
       );
     }
     this.toAcc = await service.getCharacteristic(TO_ACC);
@@ -126,6 +134,19 @@ export class SerialTransport implements Transport {
     this.id = `rfcomm:${++serialCount}`;
   }
 
+  /** Headphones BD address from the BLE_SETUP capability, when the device reports one. */
+  address: string | null = null;
+  /** Position among known ports with the same model name, used when no address is known. */
+  ordinal = 1;
+
+  // The browser exposes no stable port ID, so the key falls back to the model name and ordinal.
+  get key(): string {
+    if (this.address) {
+      return `classic-${this.address}`;
+    }
+    return `classic-${this.label}${this.ordinal > 1 ? `-${this.ordinal}` : ''}`;
+  }
+
   async close(): Promise<void> {
     await this.reader?.cancel().catch(() => undefined);
     await this.port.close().catch(() => undefined);
@@ -136,15 +157,29 @@ export class SerialTransport implements Transport {
   }
 
   async open(onData: (data: Uint8Array) => void, onClose: () => void): Promise<void> {
-    // The baud rate is required by the API and has no effect on RFCOMM.
-    await this.port.open({ baudRate: 115200 });
-    const reader = this.port.readable!.getReader();
+    try {
+      // The baud rate is required by the API and has no effect on RFCOMM.
+      await this.port.open({ baudRate: 115200 });
+    } catch (e) {
+      // Only one program can hold an RFCOMM channel at a time.
+      throw new Error(
+        'The headphones are in use by another tab or program (another mdrtool page, the ' +
+          'mdrtool CLI, or a phone app). Close it and try again.',
+        { cause: e },
+      );
+    }
+    if (!this.port.readable) {
+      throw new Error('The port is not readable.');
+    }
+    const reader = this.port.readable.getReader();
     this.reader = reader;
     void (async () => {
       try {
         for (;;) {
           const { done, value } = await reader.read();
-          if (done) break;
+          if (done) {
+            break;
+          }
           onData(value);
         }
       } catch (e) {
@@ -157,7 +192,10 @@ export class SerialTransport implements Transport {
   }
 
   async write(data: Uint8Array): Promise<void> {
-    const writer = this.port.writable!.getWriter();
+    if (!this.port.writable) {
+      throw new Error('The port is closed.');
+    }
+    const writer = this.port.writable.getWriter();
     try {
       await writer.write(data);
     } finally {

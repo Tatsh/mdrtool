@@ -1,5 +1,6 @@
 /** The MDR stop-and-wait link over any transport, and a store of the latest replies. */
-import { ACK, DATA_TYPE, FrameBuffer, encode, hex, tableOf } from './protocol.ts';
+import { ACK, DATA_TYPE, FrameBuffer, byte, encode, hex, tableOf } from './protocol.ts';
+import type { Info } from './features.ts';
 import type { Transport } from './transport.ts';
 
 /** Key of a stored reply: table, RET opcode, and inquired type. */
@@ -15,6 +16,8 @@ function retOpcode(op: number): number {
 type Waiter = (table: number, payload: Uint8Array) => boolean;
 
 export class Session {
+  /** Device info from the connect handshake, kept while the session exists. */
+  info: Info | null = null;
   readonly transport: Transport;
   connected = false;
   private ackWaiter: (() => void) | null = null;
@@ -61,7 +64,17 @@ export class Session {
   }
 
   disconnect(): void {
+    this.connected = false;
+    this.changed();
     void this.transport.close();
+  }
+
+  /** Store the device info. RFCOMM ports have no device name, so the model labels the session. */
+  setInfo(info: Info): void {
+    this.info = info;
+    if (this.transport.kind === 'RFCOMM' && info.model) {
+      this.label = info.model;
+    }
   }
 
   get(table: number, getOpcode: number, type: number): Uint8Array | undefined {
@@ -79,8 +92,9 @@ export class Session {
   request(table: number, payload: Iterable<number>, timeout = 2000): Promise<Uint8Array> {
     const bytes = Uint8Array.from(payload);
     return new Promise((resolve, reject) => {
+      const retOp = byte(bytes, 0) + 1;
       const waiter: Waiter = (t, rx) => {
-        if (t !== table || rx[0] !== bytes[0] + 1 || rx[1] !== bytes[1]) {
+        if (t !== table || rx[0] !== retOp || rx[1] !== bytes[1]) {
           return false;
         }
         clearTimeout(timer);
@@ -95,7 +109,7 @@ export class Session {
       this.send(table, bytes).catch((e: unknown) => {
         clearTimeout(timer);
         this.waiters.delete(waiter);
-        reject(e as Error);
+        reject(e instanceof Error ? e : new Error(String(e)));
       });
     });
   }
@@ -104,6 +118,13 @@ export class Session {
   send(table: number, payload: Iterable<number>): Promise<void> {
     const bytes = Uint8Array.from(payload);
     const run = this.commands.then(async () => {
+      if (!this.connected) {
+        throw new Error('The device is disconnected.');
+      }
+      const dataType = DATA_TYPE[table];
+      if (dataType === undefined) {
+        throw new Error(`Command table ${table} is unknown.`);
+      }
       for (let attempt = 0; attempt < 3; attempt++) {
         const acknowledged = new Promise<boolean>((resolve) => {
           const timer = setTimeout(() => resolve(false), 1000);
@@ -112,7 +133,7 @@ export class Session {
             resolve(true);
           };
         });
-        await this.write(encode(DATA_TYPE[table], this.txSeq, bytes));
+        await this.write(encode(dataType, this.txSeq, bytes));
         if (await acknowledged) {
           return;
         }
@@ -127,7 +148,7 @@ export class Session {
   async set(table: number, payload: Iterable<number>): Promise<void> {
     const bytes = Uint8Array.from(payload);
     await this.send(table, bytes);
-    await this.request(table, [bytes[0] - 2, bytes[1]]).catch(() => undefined);
+    await this.request(table, [byte(bytes, 0) - 2, byte(bytes, 1)]).catch(() => undefined);
   }
 
   private changed(): void {
@@ -155,7 +176,7 @@ export class Session {
       }
       this.lastRxSeq = seq;
       if (payload.length >= 2) {
-        this.store.set(`${table}:${retOpcode(payload[0])}:${payload[1]}`, payload);
+        this.store.set(`${table}:${retOpcode(byte(payload, 0))}:${payload[1]}`, payload);
       }
       for (const waiter of this.waiters) {
         if (waiter(table, payload)) {

@@ -8,6 +8,7 @@ import {
   Container,
   FormControlLabel,
   IconButton,
+  LinearProgress,
   Link,
   Snackbar,
   Stack,
@@ -17,7 +18,7 @@ import {
   Typography,
 } from '@mui/material';
 import DevicePanel from './DevicePanel.tsx';
-import { modelName } from './features.ts';
+import { deviceAddress, modelName } from './features.ts';
 import { Session } from './session.ts';
 import {
   GATT_SERVICE,
@@ -45,9 +46,52 @@ function isMDRPort(port: SerialPortLike): boolean {
   return typeof id === 'string' && id.toLowerCase() === RFCOMM_SERVICE;
 }
 
+const ROUTE = /^#\/device\/(.+)$/;
+
+// Chromium on Linux keeps Web Bluetooth behind flags; desktop Linux only, not Android or ChromeOS.
+function isChromiumOnLinux(): boolean {
+  const data = (
+    navigator as Navigator & {
+      userAgentData?: { brands: { brand: string }[]; platform: string };
+    }
+  ).userAgentData;
+  if (data) {
+    return data.platform === 'Linux' && data.brands.some((b) => b.brand === 'Chromium');
+  }
+  const ua = navigator.userAgent;
+  return ua.includes('Linux') && !/Android|CrOS/.test(ua) && ua.includes('Chrome/');
+}
+
+function readRoute(): string {
+  const m = ROUTE.exec(location.hash);
+  return m?.[1] ? decodeURIComponent(m[1]) : '';
+}
+
+// Hash routes work on a static host and survive a refresh or a bookmark.
+function navigate(key: string): void {
+  location.hash = key ? `#/device/${encodeURIComponent(key)}` : '#/';
+}
+
+// Serial ports have no device name or stable ID. The model name labels them, and the BD address
+// (or, without one, the model name and its position among same-model ports) forms their route.
+async function labelPort(session: Session, peers: readonly Transport[]): Promise<void> {
+  const t = session.transport;
+  if (!(t instanceof SerialTransport)) {
+    return;
+  }
+  session.label = await modelName(session);
+  t.address = await deviceAddress(session).catch(() => null);
+  if (!t.address) {
+    const same = peers.filter(
+      (p) => p !== t && p instanceof SerialTransport && !p.address && p.label === t.label,
+    );
+    t.ordinal = 1 + same.length;
+  }
+}
+
 export default function App() {
   const [sessions, setSessions] = useState<Session[]>([]);
-  const [selected, setSelected] = useState('');
+  const [selected, setSelected] = useState(readRoute);
   const [known, setKnown] = useState<Transport[]>([]);
   const [allDevices, setAllDevices] = useState(false);
   const [error, setError] = useState('');
@@ -57,34 +101,61 @@ export default function App() {
   const supported = gatt || rfcomm;
 
   useEffect(() => {
+    const onHash = () => setSelected(readRoute());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
+  useEffect(() => {
     // Previously permitted devices and ports; only some browsers implement `getDevices`.
-    let cancelled = false;
+    const controller = new AbortController();
+    const aborted = () => controller.signal.aborted;
+    const opened: Session[] = [];
     void (async () => {
-      const devices = await navigator.bluetooth?.getDevices?.().catch(() => []);
+      const bluetooth: Partial<Bluetooth> | undefined = (navigator as Partial<Navigator>).bluetooth;
+      const devices = await bluetooth?.getDevices?.().catch(() => []);
       const ports = await serial()
         ?.getPorts()
         .catch(() => []);
-      if (cancelled) return;
-      const classic = (ports ?? []).filter(isMDRPort).map((p) => new SerialTransport(p));
-      setKnown([...(devices ?? []).map((d) => new GATTTransport(d)), ...classic]);
-      // Serial ports have no device name, so read the model name over a short connection.
-      setBusy(classic.length > 0);
-      for (const t of classic) {
+      if (aborted()) {
+        return;
+      }
+      const all: Transport[] = [
+        ...(ports ?? []).filter(isMDRPort).map((p) => new SerialTransport(p)),
+        ...(devices ?? []).map((d) => new GATTTransport(d)),
+      ];
+      setKnown(all);
+      // Connect every known device that is reachable; the rest stay in the known list.
+      setBusy(all.length > 0);
+      for (const t of all) {
+        if (aborted()) {
+          break;
+        }
         const session = new Session(t);
         try {
           await session.connect();
-          t.label = await modelName(session);
-          setKnown((prev) => [...prev]);
+          opened.push(session);
+          await labelPort(session, all);
+          if (aborted()) {
+            break;
+          }
+          setSessions((prev) => [...prev, session]);
+          // A bookmarked or refreshed route wins; otherwise the first device opens.
+          if (!readRoute()) {
+            navigate(t.key);
+          }
         } catch (e) {
-          console.warn('Could not read the model name:', (e as Error).message);
-        } finally {
+          console.warn('Could not connect to %s: %s', t.label, (e as Error).message);
           await t.close();
         }
       }
       setBusy(false);
     })();
     return () => {
-      cancelled = true;
+      controller.abort();
+      for (const session of opened) {
+        session.disconnect();
+      }
     };
   }, []);
 
@@ -95,16 +166,17 @@ export default function App() {
         const session = sessions.find((s) => s.id === transport.id) ?? new Session(transport);
         if (!session.connected) {
           await session.connect();
+          await labelPort(session, known);
         }
         setSessions((prev) => (prev.includes(session) ? prev : [...prev, session]));
-        setSelected(transport.id);
+        navigate(transport.key);
       } catch (e) {
         setError((e as Error).message);
       } finally {
         setBusy(false);
       }
     },
-    [sessions],
+    [known, sessions],
   );
 
   const remember = (t: Transport) =>
@@ -112,7 +184,11 @@ export default function App() {
 
   const addClassic = async () => {
     try {
-      const port = await serial()!.requestPort({
+      const api = serial();
+      if (!api) {
+        throw new Error('This browser does not provide Web Serial.');
+      }
+      const port = await api.requestPort({
         allowedBluetoothServiceClassIds: [RFCOMM_SERVICE],
         filters: [{ bluetoothServiceClassId: RFCOMM_SERVICE }],
       });
@@ -131,14 +207,20 @@ export default function App() {
   const addLE = async () => {
     try {
       const optionalServices = [GATT_SERVICE, ...SONY_SERVICES];
-      const device = await navigator.bluetooth.requestDevice(
+      // Exclusion matches by name (there is no ID filter) and is not allowed with acceptAllDevices.
+      const exclusionFilters = known
+        .filter((k): k is GATTTransport => k instanceof GATTTransport)
+        .flatMap((k) => (k.device.name ? [{ name: k.device.name }] : []));
+      // `exclusionFilters` (Chrome 114) is missing from the Web Bluetooth type definitions.
+      const options: RequestDeviceOptions & { exclusionFilters?: BluetoothLEScanFilter[] } =
         allDevices
           ? { acceptAllDevices: true, optionalServices }
           : {
               filters: [{ services: [GATT_SERVICE] }, { manufacturerData: [GATT_ADVERTISEMENT] }],
               optionalServices,
-            },
-      );
+              ...(exclusionFilters.length > 0 && { exclusionFilters }),
+            };
+      const device = await navigator.bluetooth.requestDevice(options);
       const transport =
         known.find((k) => k instanceof GATTTransport && k.device.id === device.id) ??
         new GATTTransport(device);
@@ -155,10 +237,19 @@ export default function App() {
     session.disconnect();
     const rest = sessions.filter((s) => s !== session);
     setSessions(rest);
-    setSelected(rest[0]?.id ?? '');
+    navigate(rest[0]?.transport.key ?? '');
   };
 
-  const current = sessions.find((s) => s.id === selected);
+  // Revoking the permission stops the startup connect; the system pairing is not changed.
+  const forget = (session: Session) => {
+    close(session);
+    void session.transport.forget().then(
+      () => setKnown((prev) => prev.filter((k) => k.id !== session.id)),
+      (e: unknown) => setError((e as Error).message),
+    );
+  };
+
+  const current = sessions.find((s) => s.transport.key === selected);
   const idle = known.filter((k) => !sessions.some((s) => s.id === k.id));
 
   return (
@@ -166,18 +257,20 @@ export default function App() {
       <AppBar position="sticky">
         <Toolbar sx={{ flexWrap: 'wrap', gap: 1 }}>
           <Typography component="h1" sx={{ flexGrow: 1 }} variant="h6">
-            mdrtool
+            <Link color="inherit" href="#/" underline="none">
+              mdrtool
+            </Link>
           </Typography>
-          {sessions.length > 1 && (
+          {sessions.length > 0 && (
             <ToggleButtonGroup
               exclusive
-              onChange={(_, id: string | null) => id !== null && setSelected(id)}
+              onChange={(_, key: string | null) => key !== null && navigate(key)}
               size="small"
               sx={{ bgcolor: 'background.paper', flexWrap: 'wrap' }}
               value={selected}
             >
               {sessions.map((s) => (
-                <ToggleButton key={s.id} value={s.id}>
+                <ToggleButton key={s.id} value={s.transport.key}>
                   {s.label}
                 </ToggleButton>
               ))}
@@ -186,25 +279,43 @@ export default function App() {
           <Button
             color="inherit"
             disabled={!rfcomm || busy}
-            onClick={addClassic}
+            onClick={() => void addClassic()}
             variant="outlined"
           >
             Add classic device
           </Button>
-          <Button color="inherit" disabled={!gatt || busy} onClick={addLE} variant="outlined">
+          <Button
+            color="inherit"
+            disabled={!gatt || busy}
+            onClick={() => void addLE()}
+            variant="outlined"
+          >
             Add LE device
           </Button>
         </Toolbar>
       </AppBar>
-      <Container maxWidth="md" sx={{ py: 3 }}>
+      <Container maxWidth={false} sx={{ maxWidth: 1030, py: 3 }}>
         {!supported && (
           <Alert severity="error">
             This browser provides neither Web Serial nor Web Bluetooth. Use a Chromium-based browser
             (version 117 or later) over HTTPS or localhost.
           </Alert>
         )}
-        {supported && !current && (
+        {supported && !current && selected && busy && <LinearProgress />}
+        {supported && !current && !(selected && busy) && (
           <Stack spacing={2}>
+            {selected && (
+              <Alert severity="info">
+                The device in this link is not connected. Connect it from the list below.
+              </Alert>
+            )}
+            {isChromiumOnLinux() && (
+              <Alert severity="info">
+                On Linux, Bluetooth LE support may need a flag. Open{' '}
+                <code>chrome://flags/#enable-web-bluetooth</code> in the address bar, set it to{' '}
+                <b>Enabled</b>, and restart the browser.
+              </Alert>
+            )}
             <Typography>
               Pair and connect the headphones in your system Bluetooth settings first. Most
               headphones connect as classic devices: choose <b>Add classic device</b> and pick the
@@ -234,7 +345,7 @@ export default function App() {
                   onClick={() =>
                     void t.forget().then(
                       () => setKnown((prev) => prev.filter((k) => k !== t)),
-                      (e: Error) => setError(e.message),
+                      (e: unknown) => setError((e as Error).message),
                     )
                   }
                   size="small"
@@ -251,6 +362,7 @@ export default function App() {
             key={current.id}
             onClose={() => close(current)}
             onError={setError}
+            onForget={() => forget(current)}
             onReconnect={() => void open(current.transport)}
             session={current}
           />

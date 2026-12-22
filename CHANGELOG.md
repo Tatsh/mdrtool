@@ -45,8 +45,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
     guidance, paired devices (multipoint connect and disconnect, and pairing mode), on/off settings,
     auto power off, and power off.
   - Live updates from device notifications.
-  - Several devices connected at once, with a device selector. Known devices can be reconnected or
-    forgotten.
+  - Several devices connected at once, with a device selector. Known devices connect on page load
+    and can be forgotten.
+  - A link for each device (`#/device/...`), so a refresh or a bookmark opens the same device.
+  - The last known settings show at once when switching devices and refresh in the background.
 
 ## [0.0.1] - 2026-00-00
 

@@ -3,6 +3,7 @@
  * `mdrtool.features` and `mdrtool.constants`. The RFCOMM service and the GATT service used here
  * both select the v2 table set.
  */
+import { byte } from './protocol.ts';
 import type { Session } from './session.ts';
 
 export interface Info {
@@ -157,19 +158,33 @@ export function s8(b: number): number {
 }
 
 function text(rx: Uint8Array, at: number): string {
-  return new TextDecoder().decode(rx.slice(at + 1, at + 1 + rx[at]));
+  return new TextDecoder().decode(rx.slice(at + 1, at + 1 + (rx[at] ?? 0)));
 }
 
 function functions(rx: Uint8Array): Set<number> {
   const out = new Set<number>();
-  for (let i = 0; i < rx[2]; i++) {
-    out.add(rx[3 + 2 * i]);
+  for (let i = 0; i < (rx[2] ?? 0) && 3 + 2 * i < rx.length; i++) {
+    out.add(byte(rx, 3 + 2 * i));
   }
   return out;
 }
 
 export async function modelName(s: Session): Promise<string> {
   return text(await s.request(1, [0x04, 0x01]), 2);
+}
+
+const BD_ADDRESS = /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/i;
+
+/**
+ * The headphones BD address from the BLE_SETUP capability (`11 | 04 | address[17] | hash[8]`), or
+ * `null` when the device does not announce BLE_SETUP (table 1 function `14`).
+ */
+export async function deviceAddress(s: Session): Promise<string | null> {
+  if (!functions(await s.request(1, [0x06, 0x00])).has(0x14)) {
+    return null;
+  }
+  const address = new TextDecoder().decode((await s.request(1, [0x10, 0x04])).slice(2, 19));
+  return BD_ADDRESS.test(address) ? address.toUpperCase() : null;
 }
 
 /** Run the documented connect sequence and read the support-function lists. */
@@ -184,11 +199,11 @@ export async function probe(s: Session): Promise<Info> {
   const t1 = proto[6] === 0 ? functions(await s.request(1, [0x06, 0x00])) : new Set<number>();
   const t2 = proto[7] === 0 ? functions(await s.request(2, [0x06, 0x00])) : new Set<number>();
   return {
-    color: series[3],
+    color: byte(series, 3),
     firmware,
     model,
     protocol: Array.from(proto.slice(2, 6), (b) => b.toString(16).padStart(2, '0')).join(''),
-    series: name(SERIES, series[2]),
+    series: name(SERIES, byte(series, 2)),
     t1,
     t2,
   };
@@ -231,7 +246,10 @@ const NCASM_TYPE: [number, number][] = [
   [0x66, 0x21],
   [0x61, 0x01],
 ];
-export const NCASM_FIELDS: Record<number, string[]> = {
+export type NCASMField =
+  'asm' | 'asm_mode' | 'level' | 'mode' | 'na_sensitivity' | 'nc' | 'nc_value' | 'noise_adaptive';
+
+export const NCASM_FIELDS: Record<number, NCASMField[]> = {
   0x01: ['nc'],
   0x11: ['nc', 'asm_mode', 'asm'],
   0x12: ['nc_value', 'asm_mode', 'asm'],
@@ -284,15 +302,15 @@ export const NC_VALUES: Record<number, string> = {
 };
 
 export function parseNCASM(rx: Uint8Array): NCASM | undefined {
-  const names = NCASM_FIELDS[rx[1]];
+  const names = rx.length > 1 ? NCASM_FIELDS[byte(rx, 1)] : undefined;
   if (!names || rx.length !== 4 + names.length) {
     return undefined;
   }
-  const f = Object.fromEntries(names.map((n, i) => [n, rx[4 + i]]));
+  const f: Record<string, number> = Object.fromEntries(names.map((n, i) => [n, byte(rx, 4 + i)]));
   let mode: NCMode = 'ambient';
   if (!rx[3]) {
     mode = 'off';
-  } else if ('mode' in f) {
+  } else if (f.mode !== undefined) {
     mode = (['nc', 'ambient', 'ncss'] as const)[f.mode] ?? 'nc';
   } else if ('nc' in f) {
     mode = f.nc ? 'nc' : 'ambient';
@@ -309,17 +327,21 @@ export function parseNCASM(rx: Uint8Array): NCASM | undefined {
 }
 
 export function buildNCASM(type: number, mode: NCMode, f: Record<string, number>): number[] {
-  const v: Record<string, number> = {
+  const names = NCASM_FIELDS[type];
+  if (!names) {
+    throw new Error(`NC/ASM type ${type} is unknown.`);
+  }
+  const v: Record<NCASMField, number> = {
     asm: Number(mode === 'ambient'),
     asm_mode: f.asm_mode ?? 0,
     level: f.level ?? 0,
     mode: { ambient: 1, nc: 0, ncss: 2, off: f.mode ?? 0 }[mode],
     na_sensitivity: f.na_sensitivity ?? 0,
     nc: Number(mode === 'nc'),
-    nc_value: mode === 'nc' ? f.nc_value || ncValues(type)[0] || 0x02 : 0,
+    nc_value: mode === 'nc' ? (f.nc_value ?? 0) || (ncValues(type)[0] ?? 0) || 0x02 : 0,
     noise_adaptive: f.noise_adaptive ?? 0,
   };
-  return [0x68, type, 0x01, Number(mode !== 'off'), ...NCASM_FIELDS[type].map((k) => v[k])];
+  return [0x68, type, 0x01, Number(mode !== 'off'), ...names.map((k) => v[k])];
 }
 
 export interface LevelRange {
@@ -331,9 +353,14 @@ export interface LevelRange {
 /** Ambient level ranges per ASM mode, from capability `61 | type | n | (mode | min | max | step) × n`. */
 export function parseNCASMCaps(rx: Uint8Array | undefined): Record<number, LevelRange> {
   const out: Record<number, LevelRange> = {};
-  if (rx && rx.length === 3 + 4 * rx[2]) {
+  const count = rx?.[2];
+  if (count !== undefined && rx?.length === 3 + 4 * count) {
     for (let i = 3; i < rx.length; i += 4) {
-      out[rx[i]] = { max: rx[i + 2], min: rx[i + 1], step: rx[i + 3] || 1 };
+      out[byte(rx, i)] = {
+        max: byte(rx, i + 2),
+        min: byte(rx, i + 1),
+        step: byte(rx, i + 3) || 1,
+      };
     }
   }
   return out;
@@ -362,13 +389,17 @@ function eqPresets(rx: Uint8Array, at: number): EQCaps['presets'] | undefined {
   }
   const out: EQCaps['presets'] = [];
   let i = at;
-  for (let n = 0; n < rx[at]; n++) {
-    const len = rx[i + 2];
-    if (i + 2 >= rx.length || len > 0x80 || i + 3 + len > rx.length) {
+  for (let n = 0; n < byte(rx, at); n++) {
+    if (i + 2 >= rx.length) {
+      return undefined;
+    }
+    const len = byte(rx, i + 2);
+    if (len > 0x80 || i + 3 + len > rx.length) {
       return undefined;
     }
     const label = new TextDecoder().decode(rx.slice(i + 3, i + 3 + len));
-    out.push({ id: rx[i + 1], label: label || name(EQ_PRESETS, rx[i + 1]) });
+    const id = byte(rx, i + 1);
+    out.push({ id, label: label || name(EQ_PRESETS, id) });
     i += 2 + len;
   }
   return out;
@@ -383,7 +414,7 @@ export function parseEQCaps(rx: Uint8Array | undefined): EQCaps | undefined {
     rx[1] === 0x31
       ? []
       : ((rx[1] === 0x03 ? undefined : eqPresets(rx, 4)) ?? eqPresets(rx, 5) ?? []);
-  return { bands: rx[2], presets, steps: rx[3] };
+  return { bands: byte(rx, 2), presets, steps: byte(rx, 3) };
 }
 
 export interface EQParam {
@@ -397,20 +428,21 @@ export function parseEQParam(rx: Uint8Array | undefined): EQParam | undefined {
     return undefined;
   }
   if (rx[1] === 0x31) {
-    return { levels: Array.from(rx.slice(3, 3 + rx[2])) };
+    return { levels: Array.from(rx.slice(3, 3 + byte(rx, 2))) };
   }
   // Some ULT devices send the ULT layout even when the reply is tagged type 00.
-  const ult = rx.length > 4 && rx.length === 5 + rx[4] && rx.length !== 4 + rx[3];
+  const ult = rx.length > 4 && rx.length === 5 + byte(rx, 4) && rx.length !== 4 + byte(rx, 3);
   if (rx[1] === 0x03 || rx[1] === 0x05 || ult) {
-    return { levels: Array.from(rx.slice(5, 5 + rx[4])), preset: rx[2], ult: rx[3] };
+    return { levels: Array.from(rx.slice(5, 5 + (rx[4] ?? 0))), preset: rx[2], ult: rx[3] };
   }
-  return { levels: Array.from(rx.slice(4, 4 + rx[3])), preset: rx[2] };
+  return { levels: Array.from(rx.slice(4, 4 + (rx[3] ?? 0))), preset: rx[2] };
 }
 
 export function parseEQBands(rx: Uint8Array | undefined): string[] {
   const out: string[] = [];
-  for (let i = 3; rx && i < 3 + 3 * rx[2] && i + 2 < rx.length; i += 3) {
-    const value = (rx[i + 1] << 8) | rx[i + 2];
+  const count = rx?.[2] ?? 0;
+  for (let i = 3; rx && i < 3 + 3 * count && i + 2 < rx.length; i += 3) {
+    const value = (byte(rx, i + 1) << 8) | byte(rx, i + 2);
     const unit = rx[i] === 0x02 || rx[i] === 0x22 ? 'kHz' : 'Hz';
     out.push(rx[i] === 0x10 && value === 1 ? 'Clear Bass' : `${value} ${unit}`);
   }
@@ -662,12 +694,13 @@ export function parsePeriList(rx: Uint8Array | undefined): PairedDevice[] {
   const cod = rx[1] === 0x02 || rx[1] === 0x04;
   const out: PairedDevice[] = [];
   let i = 3;
-  for (let n = 0; n < rx[2] && i + 18 < rx.length; n++) {
+  for (let n = 0; n < byte(rx, 2) && i + 18 < rx.length; n++) {
     const address = new TextDecoder().decode(rx.slice(i, i + 17));
-    const connected = rx[i + 17];
+    const connected = byte(rx, i + 17);
     i += 18 + (cod ? 3 : 0);
     out.push({ address, connected, name: text(rx, i) });
-    i += 1 + rx[i];
+    // A missing name length places `i` past the end, which ends the loop.
+    i += 1 + (rx[i] ?? 0);
   }
   return out;
 }
@@ -684,17 +717,18 @@ export function parseKeyCaps(rx: Uint8Array | undefined): KeyCaps[] {
     return out;
   }
   let i = 3;
-  for (let k = 0; k < rx[2] && i + 3 < rx.length; k++) {
-    const caps: KeyCaps = { key: rx[i], presets: [] };
-    const count = rx[i + 3];
+  for (let k = 0; k < byte(rx, 2) && i + 3 < rx.length; k++) {
+    const caps: KeyCaps = { key: byte(rx, i), presets: [] };
+    const count = byte(rx, i + 3);
     i += 4;
     for (let p = 0; p < count && i + 2 < rx.length; p++) {
-      caps.presets.push(rx[i]);
-      const fixed = rx[i + 1];
-      const selectable = rx[i + 2];
+      caps.presets.push(byte(rx, i));
+      const fixed = byte(rx, i + 1);
+      const selectable = byte(rx, i + 2);
       i += 3 + 2 * fixed;
       for (let s = 0; s < selectable; s++) {
-        i += 3 + rx[i + 2];
+        // A missing length places `i` past the end, which ends both loops.
+        i += 3 + (rx[i + 2] ?? 0);
       }
     }
     out.push(caps);
