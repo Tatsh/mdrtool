@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import uuid as uuid_module
 
-__all__ = ('rfcomm_channel', 'service_search_attribute_request')
+__all__ = ('protocol_descriptor_channel', 'rfcomm_channel', 'service_search_attribute_request')
 
 _SSA_REQUEST = 0x06
 _SSA_RESPONSE = 0x07
@@ -73,8 +73,26 @@ def rfcomm_channel(response: bytes) -> int | None:
     """
     if len(response) <= _RESPONSE_HEADER or response[0] != _SSA_RESPONSE:
         return None
+    return protocol_descriptor_channel(response[_RESPONSE_HEADER:])
+
+
+def protocol_descriptor_channel(element: bytes) -> int | None:
+    """
+    Read the RFCOMM channel from one SDP data element.
+
+    Parameters
+    ----------
+    element : bytes
+        An encoded SDP data element, such as the raw ``ProtocolDescriptorList`` attribute value.
+
+    Returns
+    -------
+    int | None
+        The RFCOMM channel, or ``None`` when the element is malformed or has no RFCOMM protocol
+        descriptor.
+    """
     try:
-        node, _ = _parse_element(response, _RESPONSE_HEADER)
+        node, _ = _parse_element(element, 0)
     except (IndexError, ValueError):
         return None
     return _find_channel(node)

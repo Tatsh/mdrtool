@@ -4,7 +4,11 @@ import uuid as uuid_module
 
 import pytest
 
-from mdrtool.sdp import rfcomm_channel, service_search_attribute_request
+from mdrtool.sdp import (
+    protocol_descriptor_channel,
+    rfcomm_channel,
+    service_search_attribute_request,
+)
 
 _SPP = '00001101-0000-1000-8000-00805f9b34fb'
 _RFCOMM_128 = 0x0000000300001000800000805F9B34FB
@@ -81,3 +85,11 @@ def test_channel_missing_returns_none() -> None:
 ])
 def test_channel_rejects_bad_response(response: bytes) -> None:
     assert rfcomm_channel(response) is None
+
+
+@pytest.mark.parametrize(('element', 'expected'),
+                         [(_seq(_seq(_uuid16(0x0100)), _seq(_uuid16(0x0003), _uint8(7))), 7),
+                          (_seq(_seq(_uuid16(0x0100), _uint16(1))), None), (b'', None),
+                          (b'\x35\x05', None)])
+def test_protocol_descriptor_channel(element: bytes, expected: int | None) -> None:
+    assert protocol_descriptor_channel(element) == expected
