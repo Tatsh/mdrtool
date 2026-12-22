@@ -438,7 +438,7 @@ def test_v1_downgrade_and_query_timeout(
     backend.connect = mocker.AsyncMock(return_value=make_transport([encode(ACK, 1, b''), b'']))
     mocker.patch('mdrtool.main.default_backend', return_value=backend)
     result = runner.invoke(main, ['codec', '-a', 'AA:BB:CC:DD:EE:FF'])
-    assert result.exit_code == 0
+    assert result.exit_code == 1
     assert 'v1 service' in result.stderr
 
 
@@ -532,6 +532,81 @@ def test_clear_bass_connected_v1(
     mocker.patch('mdrtool.main.default_backend', return_value=backend)
     result = runner.invoke(main, ['eq', 'clear-bass', '3', '-a', 'AA:BB:CC:DD:EE:FF'])
     assert result.exit_code == 0
+
+
+def test_eq_preset_ult_connected(
+        runner: CliRunner, mocker: MockerFixture,
+        make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+    transport = make_transport([
+        encode(ACK, 1, b''),
+        encode(DATA_TYPE[1], 0, b'\x57\x00\x00\x02\x06\x0a\x0a\x0a\x0a\x0a\x0a'),
+        encode(ACK, 1, b''),
+        encode(DATA_TYPE[1], 1, b'\x59\x03\x01\x00\x06\x0a\x0a\x0a\x0a\x0a\x0a'),
+        b'',
+    ])
+    _mock_backend(mocker, transport)
+    result = runner.invoke(main, ['eq', 'preset', 'rock', '-a', 'AA:BB:CC:DD:EE:FF'])
+    assert result.exit_code == 0
+    assert any(b'\x58\x03\x01\x00\x00' in frame for frame in transport.sent)
+
+
+def test_eq_preset_plain_connected(
+        runner: CliRunner, mocker: MockerFixture,
+        make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+    transport = make_transport([
+        encode(ACK, 1, b''),
+        encode(DATA_TYPE[1], 0, b'\x57\x00\x00\x06\x05\x05\x05\x05\x05\x05'),
+        encode(ACK, 1, b''),
+        b'',
+    ])
+    _mock_backend(mocker, transport)
+    result = runner.invoke(main, ['eq', 'preset', 'rock', '-a', 'AA:BB:CC:DD:EE:FF'])
+    assert result.exit_code == 0
+    assert any(b'\x58\x00\x01\x00' in frame for frame in transport.sent)
+
+
+def test_eq_preset_inquired_type_connected(
+        runner: CliRunner, mocker: MockerFixture,
+        make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+    transport = make_transport([encode(ACK, 1, b''), b''])
+    _mock_backend(mocker, transport)
+    result = runner.invoke(
+        main, ['eq', 'preset', 'rock', '--inquired-type', '3', '-a', 'AA:BB:CC:DD:EE:FF'])
+    assert result.exit_code == 0
+    assert any(b'\x58\x03\x01\x00\x00' in frame for frame in transport.sent)
+
+
+def test_eq_bands_connected(runner: CliRunner, mocker: MockerFixture,
+                            make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+    transport = make_transport([
+        encode(ACK, 1, b''),
+        encode(DATA_TYPE[1], 0, b'\x57\x00\x00\x06\x05\x05\x05\x05\x05\x05'),
+        encode(ACK, 1, b''),
+        b'',
+    ])
+    _mock_backend(mocker, transport)
+    result = runner.invoke(main, ['eq', 'bands', '1', '0', '-1', '-a', 'AA:BB:CC:DD:EE:FF'])
+    assert result.exit_code == 0
+
+
+def test_clear_bass_ult_connected(
+        runner: CliRunner, mocker: MockerFixture,
+        make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+    transport = make_transport([
+        encode(ACK, 1, b''),
+        encode(DATA_TYPE[1], 0, b'\x51\x00\x00\x0b'),
+        encode(ACK, 1, b''),
+        encode(DATA_TYPE[1], 1, b'\x57\x00\xa0\x02\x06\x05\x05\x05\x05\x05\x05'),
+        encode(ACK, 1, b''),
+        encode(DATA_TYPE[1], 0, b'\x5b\x00\x01\x10\x00\x01'),
+        encode(ACK, 1, b''),
+        encode(DATA_TYPE[1], 1, b'\x59\x03\xa0\x02\x06\x08\x05\x05\x05\x05\x05'),
+        b'',
+    ])
+    _mock_backend(mocker, transport)
+    result = runner.invoke(main, ['eq', 'clear-bass', '3', '-a', 'AA:BB:CC:DD:EE:FF'])
+    assert result.exit_code == 0
+    assert any(b'\x58\x03' in frame for frame in transport.sent)
 
 
 def test_firmware_params_dry_run(runner: CliRunner) -> None:

@@ -42,7 +42,7 @@ if TYPE_CHECKING:
     from .typing import Message, Query, ToggleSpec, ValueSpec
 
 __all__ = ('BACKUP_ITEMS', 'TOGGLES', 'CommandError', 'Request', 'build', 'decode_functions',
-           'decode_protocol', 'fill_clear_bass', 'query')
+           'decode_protocol', 'fill_clear_bass', 'fill_eq', 'query')
 
 
 class CommandError(ValueError):
@@ -474,12 +474,42 @@ async def fill_clear_bass(request_fn: Callable[[int, bytes], Awaitable[bytes]],
         msg = 'The headphones report no Clear Bass band (extended info 10 00 01).'
         raise CommandError(msg)
     half = (steps - 1) // 2
+    ult_type = 0x03 if req.inquired_type is None and ult is not None else req.inquired_type
     return replace(req,
                    steps=steps,
                    index=info.index((0x10, 0x01)),
                    bands=tuple(w - half for w in levels),
+                   inquired_type=ult_type,
                    preset=preset if preset is not None else req.preset,
                    ult=ult if ult is not None else req.ult)
+
+
+async def fill_eq(request_fn: Callable[[int, bytes], Awaitable[bytes]], req: Request) -> Request:
+    """
+    Resolve the inquired type for an ``eq preset`` or ``eq bands`` set.
+
+    ULT devices apply a preset or band change only through inquired type ``0x03``; a type ``0x00``
+    set is acknowledged and ignored. The device is read once to detect the ULT layout, and the
+    request keeps type ``0x00`` on devices that are not ULT.
+
+    Parameters
+    ----------
+    request_fn : Callable[[int, bytes], Awaitable[bytes]]
+        Issues a GET on a command table and returns the matching reply payload.
+    req : Request
+        The ``eq`` set request to complete.
+
+    Returns
+    -------
+    Request
+        A copy of ``req`` with the inquired type resolved, or ``req`` itself when no change is
+        needed.
+    """
+    if req.inquired_type is not None or req.v1:
+        return req
+    _, ult, _ = _parse_eq_param(await request_fn(1, bytes((0x56, _typ(req, 0x00, 0x01)))),
+                                v1=req.v1)
+    return req if ult is None else replace(req, inquired_type=0x03)
 
 
 def _build_multipoint(req: Request) -> list[Message]:

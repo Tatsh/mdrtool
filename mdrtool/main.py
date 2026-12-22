@@ -35,6 +35,7 @@ from .features import (
     build,
     decode_protocol,
     fill_clear_bass,
+    fill_eq,
     query,
 )
 from .firmware import (
@@ -64,7 +65,7 @@ from .transport import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Coroutine, Mapping
+    from collections.abc import Awaitable, Callable, Coroutine, Mapping
 
     from .transport import Transport
     from .typing import UpdateParams
@@ -201,11 +202,15 @@ async def _execute(conn: Connection, req: Request) -> None:
         req = replace(req, v1=True)
     try:
         if queries := query(req):
+            failed = False
             for table, payload, decoder in queries:
                 try:
                     click.echo(decoder(await link.request(table, payload)))
                 except (CommandError, TimeoutError) as exc:
                     click.echo(str(exc), err=True)
+                    failed = True
+            if failed:
+                raise click.exceptions.Exit(1)
             return
         for table, payload in build(req):
             received = await link.send(table, payload)
@@ -719,14 +724,16 @@ def eq_preset(preset: int, address: str | None, backend: str | None, channel: in
               inquired_type: int | None, ult: int, dry_run: bool, v1: bool, wait: float) -> None:
     """Select an equaliser preset."""
     conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
-    _run(
-        conn,
-        Request(feature='eq',
-                action='preset',
-                preset=preset,
-                inquired_type=inquired_type,
-                ult=ult,
-                v1=v1))
+    req = Request(feature='eq',
+                  action='preset',
+                  preset=preset,
+                  inquired_type=inquired_type,
+                  ult=ult,
+                  v1=v1)
+    if conn.dry_run:
+        _run(conn, req)
+        return
+    _run_async(_eq_set(conn, req, fill_eq))
 
 
 @eq.command(name='bands', context_settings={'ignore_unknown_options': True})
@@ -744,16 +751,18 @@ def eq_bands(levels: tuple[int, ...], address: str | None, backend: str | None, 
              v1: bool, wait: float) -> None:
     """Set band levels, as displayed values."""
     conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
-    _run(
-        conn,
-        Request(feature='eq',
-                action='bands',
-                levels=levels,
-                inquired_type=inquired_type,
-                steps=steps,
-                ult=ult,
-                preset=preset,
-                v1=v1))
+    req = Request(feature='eq',
+                  action='bands',
+                  levels=levels,
+                  inquired_type=inquired_type,
+                  steps=steps,
+                  ult=ult,
+                  preset=preset,
+                  v1=v1)
+    if conn.dry_run:
+        _run(conn, req)
+        return
+    _run_async(_eq_set(conn, req, fill_eq))
 
 
 @eq.command(name='ebb', context_settings={'ignore_unknown_options': True})
@@ -810,19 +819,18 @@ def eq_clear_bass(level: int, address: str | None, backend: str | None, channel:
     if conn.dry_run:
         msg = 'clear-bass with --dry-run needs both --bands and --index.'
         raise click.UsageError(msg)
-    _run_clear_bass(conn, req)
+    _run_async(_eq_set(conn, req, fill_clear_bass))
 
 
-def _run_clear_bass(conn: Connection, req: Request) -> None:
-    _run_async(_clear_bass(conn, req))
-
-
-async def _clear_bass(conn: Connection, req: Request) -> None:
+async def _eq_set(
+    conn: Connection, req: Request,
+    fill: Callable[[Callable[[int, bytes], Awaitable[bytes]], Request],
+                   Awaitable[Request]]) -> None:
     link, version = await _connect(conn)
     if version == 1 and not req.v1 and not conn.explicit_v1:
         req = replace(req, v1=True)
     try:
-        filled = await fill_clear_bass(link.request, req)
+        filled = await fill(link.request, req)
         for table, payload in build(filled):
             received = await link.send(table, payload)
             async for frame in link.receive(conn.wait):
