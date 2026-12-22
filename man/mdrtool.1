@@ -32,9 +32,9 @@ level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
 mdrtool \- mdrtool v0.0.0
 .sp
 Control Sony headphones from CLI and the web browser.
-.SH BROWSER APP
+.SH SOUND AFFIX (BROWSER APP)
 .sp
-\X'tty: link https://tatsh.github.io/mdrtool/webbt/'\fI\%mdrtool in the browser\fP\X'tty: link' controls the headphones from a
+\X'tty: link https://tatsh.github.io/mdrtool/webbt/'\fI\%Sound Affix\fP\X'tty: link' controls the headphones from a
 Chromium\-based browser (version 117 or later). Classic Bluetooth headphones connect over RFCOMM
 through Web Serial, and headphones paired as LE Audio connect over GATT through Web Bluetooth. The
 app supports protocol v2 only and shows only the features each device announces.
@@ -1385,7 +1385,10 @@ Enable debug level logging.
 .UNINDENT
 .SS fetch\-info
 .sp
-Fetch info.xml and print its header, and with \-\-decrypt the firmware distribution.
+Fetch info.xml and print its header.
+.sp
+With \-\-decrypt the firmware distribution is printed, and with \-\-show\-xml the full decrypted body
+is printed. Either flag decrypts the body and so needs a key.
 .sp
 Usage
 .INDENT 0.0
@@ -1420,8 +1423,18 @@ Decrypt the body with the key and print the firmware distribution.
 .UNINDENT
 .INDENT 0.0
 .TP
-.B \-K, \-\-key <key_hex>
-Decryption key as a hex string. Overrides the config file.
+.B \-\-show\-xml
+Print the full decrypted info.xml body.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-aes\-key <aes_hex>
+AES (ENC0003) key as a hex string. Overrides the config file.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-des3\-key <des3_hex>
+3DES (ENC0002) key as a hex string. Overrides the config file.
 .UNINDENT
 .INDENT 0.0
 .TP
@@ -1551,9 +1564,9 @@ Seconds to collect replies after a command.
 Flash firmware. Requires \-\-force. Give a local .bin, or omit it to fetch over info.xml.
 .sp
 With a PATH, the local .bin is flashed. Without one, the firmware URL is read from the decrypted
-info.xml. Decryption needs a key (\-\-key or the config file), and the .bin is downloaded. Three
-transfer stacks are supported, matching the app: tandem (over the MDR link), csr (CSR GAIA VM
-upgrade), and mtk (Airoha RACE). Flashing may permanently damage the device.
+info.xml. Decryption needs a key (\-\-aes\-key or \-\-des3\-key, or the config file), and the .bin is
+downloaded. Three transfer stacks are supported, matching the app: tandem (over the MDR link),
+csr (CSR GAIA VM upgrade), and mtk (Airoha RACE). Flashing may permanently damage the device.
 .SS Raises
 .INDENT 0.0
 .TP
@@ -1614,8 +1627,13 @@ UpdtInquiredType to request when fetching info.xml (default 0x10, Tandem FOTA).
 .UNINDENT
 .INDENT 0.0
 .TP
-.B \-K, \-\-key <key_hex>
-Decryption key as a hex string. Overrides the config file.
+.B \-\-aes\-key <aes_hex>
+AES (ENC0003) key as a hex string. Overrides the config file.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-des3\-key <des3_hex>
+3DES (ENC0002) key as a hex string. Overrides the config file.
 .UNINDENT
 .INDENT 0.0
 .TP

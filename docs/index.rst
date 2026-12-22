@@ -5,10 +5,10 @@ mdrtool
 
 Control Sony headphones from CLI and the web browser.
 
-Browser app
------------
+Sound Affix (browser app)
+-------------------------
 
-`mdrtool in the browser <https://tatsh.github.io/mdrtool/webbt/>`_ controls the headphones from a
+`Sound Affix <https://tatsh.github.io/mdrtool/webbt/>`_ controls the headphones from a
 Chromium-based browser (version 117 or later). Classic Bluetooth headphones connect over RFCOMM
 through Web Serial, and headphones paired as LE Audio connect over GATT through Web Bluetooth. The
 app supports protocol v2 only and shows only the features each device announces.

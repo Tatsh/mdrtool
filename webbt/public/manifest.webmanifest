@@ -22,9 +22,9 @@
       "type": "image/svg+xml"
     }
   ],
-  "name": "mdrtool",
+  "name": "Sound Affix",
   "scope": "./",
-  "short_name": "mdrtool",
+  "short_name": "Sound Affix",
   "start_url": "./",
   "theme_color": "#1976d2"
 }

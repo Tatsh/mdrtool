@@ -287,7 +287,7 @@ export default function App() {
         <Toolbar sx={{ flexWrap: 'wrap', gap: 1 }}>
           <Typography component="h1" sx={{ flexGrow: 1 }} variant="h6">
             <Link color="inherit" href="#/" underline="none">
-              mdrtool
+              Sound Affix
             </Link>
           </Typography>
           {sessions.length > 0 && (
@@ -326,7 +326,7 @@ export default function App() {
       <Container maxWidth={false} sx={{ maxWidth: 1030, py: 3 }}>
         {supported && !owner && (
           <Alert severity="info" sx={{ mb: 2 }}>
-            mdrtool is open in another window. This window takes over when that one closes.
+            Sound Affix is open in another window. This window takes over when that one closes.
           </Alert>
         )}
         {!supported && (

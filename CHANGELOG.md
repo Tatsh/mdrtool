@@ -34,9 +34,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   update command flashes a local `.bin`, or downloads the firmware identified in the decrypted
   `info.xml` when no file is provided.
 - Selection of the update notice for the current POSIX locale.
-- A browser app in `webbt/` for Chromium-based browsers (version 117 or later), published to GitHub
-  Pages at <https://tatsh.github.io/mdrtool/webbt/>. The app supports protocol v2 only and does not
-  update firmware.
+- Sound Affix, a browser app in `webbt/` for Chromium-based browsers (version 117 or later),
+  published to GitHub Pages at <https://tatsh.github.io/mdrtool/webbt/>. The app supports protocol
+  v2 only and does not update firmware.
   - Classic Bluetooth headphones connect over RFCOMM through Web Serial. Headphones paired as LE
     Audio connect over the MDR over GATT service through Web Bluetooth.
   - Only features matching the support functions a device announces are shown: battery, codec, DSEE

@@ -32,10 +32,10 @@
 
 Control Sony headphones from CLI and the web browser.
 
-## Browser app
+## Sound Affix (browser app)
 
-**[Open mdrtool in the browser](https://tatsh.github.io/mdrtool/webbt/)** to control the headphones
-without installing anything. Use a Chromium-based browser (version 117 or later), and pair and
+**[Open Sound Affix](https://tatsh.github.io/mdrtool/webbt/)** to control the headphones from the
+browser without installing anything. Use a Chromium-based browser (version 117 or later), and pair and
 connect the headphones in the system settings first. Classic Bluetooth headphones connect over
 RFCOMM through Web Serial, and headphones paired as LE Audio connect over GATT through Web
 Bluetooth. The app supports protocol v2 only. It detects the features each device announces and
