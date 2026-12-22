@@ -117,6 +117,6 @@ configuration file, then the value read from the headphones.
 
 ```toml
 key = [0x01, 0x02, 0x03]
-category_id = 'HP002'
-service_id = 'MDRID295400'
+category-id = 'HP002'
+service-id = 'MDRID295400'
 ```

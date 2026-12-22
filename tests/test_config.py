@@ -44,14 +44,14 @@ def test_resolve_key_invalid_type(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
 
 def test_load_update_params(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     config = tmp_path / 'config.toml'
-    config.write_text('category_id = "HP002"\nservice_id = "MDRID295400"\n')
+    config.write_text('category-id = "HP002"\nservice-id = "MDRID295400"\n')
     monkeypatch.setattr('mdrtool.config.config_path', lambda: config)
     assert load_update_params() == {'category_id': 'HP002', 'service_id': 'MDRID295400'}
 
 
 def test_load_update_params_partial(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     config = tmp_path / 'config.toml'
-    config.write_text('category_id = "HP002"\n')
+    config.write_text('category-id = "HP002"\n')
     monkeypatch.setattr('mdrtool.config.config_path', lambda: config)
     assert load_update_params() is None
 

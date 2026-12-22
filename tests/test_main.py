@@ -186,7 +186,7 @@ def test_firmware_fetch_info_decrypt_ids_and_key_from_config(
         runner: CliRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     key = bytes(range(16))
     config = tmp_path / 'config.toml'
-    config.write_text(f'key = "{key.hex()}"\ncategory_id = "HP002"\nservice_id = "MDRID295400"\n')
+    config.write_text(f'key = "{key.hex()}"\ncategory-id = "HP002"\nservice-id = "MDRID295400"\n')
     monkeypatch.setattr('mdrtool.config.config_path', lambda: config)
     with niquests_mock.mock() as mock:
         mock.get(_INFO_URL).respond(content=_encrypted_info_body(_FW_INFO_XML, key))

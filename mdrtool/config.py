@@ -73,14 +73,14 @@ def load_update_params() -> UpdateParams | None:
     Returns
     -------
     UpdateParams | None
-        The identifiers when the file provides both ``category_id`` and ``service_id`` as strings,
+        The identifiers when the file provides both ``category-id`` and ``service-id`` as strings,
         otherwise ``None``.
     """
     path = config_path()
     if not path.is_file():
         return None
     data = tomllib.loads(path.read_text())
-    match (data.get('category_id'), data.get('service_id')):
+    match (data.get('category-id'), data.get('service-id')):
         case (str(category_id), str(service_id)):
             return {'category_id': category_id, 'service_id': service_id}
         case _:
