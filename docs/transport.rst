@@ -3,7 +3,7 @@
 Transport: frames, tables, payloads
 ===================================
 
-Unverified against hardware; read from Sound Connect 13.4.0.
+Read from Sound Connect 13.4.0.
 
 .. _transport-link:
 
@@ -32,8 +32,7 @@ Frame
 
 - Frames longer than the link MTU are written in pieces; the frame itself is unchanged.
 
-``sony_mdr.py`` (``encode`` / ``decode``) implements this; ``sony_mdr.py self-test`` checks it
-against the ACK constants above.
+The ``mdrtool.protocol`` module implements this frame codec (``encode`` and ``decode``).
 
 An ACK carries ``1 - seq`` of the frame it acknowledges, and the sender's next frame uses the seq
 of the ACK it received. A data frame repeating the last seq is a retransmission: ACK it again and
@@ -43,8 +42,8 @@ The RFCOMM service UUID **selects the protocol generation**:
 ``956C7B26-D49A-4BA8-B03F-B17D393CB6E2`` is v2 and ``96CC203E-5068-46AD-B32D-E316F5E069BA`` is v1.
 The app checks for v2 first, so a device advertising both is treated as v2; byte-reversed forms are
 accepted too. Look the channel up with SDP. Details and the BLE
-alternative: :doc:`models.md <models>`,
-:doc:`ble-and-other-transports.md <ble-and-other-transports>`.
+alternative: :doc:`models <models>`,
+:doc:`ble-and-other-transports <ble-and-other-transports>`.
 
 .. _transport-data-types:
 
@@ -96,7 +95,7 @@ Command tables and protocol versions
 ------------------------------------
 
 There are two protocol generations (v1, v2) and, in each, two command tables, so four opcode tables
-in all (full lists in ``reference/commands.json``). The device reports its protocol version and
+in all. The device reports its protocol version and
 supported functions after connecting (``CONNECT_GET_PROTOCOL_INFO`` = ``0x00``,
 ``CONNECT_GET_SUPPORT_FUNCTION`` = ``0x06``).
 
@@ -135,7 +134,7 @@ Payload
    opcode | inquired type | fields...
 
 The *inquired type* selects the feature within the group (e.g. v2 ``SYSTEM`` type ``0x09`` is reset
-settings). The types are listed in ``reference/commands.json``. A few types are not fixed and are
+settings). A few types are not fixed and are
 reported by the device in its support-function list (multipoint, see that document).
 
 Field encodings: integers are big-endian; enums are one byte. Two common enums use ``0`` for the
@@ -181,7 +180,7 @@ Test, placeholder and misspelt opcodes
      - GENERAL_SETTING_NTNY_PARAM
      - the GENERAL_SETTING notification, misspelt in the app (``NTNY`` for ``NTFY``);
        ``D9 | inquired type | setting type | …``; see
-       :doc:`system-settings.md <system-settings>`
+       :doc:`system-settings <system-settings>`
    * - all
      - ``0xFF``
      - UNKNOWN

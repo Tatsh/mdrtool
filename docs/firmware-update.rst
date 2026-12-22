@@ -3,10 +3,10 @@
 Firmware update (UPDT)
 ======================
 
-Unverified against hardware; read from Sound Connect 13.4.0.
+Read from Sound Connect 13.4.0.
 
 UPDT is in **command table 1** (``DATA_MDR``, ``0x0C``), except ``UPDT_TRANSFER_DATA``, which goes
-out as ``LARGE_DATA_MDR`` (``0x2C``, see ``docs/transport.md``). Three different update mechanisms
+out as ``LARGE_DATA_MDR`` (``0x2C``, see :doc:`transport <transport>`). Three different update mechanisms
 share the group:
 
 .. list-table::
@@ -32,7 +32,7 @@ share the group:
      - capability, server lookup data only
 
 The RACE and GAIA stacks are separate protocols, documented in
-:ref:`ble-and-other-transports.md <ble-and-other-transports-airoha-race>` (RACE, including where
+:ref:`ble-and-other-transports <ble-and-other-transports-airoha-race>` (RACE, including where
 the MDR update-mode switch sits between RACE stages) and
 :ref:`GAIA <ble-and-other-transports-csr-gaia>`.
 
@@ -121,7 +121,7 @@ v2 inquired types
 Function ``0x37`` ``FW_UPDATE_TANDEM_TRANSFER_USING_COMMON_TABLE`` exists but nothing in the app
 references it. A device announcing only ``0x37`` therefore gets no update library and no update UI,
 and any ``DATA_COMMON``/``LARGE_DATA_COMMON`` frame it sends is ACKed and dropped by the app
-(see :ref:`ble-and-other-transports.md <ble-and-other-transports-other-mdr-data-types>`).
+(see :ref:`ble-and-other-transports <ble-and-other-transports-other-mdr-data-types>`).
 
 After connecting, the app picks the first announced function in the order ``0x32``, ``0x34``,
 ``0x35``, ``0x36``, ``0x38``, ``0x30`` and sends ``UPDT_GET_CAPABILITY`` then ``UPDT_GET_PARAM``
@@ -415,7 +415,7 @@ How the app gets firmware
 
 The same lookup serves MTK and CSR devices; only the transfer differs. The downloaded firmware
 image itself is a separate container, described in
-:doc:`firmware-container.md <firmware-container>`; the app relays it unchanged and does not decrypt
+:doc:`firmware-container <firmware-container>`; the app relays it unchanged and does not decrypt
 it.
 
 .. _firmware-update-v1-table-1:
@@ -505,7 +505,7 @@ bytes are never read.
 Hardware verification
 ---------------------
 
-Firmware-only behaviour; frames per :doc:`transport.md <transport>`
+Firmware-only behaviour; frames per :doc:`transport <transport>`
 (``3E | 0C | seq | len u32 BE | payload | sum | 3C``, sequence ``00`` shown).
 
 .. list-table::

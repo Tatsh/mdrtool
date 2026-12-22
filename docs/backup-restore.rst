@@ -3,7 +3,7 @@
 Backup/restore settings
 =======================
 
-Unverified against hardware; read from Sound Connect 13.4.0.
+Read from Sound Connect 13.4.0.
 
 **There is no backup or restore command in the headphone protocol, and the app's backup does not
 contain headphone settings.** The app's feature is called "Settings Take Over". It backs up and
@@ -69,7 +69,7 @@ Each object under ``auto_nc_asm_persistent_data`` holds ``enabled``, ``ncAsmEffe
 ``ncType``, ``ncValue``, ``asmType``, ``asmId``, ``asmValue``, ``asmRangeMin``, ``asmRangeMax``,
 ``asmRangeStep``, ``noiseAdaptiveOnOffValue`` and ``noiseAdaptiveSensitivity``. These are the
 NC/ambient values that Adaptive Sound Control applies per activity (see
-:doc:`adaptive-sound-control.md <adaptive-sound-control>`). They are the nearest thing to a
+:doc:`adaptive-sound-control <adaptive-sound-control>`). They are the nearest thing to a
 headphone setting in the backup, but they live in the app and go to the headphones only when ASC
 switches.
 
@@ -139,14 +139,14 @@ The app's backup is no help for the headphones' own settings. A local client can
 directly, with no cloud:
 
 - **Backup**: for every feature the headphones report in their support-function list
-  (``CONNECT_GET_SUPPORT_FUNCTION``, layouts in :doc:`models.md <models>`), send its GET command(s)
+  (``CONNECT_GET_SUPPORT_FUNCTION``, layouts in :doc:`models <models>`), send its GET command(s)
   and save the RET payloads (for example as JSON, keyed by command table, opcode and inquired
   type).
 
 - **Restore**: for each saved setting, build the SET from that feature's document. Many SETs reuse
   the RET's fields (v2 speak to chat: ``F7 | type | OnOff | OnOff`` back as
   ``F8 | type | OnOff | OnOff``), but not all: v1 speak to chat replies with the mode only and sets
-  one parameter per message (:doc:`speak-to-chat.md <speak-to-chat>`).
+  one parameter per message (:doc:`speak-to-chat <speak-to-chat>`).
 
 - Restore only to the **same model**, or check the capability replies first: inquired types and
   enum values differ between models and protocol versions.

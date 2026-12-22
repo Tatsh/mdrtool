@@ -3,7 +3,7 @@
 Equalizer, Clear Bass, sound effects (EQEBB group)
 ==================================================
 
-Unverified against hardware; read from Sound Connect 13.4.0.
+Read from Sound Connect 13.4.0.
 
 The equalizer is the ``EQEBB`` group of **command table 1** (``DATA_MDR``, ``0x0C``), in both
 protocol versions.
@@ -155,7 +155,7 @@ Capability
    50 | type                   types 33, 40
 
 ``language`` uses the same byte values ``00``-``10`` as the language table in
-:doc:`voice-guidance.md <voice-guidance>`. It selects the language of the preset names the device
+:doc:`voice-guidance <voice-guidance>`. It selects the language of the preset names the device
 returns.
 
 Replies (``51``):
@@ -682,7 +682,7 @@ S, WH-ULT900N. Other models: read the capability and extended info.
 Hardware verification
 ---------------------
 
-All payloads go in a ``DATA_MDR`` (``0x0C``) frame (:doc:`transport.md <transport>`). Read the
+All payloads go in a ``DATA_MDR`` (``0x0C``) frame (:doc:`transport <transport>`). Read the
 result with ``56 | type`` (``57`` reply) or wait for ``59``.
 
 .. list-table::

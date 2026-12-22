@@ -3,7 +3,7 @@
 Reset settings
 ==============
 
-Unverified against hardware; read from Sound Connect 13.4.0.
+Read from Sound Connect 13.4.0.
 
 Reset is in the **SYSTEM** group of **command table 1** (``DATA_MDR``, ``0x0C``), v2, inquired type
 **``0x09``** ``RESET_SETTINGS``.
@@ -66,7 +66,7 @@ menu shows the app-only variant.
 Example
 -------
 
-Settings-only reset, as a table-1 frame with seq 0 (see ``docs/transport.md``):
+Settings-only reset, as a table-1 frame with seq 0 (see :doc:`transport <transport>`):
 
 ::
 

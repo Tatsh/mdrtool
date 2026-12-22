@@ -3,7 +3,7 @@
 Voice guidance: toggle, language, volume
 ========================================
 
-Unverified against hardware; read from Sound Connect 13.4.0.
+Read from Sound Connect 13.4.0.
 
 Voice guidance has its own group in **command table 2** (``DATA_MDR_NO2``, ``0x0E``).
 
@@ -44,7 +44,7 @@ Opcodes (table 2)
      - ``0x4B``
      - RET_EXTENDED_PARAM
 
-``0x4A``/``0x4B`` exist only in v2 (v1 table 2 stops at ``0x49``; ``reference/commands.json``).
+``0x4A``/``0x4B`` exist only in v2 (v1 table 2 stops at ``0x49``).
 
 .. _voice-guidance-inquired-types:
 
@@ -247,7 +247,7 @@ Notes:
   *TWS*, *Background Transfer*, ``ENABLE`` = true). Byte 2 is **numOfFeature**, the count of the
   flag bytes that follow (Resumable, TWS, BgTransfer, SupportsSwitch = ``04``). The firmware-update
   capabilities carry the same flag block (see
-  :ref:`firmware-update.md <firmware-update-capability>`). The voice guidance app never reads it;
+  :ref:`firmware-update <firmware-update-capability>`). The voice guidance app never reads it;
   the length need only be ≥ byte 2 + 3, and type ``00`` must be exactly 7 bytes, so the
   value is at most ``04``. ``n`` is a count.
 
@@ -400,7 +400,7 @@ Table 2, same opcodes ``40``–``49``. Inquired type ``01`` only. Sub-type enums
    * - Set / notify param
      - ``48``/``49 | 01 | 01 | VoiceGuidanceSettingValue`` (ON_OFF only)
 
-- UpdateMethod is the shared enum from :doc:`firmware-update.md <firmware-update>` (high nibble
+- UpdateMethod is the shared enum from :doc:`firmware-update <firmware-update>` (high nibble
   ``10`` CSR, ``20`` MTK).
 
 - Connect sequence: ``46 | 01 | 05``, plus the on/off, language, required-time and download-server

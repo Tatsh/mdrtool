@@ -3,7 +3,7 @@
 Models and protocol families
 ============================
 
-Unverified against hardware; read from Sound Connect 13.4.0.
+Read from Sound Connect 13.4.0.
 
 **Short version:** the app has no model-to-protocol table. It picks the protocol from the RFCOMM
 service UUID the headphones advertise, then learns everything else (protocol version, model name,
@@ -39,7 +39,7 @@ Protocol families
 "Table set" and "protocol version" are the same split. Table set 1 parses only the v1 table-1 and
 table-2 commands; table set 2 parses only the v2 ones. Each table set still has two command tables:
 table 1 is sent as ``DATA_MDR`` and table 2 as ``DATA_MDR_NO2`` (see
-:doc:`transport.md <transport>`).
+:doc:`transport <transport>`).
 
 Firmware update path by family:
 
@@ -271,7 +271,7 @@ v2 (table set 2)
        ``SAFE_VOLUME_CONTROL`` and ``MAX_VOLUME_LEVEL_LIMIT``
 
 - **EnableDisable**: ``00`` = enabled, ``01`` = disabled, the inverted enum from
-  :doc:`transport.md <transport>`. Only those two values are accepted.
+  :doc:`transport <transport>`. Only those two values are accepted.
 
 - **priority**: the second byte of each pair is used only as an ascending sort key for the function
   list. The order changes no app behaviour; every feature check is a membership test.
@@ -313,7 +313,7 @@ Per-version fixups the app applies to replies:
    * - ``03000010``-``03000013``, ``03000018``, ``03001004``, ``03002000``
      - Marks the LE Audio environment as unsupported unless the phone is an Xperia QTI LEA phone (no
        compatibility-version check, see
-       :ref:`ble-and-other-transports.md <ble-and-other-transports-le-audio-specifics>`); that
+       :ref:`ble-and-other-transports <ble-and-other-transports-le-audio-specifics>`); that
        result gates LE Audio feature setup. Table set 1 always reports unsupported
 
 .. _models-v1-table-set-1:
@@ -341,7 +341,7 @@ v1 (table set 1)
    * - RET_SUPPORT_FUNCTION
      - ``07`` | ``00`` | count n (u8) | n × FunctionType (u8), **no priority byte**
 
-v1 table 2 has no CONNECT group (``reference/commands.json``). Table-2 features are announced in the
+v1 table 2 has no CONNECT group. Table-2 features are announced in the
 single table-1 list (e.g. ``38`` PAIRING_DEVICE_MANAGEMENT_CLASSIC_BT, ``39`` VOICE_GUIDANCE).
 
 Supported v1 protocol versions: ``1000``, ``2000``, ``3000``, ``4000``, ``4010``, ``5000``,
@@ -529,8 +529,8 @@ Models
 
 The app's strings name few models (WH-1000XM3/4/5/6, WF-1000XM3/4/5/6, WF-1000X, WF-SP700N, WF-H800,
 WH-H810, WH-H910N, WI-1000XM2, WI-SP600N, LinkBuds family). Device support otherwise comes from what
-the headphones report. ``assets/model_info_list_for_debug.json`` holds only debug cloud metadata
-(``model_id``, ``model_number``, colors, image URLs) for WF-1000XM4 and WF-C500; it has no protocol
+the headphones report. The debug cloud metadata holds only ``model_id``, ``model_number``, colors
+and image URLs for WF-1000XM4 and WF-C500; it has no protocol
 information. "How determined" is one of:
 
 - **code**: the app code ties the model to a table set or version.
@@ -540,11 +540,11 @@ information. "How determined" is one of:
 - **external**: a ``RET_PROTOCOL_INFO`` reply captured from real headphones by another project.
   Each captured version was checked against the app's accepted-version lists above. Sources:
   Gadgetbridge (GB) comments in ``SonyHeadphonesProtocol.java``;
-  `ncr/omarchy-headphones PROTOCOL.md <https://github.com/ncr/omarchy-headphones/blob/main/PROTOCOL.md>`__
+  `ncr/omarchy-headphones PROTOCOL <https://github.com/ncr/omarchy-headphones/blob/main/PROTOCOL.md>`__
   (ncr);
   `Omega-Destroyer/PairFree WH-1000XM4 report <https://github.com/Omega-Destroyer/PairFree/blob/main/data/sony/reports/WH-1000XM4_3.0.1.txt>`__
   and
-  `Omega-Destroyer/PairFree docs/sony/PROTOCOL.md <https://github.com/Omega-Destroyer/PairFree/blob/main/docs/sony/PROTOCOL.md>`__
+  `Omega-Destroyer/PairFree docs/sony/PROTOCOL <https://github.com/Omega-Destroyer/PairFree/blob/main/docs/sony/PROTOCOL.md>`__
   (PairFree).
 
 The protocol version is per firmware, not per model (WH-1000XM5 reports ``03000000`` on 1.1.3 and
@@ -650,7 +650,7 @@ firmware.
 In practice a client should check the advertised SDP UUIDs (``956C7B26…`` → v2, ``96CC203E…`` →
 v1), then send ``CONNECT_GET_PROTOCOL_INFO`` in that version's form and read the version. MDR over
 GATT (ATT MTU, ``WRITABLE_VALUE_LENGTH``, ``DETERMINE_MTU``, write queue) is documented in
-:ref:`ble-and-other-transports.md <ble-and-other-transports-ble-tandem-mdr-over-gatt>`.
+:ref:`ble-and-other-transports <ble-and-other-transports-ble-tandem-mdr-over-gatt>`.
 
 .. _models-hardware-verification:
 
@@ -658,7 +658,7 @@ Hardware verification
 ---------------------
 
 Per-device values no app code or published capture gives. Frames per
-:doc:`transport.md <transport>` (``3E | 0C | seq | len u32 BE | payload | sum | 3C``, sequence
+:doc:`transport <transport>` (``3E | 0C | seq | len u32 BE | payload | sum | 3C``, sequence
 ``00``).
 
 .. list-table::
@@ -684,7 +684,7 @@ Per-device values no app code or published capture gives. Frames per
        (``UNAVAILABLE_PROTOCOL_VERSION``)
    * - 3
      - Support-function list for the advertisement-bit study in
-       :ref:`ble-and-other-transports.md <ble-and-other-transports-hardware-verification>`
+       :ref:`ble-and-other-transports <ble-and-other-transports-hardware-verification>`
      - ``3E 0C 00 00 00 00 02 06 00 14 3C`` (table 1); v2 table 2:
        ``3E 0E 00 00 00 00 02 06 00 16 3C``
      - ``07 00 n`` + n pairs (v2) or n bytes (v1)

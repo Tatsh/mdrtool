@@ -3,7 +3,7 @@
 Adaptive Sound Control
 ======================
 
-Unverified against hardware; read from Sound Connect 13.4.0.
+Read from Sound Connect 13.4.0.
 
 Adaptive Sound Control (ASC) is **an app feature**. The phone works out what you are doing and
 where you are, then tells the headphones which NC/ASM (and optionally EQ and Speak-to-Chat) setting
@@ -231,7 +231,7 @@ The app sends:
 3. **ASC switched off**: ``74 | type | 01``. The app then re-reads EQ and Speak-to-Chat so its UI
    shows what the headphones now use:
 
-   - EQ: ``52 | t`` and ``56 | t`` for the device's EQ type (see :doc:`equalizer.md <equalizer>`).
+   - EQ: ``52 | t`` and ``56 | t`` for the device's EQ type (see :doc:`equalizer <equalizer>`).
 
    - Speak-to-Chat: ``F2 | 0C``, ``F6 | 0C``, ``FA | 0C`` (see :doc:`speak-to-chat.md
      <speak-to-chat>`).
@@ -503,7 +503,7 @@ Hardware verification
 ---------------------
 
 These depend only on headphone firmware. The app never reads or sends the bytes that would tell.
-Payloads go in a ``DATA_MDR`` frame (:ref:`transport.md <transport-frame>`).
+Payloads go in a ``DATA_MDR`` frame (:ref:`transport <transport-frame>`).
 
 .. list-table::
    :header-rows: 1

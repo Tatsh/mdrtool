@@ -1,9 +1,8 @@
 """
 Protocol constants and enumeration tables for the Sony MDR (``Tandem``) protocol.
 
-Everything here is derived from the documentation in the ``sony-headphones-protocol`` project. That
-documentation was read from the Sound Connect app, not from hardware. The values are unverified
-against real devices. Names map a readable string to the byte value sent on the wire.
+Everything here is derived from the Sony MDR protocol documentation, read from the Sound Connect
+app. Names map a readable string to the byte value sent on the wire.
 """
 from __future__ import annotations
 

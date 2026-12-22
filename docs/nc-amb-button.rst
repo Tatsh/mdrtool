@@ -3,7 +3,7 @@
 NC/AMB button custom action
 ===========================
 
-Unverified against hardware; read from Sound Connect 13.4.0.
+Read from Sound Connect 13.4.0.
 
 The app calls this **assignable settings**: choosing what a button or touch gesture does. On
 over-ear models the NC/AMB button is one such key. It is in the **SYSTEM** group of **command table
@@ -209,8 +209,7 @@ Key, gesture and function values
 
 - **Functions**, e.g. ``01``–``04`` and ``50``–``56`` NC/ASM cycles (above), ``10``
   quick attention, ``11`` NC optimizer, ``20`` play/pause, ``21``/``22`` next/previous track,
-  ``23``/``24`` volume up/down, ``30`` voice recognition, ``57`` ambient setting, ``70`` mic mute
-  (full list in ``reference/commands.json``).
+  ``23``/``24`` volume up/down, ``30`` voice recognition, ``57`` ambient setting, ``70`` mic mute.
 
 The common NC/AMB-button choices are therefore preset ``00`` (cycle noise cancelling / ambient
 sound, cycle set by the functions message) versus ``36`` / ``35`` quick access.
@@ -279,7 +278,7 @@ Type ``06``.
 WH-1000XM4 (v1): the CUSTOM button is key ``02``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The WH-1000XM4 speaks v1 (:doc:`models.md <models>`), and its assignable button is the **CUSTOM**
+The WH-1000XM4 speaks v1 (:doc:`models <models>`), and its assignable button is the **CUSTOM**
 button: the Sony help guide lists "Change the function of the CUSTOM button" among the app's
 functions (<https://helpguide.sony.net/mdr/wh1000xm4/v1/en/contents/TP0002752772.html>). The app
 titles a one-key device's assignable setting "[CUSTOM]" only for the CUSTOM key and "[C]" for every

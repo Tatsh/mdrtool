@@ -3,12 +3,12 @@
 SYSTEM, GENERAL_SETTING and ALERT groups
 ========================================
 
-Unverified against hardware; read from Sound Connect 13.4.0. Framing and tables:
-:doc:`transport.md <transport>`.
+Read from Sound Connect 13.4.0. Framing and tables:
+:doc:`transport <transport>`.
 
 Covered here: every SYSTEM inquired type in v1 table 1, v2 table 1 and v2 table 2 **except** speak
-to chat (:doc:`speak-to-chat.md <speak-to-chat>`), assignable settings / NC-AMB button
-(:doc:`nc-amb-button.md <nc-amb-button>`) and reset (:doc:`reset-settings.md <reset-settings>`);
+to chat (:doc:`speak-to-chat <speak-to-chat>`), assignable settings / NC-AMB button
+(:doc:`nc-amb-button <nc-amb-button>`) and reset (:doc:`reset-settings <reset-settings>`);
 plus the GENERAL_SETTING and ALERT groups.
 
 .. _system-settings-conventions:
@@ -268,7 +268,7 @@ v1 table 1 (``DATA_MDR`` ``0x0C``)
      - see nc-amb-button.md
 
 v2 auto power off is not in SYSTEM; it is POWER types ``04``/``05``, see
-:doc:`power-and-common.md <power-and-common>`.
+:doc:`power-and-common <power-and-common>`.
 
 .. _system-settings-v2-table-1-system:
 
@@ -741,7 +741,7 @@ Control" (``AVC_Title``) is ``04`` or v2 table 1 ``0A``. Which devices report ``
 - numOfFeature is the count of feature flags that follow (3 here). The app never reads it;
   only payload length ≥ numOfFeature + 3 is required. The name matches the firmware-update
   capability block ``numOfFeature | resumable | trueWireless | supportBackgroundTransfer``
-  (see :doc:`firmware-update.md <firmware-update>`).
+  (see :doc:`firmware-update <firmware-update>`).
 
 - Strings are length-prefixed UTF-8 (≤ 128 read). Accepted ranges: required time 1..128,
   thresholds ≤ 100, N ≥ 1, every L ≥ 1.
@@ -799,7 +799,7 @@ Supporter", the number of fitting supporters ("the silicone parts jutting out
 like prongs", strings.xml ``WS_Msg2_TalkBack``, ``STRING_COMMON_FittingSupporters``). The count is
 not used; the app instead decides "no fitting supporter" from the device ID, rewriting support
 function WEARING_POSITION to WEARING_POSITION_WITHOUT_FITTING_SUPPORTER for ``03003002`` and
-``03003033`` (see :doc:`models.md <models>`).
+``03003033`` (see :doc:`models <models>`).
 
 .. _system-settings-08-wearingpositionjudgmentbysensor:
 
@@ -1071,7 +1071,7 @@ GET_CAP / GET_STATUS / GET_PARAM are ``F0``/``F2``/``F6 | type``. For types othe
   60 min, ``03`` 180 min, ``10`` POWER_OFF_WHEN_REMOVED_FROM_EARS, ``11`` POWER_OFF_DISABLE. (v2's
   POWER-group element adds ``04`` 15 min.)
 
-- Power saving and auto power off are also tabled in :doc:`power-and-common.md <power-and-common>`.
+- Power saving and auto power off are also tabled in :doc:`power-and-common <power-and-common>`.
 
 .. _system-settings-v1-vs-v2-summary:
 
@@ -1568,7 +1568,7 @@ vibration pattern ``00`` NO_USE, ``01`` ONE_PATTERN_ONLY.
 Examples
 --------
 
-Frames with seq 0 (``sony_mdr.encode``):
+Frames with seq 0:
 
 .. list-table::
    :header-rows: 1
@@ -1594,8 +1594,8 @@ Frames with seq 0 (``sony_mdr.encode``):
 Hardware verification
 ---------------------
 
-Only firmware behaviour is left. Frames are seq 0, built with ``sony_mdr.encode`` (framing in
-:doc:`transport.md <transport>`).
+Only firmware behaviour is left. Frames are seq 0 (framing in
+:doc:`transport <transport>`).
 
 .. list-table::
    :header-rows: 1

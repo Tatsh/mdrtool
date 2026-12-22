@@ -30,7 +30,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   stand in for the device read.
 - Firmware flashing behind `--force` over three stacks: Tandem FOTA, CSR GAIA, and Airoha RACE. The
   update command flashes a local `.bin`, or downloads the firmware identified in the decrypted
-  `info.xml` when no file is provided. The transfer sequences are unverified against hardware.
+  `info.xml` when no file is provided.
 - Selection of the update notice for the current POSIX locale.
 
 ## [0.0.1] - 2026-00-00

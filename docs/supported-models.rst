@@ -4,12 +4,12 @@ Supported models
 ================
 
 Every product Sony lists as compatible with **Sony | Sound Connect** 13.4.0, with its protocol
-generation, transports, firmware-update path and the evidence for each value. Unverified against
-hardware by this project; hardware captures cited below were made by other projects.
+generation, transports, firmware-update path and the evidence for each value. Hardware captures
+cited below were made by other projects.
 
 **Short version.** The app carries no product list: Sony's compatible-models page names 56
 products, and the app learns everything else from the device (``CONNECT_*``,
-:doc:`models.md <models>`). Every product on the list speaks MDR, the only device protocol the app
+:doc:`models <models>`). Every product on the list speaks MDR, the only device protocol the app
 sends (``DATA_MDR``, ``DATA_MDR_NO2``, ``LARGE_DATA_MDR``), over RFCOMM or, when paired as LE Audio,
 over GATT (INZONE Buds has no classic audio profile). Speakers
 use the same v2 tables as headphones plus table-2 ``PARTY`` and the speaker ``SYSTEM`` types.
@@ -51,7 +51,7 @@ Sources
        replies
      - external-hardware
    * - ncr
-     - `ncr/omarchy-headphones PROTOCOL.md <https://github.com/ncr/omarchy-headphones/blob/a342576091b6c62deb84c007ad58bae988bbf7c5/PROTOCOL.md>`__
+     - `ncr/omarchy-headphones PROTOCOL <https://github.com/ncr/omarchy-headphones/blob/a342576091b6c62deb84c007ad58bae988bbf7c5/PROTOCOL.md>`__
        at ``a342576``
      - external-hardware
    * - SHC
@@ -62,7 +62,7 @@ Sources
      - the app's bundled data (13.4.0)
      - code / resource
 
-Model images and names come from the cloud (``model_info_list_for_debug.json``).
+Model images and names come from the cloud.
 
 .. _supported-models-product-table:
 
@@ -70,11 +70,11 @@ Product table
 -------------
 
 Columns: **Gen** = table set / protocol generation (v1 = RFCOMM ``96CC203E-…``, 4-byte
-``RET_PROTOCOL_INFO``; v2 = RFCOMM ``956C7B26-…``, 8-byte reply, :doc:`models.md <models>`).
+``RET_PROTOCOL_INFO``; v2 = RFCOMM ``956C7B26-…``, 8-byte reply, :doc:`models <models>`).
 **Version** = captured ``RET_PROTOCOL_INFO`` version (firmware in brackets). **Transports**: RFCOMM
 = MDR over classic SPP; GATT = MDR over BLE (``5b833e20-…``), taken when the device is paired as LE
 Audio or, on Xperia QTI LE Audio phones, when it carries the ``443cce33-…`` SDP marker
-(:ref:`ble-and-other-transports.md <ble-and-other-transports-when-the-app-uses-gatt-instead-of-rfcomm>`);
+(:ref:`ble-and-other-transports <ble-and-other-transports-when-the-app-uses-gatt-instead-of-rfcomm>`);
 BLE (``LE_…``) = the device has a BLE side under that name, used by Auto Play / Sound AR; LE Audio
 = LC3 audio, managed through the ``LEA``/``AUDIO`` types. A row
 without "LE Audio" is a product whose Sony guide names only classic codecs
@@ -82,7 +82,7 @@ without "LE Audio" is a product whose Sony guide names only classic codecs
 "GATT" has its GATT availability in HV-5. **FW** = update library: v2 picks it from the
 support-function list (``32``/``34``/``35``/``36`` or MTK voice guidance → MTK, ``30`` → Tandem,
 ``38`` → Music Center app); v1 uses CSR below protocol ``4000``, else the module in ``UPDT``
-``UPDATE_METHOD`` (:doc:`firmware-update.md <firmware-update>`). **Ev** = evidence: C
+``UPDATE_METHOD`` (:doc:`firmware-update <firmware-update>`). **Ev** = evidence: C
 code, R resource, X external-hardware, S Sony docs. ``HV-n`` = row n of
 :ref:`Hardware verification <supported-models-hardware-verification>`.
 
@@ -732,7 +732,7 @@ identify products, and what each one controls.
    * - MODEL_NAME fix-up
      - protocol version / name
      - WH-1000XM6
-     - MODEL_NAME fix-ups (:doc:`models.md <models>`)
+     - MODEL_NAME fix-ups (:doc:`models <models>`)
    * - firmware-server request IDs
      - model name
      - WF-1000XM4, LinkBuds, LinkBuds S
@@ -747,7 +747,7 @@ identify products, and what each one controls.
        (``20``–``29``), MDR (``30`` TEST, ``31`` WH, ``32`` WF, ``33`` WI, ``34`` WF_G, ``35``
        WH_G), DMP (``40``–``41``), TV (``50``–``51``)
      - advertisement category
-       (:ref:`ble-and-other-transports.md <ble-and-other-transports-sony-advertisements>`)
+       (:ref:`ble-and-other-transports <ble-and-other-transports-sony-advertisements>`)
 
 Model codes were recovered by hashing ``[A-Z]{2}[0-9]{4}``; pet names by hashing the US/UK names
 (plain, upper/lower case, ``LE_``, ``"Sony "`` prefixes, without hyphens or spaces).
@@ -816,7 +816,7 @@ by ID or by name and resolves both to the same Auto Play profile:
      - ``01`` PAS_SRS
      - LinkBuds Speaker
 
-Debug asset ``model_info_list_for_debug.json`` agrees with the scheme: WF-1000XM4 =
+The debug cloud metadata agrees with the scheme: WF-1000XM4 =
 ``model_id 0x32``, ``model_number 0x03``; WF-C500 = ``0x32``, ``0x4``.
 
 Each profile defines a button-tap pair and minimum service versions per Auto Play music service.
@@ -845,7 +845,7 @@ LE Audio model gates
      - trial dialog before switching to an LE Audio connection mode
    * - Old-LEA versions
      - versions ``03000010``–``03000013``, ``03000018``, ``03001004``, ``03002000`` (see
-       :doc:`models.md <models>`)
+       :doc:`models <models>`)
      - LE Audio environment checks
    * - Speak-to-chat tips
      - WH-1000XM4 or WH-1000XM5
@@ -880,16 +880,16 @@ Speakers and neck speakers
        (`TP1001870462 <https://helpguide.sony.net/speaker/7866/v1/en/contents/TP1001870462.html>`__)
      - UPDT; VOICE_GUIDANCE; AUDIO ``00``; POWER T1/T2; PERI; COMMON ``02``, ``06`` special mode;
        EQEBB; PLAY; PARTY ``00``/``03``
-     - :doc:`firmware-update.md <firmware-update>`, :doc:`voice-guidance.md <voice-guidance>`,
-       :doc:`playback-and-audio.md <playback-and-audio>`,
-       :doc:`power-and-common.md <power-and-common>`, :doc:`multipoint.md <multipoint>`,
-       :doc:`equalizer.md <equalizer>`, :doc:`other-groups.md <other-groups>`
+     - :doc:`firmware-update <firmware-update>`, :doc:`voice-guidance <voice-guidance>`,
+       :doc:`playback-and-audio <playback-and-audio>`,
+       :doc:`power-and-common <power-and-common>`, :doc:`multipoint <multipoint>`,
+       :doc:`equalizer <equalizer>`, :doc:`other-groups <other-groups>`
    * - ULT FIELD 5
      - Sound Connect
      - ULT FIELD 3 list + Lighting, BT / AUDIO IN switching, Party (DJ Control / Party Light)
        (`TP1001870521 <https://helpguide.sony.net/speaker/7859/v1/en/contents/TP1001870521.html>`__)
      - \+ SYSTEM T2 ``0E`` lighting, ``0C`` function change, PARTY ``01`` illumination
-     - :doc:`system-settings.md <system-settings>`, :doc:`other-groups.md <other-groups>`
+     - :doc:`system-settings <system-settings>`, :doc:`other-groups <other-groups>`
    * - ULT TOWER 9
      - Sound Connect
      - ULT FIELD 5 list + touch-panel backlight auto-off, BT / OPTICAL IN / AUDIO IN / USB
@@ -899,9 +899,9 @@ Speakers and neck speakers
        `TP1001834195 <https://helpguide.sony.net/speaker/7864/v1/en/contents/TP1001834195.html>`__)
      - \+ POWER T1 ``0F`` backlight, OPT ``31`` TV sound booster, PARTY ``02``/``04``/``05``
        karaoke, SYSTEM T2 ``0D`` USB browser
-     - :doc:`power-and-common.md <power-and-common>`,
-       :doc:`playback-and-audio.md <playback-and-audio>`, :doc:`other-groups.md <other-groups>`,
-       :doc:`system-settings.md <system-settings>`
+     - :doc:`power-and-common <power-and-common>`,
+       :doc:`playback-and-audio <playback-and-audio>`, :doc:`other-groups <other-groups>`,
+       :doc:`system-settings <system-settings>`
    * - ULT TOWER 9AC
      - Sound Connect
      - ULT TOWER 9 list without Battery Care / STAMINA
@@ -920,8 +920,8 @@ Speakers and neck speakers
        (`TP1001670468 <https://helpguide.sony.net/speaker/7863/v1/en/contents/TP1001670468.html>`__)
      - \+ SYSTEM T2 ``09`` link auto switch for speaker, AUDIO ``01``/``0B`` DSEE, SAR_AUTO_PLAY,
        SYSTEM T1 ``0D`` quick access
-     - :doc:`system-settings.md <system-settings>`,
-       :doc:`playback-and-audio.md <playback-and-audio>`, :doc:`other-groups.md <other-groups>`
+     - :doc:`system-settings <system-settings>`,
+       :doc:`playback-and-audio <playback-and-audio>`, :doc:`other-groups <other-groups>`
    * - ULT FIELD 1
      - Music Center ("compatible with Sound Connect since April 2025" after a Music Center update,
        `index <https://helpguide.sony.net/speaker/7862/v1/en/index.html>`__)
@@ -958,7 +958,7 @@ Speakers and neck speakers
        (`TP1001326156 <https://helpguide.sony.net/ht/7861/v1/en/contents/TP1001326156.html>`__)
      - EQEBB, AUDIO, PLAY, UPDT, POWER, PERI (disable reason ``01`` SPEAKER_ADD_IN_USE),
        VOICE_GUIDANCE, SYSTEM ``09`` reset
-     - :doc:`multipoint.md <multipoint>` and as above
+     - :doc:`multipoint <multipoint>` and as above
    * - SRS-NS7
      - Headphones Connect
      - EQ, 360 Reality Audio, codec, playback, update, auto power off, initialise
@@ -971,7 +971,7 @@ Fiestable; the MDR column maps those features to the v2 type that carries the sa
 Connect, and HV-1/HV-3 read which ones the speaker announces. Motion Control and Voice Control
 (Fiestable) have no MDR type in Sound Connect 13.4.0. 360 Reality Audio setup in the app is the
 ``earcapture`` ear-photo upload, which is not Bluetooth
-(:ref:`ble-and-other-transports.md <ble-and-other-transports-everything-else>`). No speaker or
+(:ref:`ble-and-other-transports <ble-and-other-transports-everything-else>`). No speaker or
 neck-speaker guide mentions LE Audio or Auracast.
 
 .. _supported-models-le-audio-and-codecs-headphones:
@@ -1062,7 +1062,7 @@ Feature coverage by category
 Which command groups and inquired types each category uses, from captured support-function lists
 (PF, GB, ncr) and from category-specific names in the code (``TWS_*`` = true-wireless earbuds,
 ``HBS_*`` = headband/neckband, ``PAS_*`` = personal audio system = speakers, ``*_FOR_SPEAKER``).
-The device's support-function list decides the inquired type (:doc:`models.md <models>`); "Doc" is
+The device's support-function list decides the inquired type (:doc:`models <models>`); "Doc" is
 where each is laid out.
 
 .. _supported-models-v2-groups:
@@ -1087,121 +1087,121 @@ list.
      - all
      - all
      - —
-     - :doc:`models.md <models>`, U1
+     - :doc:`models <models>`, U1
    * - COMMON (1): concierge, connection status, codec, upscaling, BLE setup, connection time,
        special mode, phone info
      - ``10``–``17``, ``19``
      - ``10`` ``12`` ``14`` ``18`` ``1B``
      - STEREO_PAIR, PARTY_CONNECT, PARTY_CHAIN\_*, AURACAST\_* (speakers); USB_DONGLE (gaming)
-     - :doc:`power-and-common.md <power-and-common>`
+     - :doc:`power-and-common <power-and-common>`
    * - POWER (1): battery, L/R, case, power off, keep alive, auto power off, stamina, caring
        charge, BT standby, battery safe mode
      - ``21`` (C500), ``23``, ``25``, ``27``, ``29``, ``2A``
      - ``20`` ``23`` ``27`` ``2C`` ``2D`` ``2E``
      - ``01`` LIGHTING_MODE (speakers)
-     - :doc:`power-and-common.md <power-and-common>`
+     - :doc:`power-and-common <power-and-common>`
    * - POWER (2): auto standby, caring charge, USB submersion, USB overheat
      - —
      - ``20``
      - ``01`` MONITOR_DURING_CASE_IN (earbuds)
-     - :doc:`power-and-common.md <power-and-common>`
+     - :doc:`power-and-common <power-and-common>`
    * - UPDT (1)
      - ``32`` (C500), ``34`` (XM5)
      - ``36``
      - ``00`` SINGLE_SPEAKER, ``01`` TWS
-     - :doc:`firmware-update.md <firmware-update>`
+     - :doc:`firmware-update <firmware-update>`
    * - LEA (1, 2)
      - ``40`` ``42`` ``44``; LE Audio session adds ``47``–``4C`` ``4E`` ``4F`` (XM5); T2 ``60``
        ``61`` ``63``, ``6F`` (LE)
      - —
      - ``40`` TWS\_…, ``41`` HBS\_… (headband/neckband), T2 ``64`` PAS\_… (speakers)
-     - :doc:`other-groups.md <other-groups>`
+     - :doc:`other-groups <other-groups>`
    * - EQEBB (1): preset EQ, EBB, ULT, sound effect, custom EQ
      - ``50``
      - ``54`` ``55``
      - ``53``/``5C`` ULT mode, ``58`` ULT effect assign (ULT line)
-     - :doc:`equalizer.md <equalizer>`
+     - :doc:`equalizer <equalizer>`
    * - NCASM (1)
      - ``6B`` (XM5)
      - —
      - —
-     - :doc:`adaptive-sound-control.md <adaptive-sound-control>`
+     - :doc:`adaptive-sound-control <adaptive-sound-control>`
    * - SENSE (1): adaptive control, heart rate
      - ``70`` (XM5)
      - —
      - ``00`` TWS_CANAL_L (earbuds)
-     - :doc:`adaptive-sound-control.md <adaptive-sound-control>`
+     - :doc:`adaptive-sound-control <adaptive-sound-control>`
    * - OPT (1): NC optimizer, sound field, TV sound booster
      - —
      - ``83``
      - ``84`` TV_SOUND_BOOSTER, STEREO_PAIR / PARTY_CONNECT (speakers)
-     - :doc:`playback-and-audio.md <playback-and-audio>`
+     - :doc:`playback-and-audio <playback-and-audio>`
    * - ALERT (1)
      - ``90`` ``92`` ``93`` ``94``
      - ``90``
      - alerts ``81`` TV_SOUND_BOOSTER_SETTING_OFF, ``83``/``85`` stamina without lighting
        (speakers)
-     - :doc:`system-settings.md <system-settings>`
+     - :doc:`system-settings <system-settings>`
    * - PLAY (1)
      - ``A1`` (C500), ``A1``/``A2`` (XM5)
      - ``A1`` (3), ``A4`` (5)
      - ``A4`` with FUNCTION_CHANGE (input-switching speakers)
-     - :doc:`playback-and-audio.md <playback-and-audio>`
+     - :doc:`playback-and-audio <playback-and-audio>`
    * - SAR_AUTO_PLAY (1)
      - ``B0`` ``B2`` ``B6``–``B8`` (XM5)
      - —
      - Auto Play profiles (earbuds/headphones, LinkBuds Speaker)
-     - :doc:`other-groups.md <other-groups>`
+     - :doc:`other-groups <other-groups>`
    * - LOG (1)
      - ``C1`` ``C2``
      - ``C1``
      - —
-     - :doc:`other-groups.md <other-groups>`
+     - :doc:`other-groups <other-groups>`
    * - GENERAL_SETTING (1)
      - ``D1`` ``D2`` (XM5)
      - —
      - —
-     - :doc:`system-settings.md <system-settings>`
+     - :doc:`system-settings <system-settings>`
    * - AUDIO (1): connection mode, upscaling, BGM, upmix, classic/LE
      - ``E1`` ``E2`` (C500), ``E2`` ``E7`` (XM5)
      - ``E1``
      - —
-     - :doc:`playback-and-audio.md <playback-and-audio>`
+     - :doc:`playback-and-audio <playback-and-audio>`
    * - SYSTEM (1)
      - ``F1`` ``F3``–``F6`` ``F9`` ``FC`` ``FD`` ``FF`` (XM5)
      - —
      - —
-     - :doc:`system-settings.md <system-settings>`, :doc:`speak-to-chat.md <speak-to-chat>`,
-       :doc:`nc-amb-button.md <nc-amb-button>`, :doc:`reset-settings.md <reset-settings>`
+     - :doc:`system-settings <system-settings>`, :doc:`speak-to-chat <speak-to-chat>`,
+       :doc:`nc-amb-button <nc-amb-button>`, :doc:`reset-settings <reset-settings>`
    * - PERI (2)
      - ``31`` ``32`` (XM5)
      - ``31`` ``32``
      - SPEAKER_ADD / STEREO_PAIR / PARTY\_* / AURACAST\_* (speakers)
-     - :doc:`multipoint.md <multipoint>`
+     - :doc:`multipoint <multipoint>`
    * - VOICE_GUIDANCE (2)
      - ``41`` (C500), ``42`` (XM5)
      - ``43`` ``46`` ``47`` ``48``
      - ``48`` ULT beep (ULT line)
-     - :doc:`voice-guidance.md <voice-guidance>`
+     - :doc:`voice-guidance <voice-guidance>`
    * - SAFE_LISTENING (2)
      - ``53`` ``54`` (XM5)
      - —
      - ``50``/``52`` HBS, ``51``/``53`` TWS
-     - :doc:`other-groups.md <other-groups>`
+     - :doc:`other-groups <other-groups>`
    * - PARTY (2): DJ, illumination, karaoke, live karaoke, Auracast receiver
      - —
      - ``70`` (3, 5), ``71`` (5)
      - DJ / illumination / karaoke (``70``–``75``): speakers; Auracast receiver (``76``, ``77``):
        products Sony documents as Auracast receivers (WH-1000XM6, 1000X THE COLLEXION, HG);
        DURING_PARTY_CHAIN / DURING_STEREO_PAIR (speakers)
-     - :ref:`other-groups.md <other-groups-party-v2-table-2-speakers>`
+     - :ref:`other-groups <other-groups-party-v2-table-2-speakers>`
    * - SYSTEM (2): wearing, tap, quick access, auto volume, Sony VA, link auto switch, mic,
        function change, USB browser, lighting
      - ``F1`` ``F2`` ``F8`` (XM5)
      - ``FA`` ``FC`` (5)
      - ``F7`` LINK_AUTO_SWITCH_FOR_SPEAKER, ``FB`` USB_BROWSER, ``FE`` LIGHTING_DEFAULT_COLOR
        (speakers); ``F8`` …_FOR_HEADSETS; ``F9`` mic on/off (gaming key type)
-     - :doc:`system-settings.md <system-settings>`
+     - :doc:`system-settings <system-settings>`
 
 .. _supported-models-v1-groups-wh-1000xm234-wf-1000xxm3-wf-sp700nsp800n-wf-h800-wi-sp600n:
 
@@ -1217,41 +1217,41 @@ v1 groups (WH-1000XM2/3/4, WF-1000X/XM3, WF-SP700N/SP800N, WF-H800, WI-SP600N)
    * - CONNECT, COMMON (battery ``11``/``15``/``18``, codec ``13``, upscaling ``12``, keep alive
        ``23``, power off ``21``)
      - all
-     - :doc:`models.md <models>`, :doc:`power-and-common.md <power-and-common>`
+     - :doc:`models <models>`, :doc:`power-and-common <power-and-common>`
    * - VPT, SOUND_POSITION (``41``, ``42``)
      - WH-1000XM2/3, WI-SP600N (GB)
-     - :doc:`playback-and-audio.md <playback-and-audio>`
+     - :doc:`playback-and-audio <playback-and-audio>`
    * - EQEBB (``51``–``53``)
      - all GB v1 models
-     - :doc:`equalizer.md <equalizer>`
+     - :doc:`equalizer <equalizer>`
    * - NCASM, SENSE (``61``–``63``, ``71``)
      - WH-1000XM4 ``62``, ``71`` (PF); GB ambient sound control on WH-1000XM2/3, WF-1000XM3,
        WF-SP800N, WI-SP600N
-     - :doc:`adaptive-sound-control.md <adaptive-sound-control>`
+     - :doc:`adaptive-sound-control <adaptive-sound-control>`
    * - OPT (``81``)
      - WH-1000XM2/3/4 (GB)
-     - :doc:`playback-and-audio.md <playback-and-audio>`
+     - :doc:`playback-and-audio <playback-and-audio>`
    * - ALERT, PLAY, SPORTS (``92``, ``A1``, ``B1``)
      - WH-1000XM4 ``A1`` (PF); ``92``, ``B1`` in no capture (HV-3)
-     - :doc:`system-settings.md <system-settings>`,
-       :doc:`playback-and-audio.md <playback-and-audio>`
+     - :doc:`system-settings <system-settings>`,
+       :doc:`playback-and-audio <playback-and-audio>`
    * - LOG, GENERAL_SETTING, AUDIO, SYSTEM (``C1``, ``D1``–``D3``, ``E1``/``E2``, ``F1``–``F6``)
      - WH-1000XM4 list: ``C1 D1 D2 E1 E2 F3 F4 F5 F6`` (PF)
-     - :doc:`other-groups.md <other-groups>`, :doc:`system-settings.md <system-settings>`,
-       :doc:`playback-and-audio.md <playback-and-audio>`
+     - :doc:`other-groups <other-groups>`, :doc:`system-settings <system-settings>`,
+       :doc:`playback-and-audio <playback-and-audio>`
    * - UPDT (``30``)
      - WH-1000XM4 (PF); WF-1000X, WF-SP700N (CSR, code)
-     - :doc:`firmware-update.md <firmware-update>`
+     - :doc:`firmware-update <firmware-update>`
    * - PERIPHERAL, VOICE_GUIDANCE (table 2; functions ``38``, ``39``)
      - WH-1000XM4 (PF ``38``, ``39``)
-     - :doc:`multipoint.md <multipoint>`, :doc:`voice-guidance.md <voice-guidance>`
+     - :doc:`multipoint <multipoint>`, :doc:`voice-guidance <voice-guidance>`
 
 .. _supported-models-not-covered-elsewhere:
 
 Not covered elsewhere
 ~~~~~~~~~~~~~~~~~~~~~
 
-Every v1/v2 opcode is indexed in :doc:`opcodes.md <opcodes>`, and every inquired type above has a
+Every v1/v2 opcode is indexed in :doc:`opcodes <opcodes>`, and every inquired type above has a
 layout in the listed document. What the listed products use and no other document covers is in
 :ref:`Uncovered features <supported-models-uncovered-features>`: U1 device-info types ``02``/``04``
 (all products), U2 presence-only functions ``15`` and table-2 ``21`` (speakers report ``15``), U3
@@ -1271,7 +1271,7 @@ behaviour for. Layouts: ``field (size)``, big-endian, values hex.
 U1. Device info: firmware version and instruction guide (all products)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-``CONNECT_GET_DEVICE_INFO`` types ``02`` and ``04``; :doc:`models.md <models>` gives only ``01``
+``CONNECT_GET_DEVICE_INFO`` types ``02`` and ``04``; :doc:`models <models>` gives only ``01``
 and ``03``.
 
 .. list-table::
@@ -1378,7 +1378,7 @@ U2. Support functions with no message (presence flags)
    * - ``1B`` DISPLAY_FW_VERSION, ``18`` DEVICE_SPECIAL_MODE, ``14`` BLE_SETUP, ``10``
        CONCIERGE_DATA
      - 1
-     - carry messages; see :doc:`power-and-common.md <power-and-common>`
+     - carry messages; see :doc:`power-and-common <power-and-common>`
      - —
 
 ULT FIELD 3 and 5 list ``15``; WF-1000XM5 lists ``15``; no capture lists ``21``.
@@ -1388,7 +1388,7 @@ ULT FIELD 3 and 5 list ``15``; WF-1000XM5 lists ``15``; no capture lists ``21``.
 U3. Speaker support-function sets (captured)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-:doc:`models.md <models>` lists the bytes; these are the sets real speakers report (PF), with the
+:doc:`models <models>` lists the bytes; these are the sets real speakers report (PF), with the
 document for each:
 
 .. list-table::
@@ -1403,7 +1403,7 @@ document for each:
      - ``10`` ``12`` ``14`` ``18`` ``20`` ``23`` ``27``
      - yes
      - yes
-     - :doc:`power-and-common.md <power-and-common>`
+     - :doc:`power-and-common <power-and-common>`
    * - 1
      - ``15``
      - yes
@@ -1413,67 +1413,67 @@ document for each:
      - ``1B`` DISPLAY_FW_VERSION
      -
      - yes
-     - :doc:`power-and-common.md <power-and-common>`
+     - :doc:`power-and-common <power-and-common>`
    * - 1
      - ``2C`` CARING_CHARGE, ``2D`` BT_STANDBY, ``2E`` STAMINA
      - yes
      - yes
-     - :doc:`power-and-common.md <power-and-common>`
+     - :doc:`power-and-common <power-and-common>`
    * - 1
      - ``36`` FW_UPDATE_MTK_TRANSFER_WITH_AC_CONNECTION_CHECK
      - yes
      - yes
-     - :doc:`firmware-update.md <firmware-update>` (topology ``00`` SINGLE_SPEAKER)
+     - :doc:`firmware-update <firmware-update>` (topology ``00`` SINGLE_SPEAKER)
    * - 1
      - ``54`` SOUND_EFFECT, ``55`` CUSTOM_EQ
      - yes
      - yes
-     - :doc:`equalizer.md <equalizer>`
+     - :doc:`equalizer <equalizer>`
    * - 1
      - ``83`` SOUND_FIELD_OPTIMIZATION
      - yes
      - yes
-     - :doc:`playback-and-audio.md <playback-and-audio>`
+     - :doc:`playback-and-audio <playback-and-audio>`
    * - 1
      - ``90`` FIXED_MESSAGE
      - yes
      - yes
-     - :doc:`system-settings.md <system-settings>`
+     - :doc:`system-settings <system-settings>`
    * - 1
      - ``A1`` (FIELD 3) / ``A4`` (FIELD 5) playback controller
      - yes
      - yes
-     - :doc:`playback-and-audio.md <playback-and-audio>`
+     - :doc:`playback-and-audio <playback-and-audio>`
    * - 1
      - ``C1`` ACTION_LOG_NOTIFIER
      - yes
      - yes
-     - :doc:`other-groups.md <other-groups>`
+     - :doc:`other-groups <other-groups>`
    * - 1
      - ``E1`` CONNECTION_MODE
      - yes
      - yes
-     - :doc:`playback-and-audio.md <playback-and-audio>`
+     - :doc:`playback-and-audio <playback-and-audio>`
    * - 2
      - ``20`` AUTO_STANDBY
      - yes
      - yes
-     - :doc:`power-and-common.md <power-and-common>`
+     - :doc:`power-and-common <power-and-common>`
    * - 2
      - ``31`` SOURCE_SWITCH_CONTROL, ``32`` device list with CoD
      - yes
      - yes
-     - :doc:`multipoint.md <multipoint>`
+     - :doc:`multipoint <multipoint>`
    * - 2
      - ``43``, ``46``, ``47``, ``48`` voice guidance
      - yes
      - yes
-     - :doc:`voice-guidance.md <voice-guidance>`
+     - :doc:`voice-guidance <voice-guidance>`
    * - 2
      - ``70`` DJ_CONTROL
      - yes
      - yes
-     - :ref:`other-groups.md <other-groups-party-v2-table-2-speakers>`
+     - :ref:`other-groups <other-groups-party-v2-table-2-speakers>`
    * - 2
      - ``71`` ILLUMINATION
      -
@@ -1483,7 +1483,7 @@ document for each:
      - ``FA`` FUNCTION_CHANGE, ``FC`` LIGHTING_MODE
      -
      - yes
-     - :doc:`system-settings.md <system-settings>`
+     - :doc:`system-settings <system-settings>`
 
 Raw replies (PF): ULT FIELD 5 table 1
 ``07 00 14 10 ff 12 ff 14 ff 15 ff 18 ff 1b ff 20 ff 23 ff 27 ff 2c 3a 2d 3d 2e 3e 36 49 54 15 55 16 83 1c 90 ff a4 10 c1 ff e1 1d``,
@@ -1496,7 +1496,7 @@ U4. Gaming assignable values (INZONE)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Key-assignment values only gaming models use; the layouts are in
-:doc:`nc-amb-button.md <nc-amb-button>` (``reference/commands.json``):
+:doc:`nc-amb-button <nc-amb-button>`:
 
 .. list-table::
    :header-rows: 1
@@ -1527,7 +1527,7 @@ Key-assignment values only gaming models use; the layouts are in
      - AMBIENT_SOUND_CONTROL_MIC
 
 Mic on/off by operation is ``SYSTEM`` table-2 type ``0B``
-(:doc:`system-settings.md <system-settings>`).
+(:doc:`system-settings <system-settings>`).
 
 .. _supported-models-u5-model-identification-logic:
 
@@ -1561,7 +1561,7 @@ Non-MDR tables
        characteristics (HDMI/ARC, TV power, ACS)
      - none
      - not handled; ``SSH_*`` characteristics are unused
-       (:doc:`ble-and-other-transports.md <ble-and-other-transports>`)
+       (:doc:`ble-and-other-transports <ble-and-other-transports>`)
    * - ``ICD`` (``09``, ``19``)
      - IC recorders (name only)
      - none
@@ -1592,8 +1592,8 @@ No product on US/UK sends these to Sound Connect: the app sends only ``DATA_MDR`
 ``DATA_MDR_NO2``, ``LARGE_DATA_MDR`` and ACKs, and the speakers on
 the list are driven through MDR (PF ULT FIELD 3/5: table set 2 over ``956C7B26``). The app gives no
 further product link for these tables: it only ACKs and drops their frames
-(:doc:`models.md <models>`,
-:ref:`ble-and-other-transports.md <ble-and-other-transports-other-mdr-data-types>`). Sony requires
+(:doc:`models <models>`,
+:ref:`ble-and-other-transports <ble-and-other-transports-other-mdr-data-types>`). Sony requires
 ULT FIELD 1, ULT FIELD 7 and ULT TOWER 10 to be updated through Music Center before Sound Connect
 works with them (HG index pages,
 :ref:`Help-guide facts <supported-models-speakers-and-neck-speakers>`); the protocol Music Center
@@ -1604,7 +1604,7 @@ itself speaks to their old firmware is outside Sound Connect.
 Hardware verification
 ---------------------
 
-Cells no code, capture or Sony document fixes. Frames per :doc:`transport.md <transport>`, sequence
+Cells no code, capture or Sony document fixes. Frames per :doc:`transport <transport>`, sequence
 ``00``; send each on the MDR RFCOMM channel after an SDP lookup.
 
 - **HV-1 (Gen)**, rows 8–9, 23, 30, 32–43, 47, 49–50, 53, 56. Send: SDP browse
@@ -1631,7 +1631,7 @@ Cells no code, capture or Sony document fixes. Frames per :doc:`transport.md <tr
   name on 19). Send: the two v2 ``GET_SUPPORT_FUNCTION`` frames above. Read: table 1 ``40`` (TWS),
   ``41`` (HBS) or table 2 ``64`` (PAS speaker) = A2DP + LE Audio unicast/broadcast with CTKD;
   ``43`` = LE Audio without A2DP; table 2 ``62`` = LE Audio connection mode; ``E7`` = classic/LE
-  audio switch (:doc:`other-groups.md <other-groups>`).
+  audio switch (:doc:`other-groups <other-groups>`).
 
 - **HV-5 (GATT transport, and RFCOMM on 45)**, v2 rows 1–7, 10, 13, 15–19, 27–29, 31, 45–46, 48,
   51–52, 54–55. Send: SDP browse; on 45 also pair it as LE Audio and connect. Read:

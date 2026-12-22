@@ -3,11 +3,11 @@
 BLE and other transports
 ========================
 
-Unverified against hardware; read from Sound Connect 13.4.0. This document covers everything
+Read from Sound Connect 13.4.0. This document covers everything
 Bluetooth in the APK **except** the classic
-RFCOMM MDR link, which is in :doc:`transport.md <transport>`. Which model uses which protocol
-family (and the CONNECT protocol-info / support-function layouts) is in :doc:`models.md <models>`;
-the MDR side of firmware update is in :doc:`firmware-update.md <firmware-update>`.
+RFCOMM MDR link, which is in :doc:`transport <transport>`. Which model uses which protocol
+family (and the CONNECT protocol-info / support-function layouts) is in :doc:`models <models>`;
+the MDR side of firmware update is in :doc:`firmware-update <firmware-update>`.
 
 .. _ble-and-other-transports-summary:
 
@@ -24,7 +24,7 @@ Summary
    * - MDR ("Tandem") over RFCOMM
      - BR/EDR RFCOMM
      - all headphone control
-     - :doc:`transport.md <transport>`
+     - :doc:`transport <transport>`
    * - MDR over GATT ("BLE Tandem")
      - LE GATT, service ``5b833e20-…``
      - headphone control for LE Audio-paired devices
@@ -388,7 +388,7 @@ Integers are big-endian. 20 bytes is the maximum length several characteristics 
 BLE Tandem (MDR over GATT)
 --------------------------
 
-The same MDR frames as on RFCOMM (:doc:`transport.md <transport>`) carried over two
+The same MDR frames as on RFCOMM (:doc:`transport <transport>`) carried over two
 characteristics. Only the headphone service is wired up: the session always uses
 TANDEM_V2_HPC_SERVICE with TANDEM_HPC_FROM_ACC and TANDEM_HPC_TO_ACC, and command table set
 TABLE_SET_2 (v2 tables).
@@ -584,8 +584,7 @@ LE Audio specifics
        (above); otherwise RFCOMM
    * - LE Audio settings
      - carried in MDR v2 ``LEA`` groups (table 1 base ``0x40``, table 2 base ``0x60``), e.g.
-       connection mode HIGH_RELIABILITY / LOW_LATENCY / LOW_LATENCY_WITH_EQ_RESTRICTION (see
-       ``reference/commands.json``)
+       connection mode HIGH_RELIABILITY / LOW_LATENCY / LOW_LATENCY_WITH_EQ_RESTRICTION
    * - Pre-pairing compatibility check
      - GATT read of ``LE_AUDIO_SWITCH_SUPPORTED_COMPATIBILITY`` (``5b833c68``, ``u8`` version) in
        service ``5b833e27``; if the version is supported (table below) show the LEA pairing guide,
@@ -1423,7 +1422,7 @@ The CSR controller does the same around GAIA.
 
 UPDT method byte: ``10`` TANDEM, ``02`` MTK_TRANSFER_WO_DISCONNECTION, ``04`` …_AUTO_UPDATE, ``05``
 MTK_TRANSFER_WITH_REPAIR_MODE, ``06`` MTK_TRANSFER_WITH_AC_CONNECTION_CHECK. See also
-:doc:`voice-guidance.md <voice-guidance>`.
+:doc:`voice-guidance <voice-guidance>`.
 
 .. _ble-and-other-transports-carriers:
 
@@ -1677,7 +1676,7 @@ Hardware verification
 
 Each item depends only on headphone firmware; no app code, resource, native library or
 hardware-tested open-source project determines it. GATT steps use any LE client (e.g.
-``bluetoothctl`` ``gatt.*`` menu, nRF Connect); MDR frames follow :doc:`transport.md <transport>`.
+``bluetoothctl`` ``gatt.*`` menu, nRF Connect); MDR frames follow :doc:`transport <transport>`.
 
 .. list-table::
    :header-rows: 1
@@ -1725,7 +1724,7 @@ hardware-tested open-source project determines it. GATT steps use any LE client 
      - SONY_AUDIO capability bits not read by Sound Connect
      - Capture the manufacturer data (``2D 01 04 00 …``) of several models and compare each unread
        bit with the model's ``CONNECT_RET_SUPPORT_FUNCTION`` list (frames in
-       :ref:`models.md <models-hardware-verification>`)
+       :ref:`models <models-hardware-verification>`)
      - A bit that tracks one support function across models names that function
    * - 7
      - Reply framing of Sony GAIA op ``03``

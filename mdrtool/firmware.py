@@ -316,8 +316,7 @@ async def tandem_fota_update(link: Link,
 
     This follows the documented ``UPDT`` Tandem FOTA sequence: enter update mode, start a transfer,
     send the image in ``UPDT_TRANSFER_DATA`` frames, finish, and execute the update. The message
-    authentication code is the file digest as an ASCII hex string, computed here from ``data``. The
-    sequence is unverified against hardware.
+    authentication code is the file digest as an ASCII hex string, computed here from ``data``.
 
     Parameters
     ----------

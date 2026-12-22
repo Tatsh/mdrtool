@@ -3,8 +3,8 @@
 Firmware container (the ``.bin`` upgrade file)
 ==============================================
 
-Unverified, and unlike the rest of these docs **not** read from the app: the app never parses this
-— it only relays the file to the headphones (:doc:`firmware-update.md <firmware-update>`), and the
+Unlike the rest of these docs, this is **not** read from the app: the app never parses this
+file, it only relays it to the headphones (:doc:`firmware-update <firmware-update>`), and the
 device itself validates and decrypts it. The layout below is inferred from inspecting **one**
 example file (``*_UPG_enc_secureboot_SAMD.bin``), so field names are guesses and offsets may differ
 by model.
@@ -26,7 +26,7 @@ Layout
    0x1000 encrypted payload        to EOF (near-random, ~8.0 bits/byte)
 
 The payload boundary (``0x1000`` in the sample) is 0xFF-padded and 4 KiB-aligned; it is also one of
-the values in the ``0x11`` record. ``sony_mdr.py fw-header FILE`` prints this header and stops
+the values in the ``0x11`` record. ``mdrtool firmware header FILE`` prints this header and stops
 here.
 
 .. _firmware-container-header-records:
@@ -66,7 +66,7 @@ address but are not confirmed.
 Parser
 ------
 
-``sony_mdr.py fw-header FILE`` walks the header and prints the signature block, each record
+``mdrtool firmware header FILE`` walks the header and prints the signature block, each record
 (decoding the label, segment table and digest table), and where the encrypted payload starts. It
 reads the header only and never touches the payload. End-of-header is detected by the first
 implausible tag (> 0xFF) or a record running past EOF — a heuristic, not a documented terminator.
@@ -77,7 +77,7 @@ Not the same as ``info.xml``
 ----------------------------
 
 Do not confuse this with the metadata file in
-:ref:`firmware-update.md <firmware-update-how-the-app-gets-firmware>`: that one is a ``key:value``
+:ref:`firmware-update <firmware-update-how-the-app-gets-firmware>`: that one is a ``key:value``
 header plus an encrypted XML **body** describing which firmware to fetch. This is the firmware
 image that body points at, delivered to the device unchanged by whichever transfer mechanism the
 model uses.

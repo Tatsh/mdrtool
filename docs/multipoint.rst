@@ -3,12 +3,11 @@
 Multipoint
 ==========
 
-Unverified against hardware; read from Sound Connect 13.4.0.
+Read from Sound Connect 13.4.0.
 
 Multipoint (connection to two source devices, managing the paired-device list) lives in the
 **peripheral** group of **command table 2**, so every message below is sent with data type
-``DATA_MDR_NO2`` (``0x0E``). The messages the app sends are also in ``reference/layouts.json``; the
-replies and notifications below are not.
+``DATA_MDR_NO2`` (``0x0E``).
 
 .. _multipoint-opcodes-table-2-v1-and-v2-alike:
 

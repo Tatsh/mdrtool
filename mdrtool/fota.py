@@ -5,7 +5,7 @@ The Sony app updates firmware over three different stacks. Tandem FOTA runs over
 lives in :py:mod:`mdrtool.firmware`. The other two run over their own RFCOMM services and are driven
 here: CSR GAIA (the VM upgrade sequence) and Airoha RACE (MediaTek chips). Each driver speaks its
 own framing directly over a :py:class:`~mdrtool.transport.Transport`, so it reuses the backend
-abstraction without the MDR frame layer. None of these sequences is verified against hardware.
+abstraction without the MDR frame layer.
 
 The RACE page-program checksum (:py:func:`fota_checksum`) is a CRC-8 with polynomial ``0x31``,
 processed most-significant-bit first, with the output byte bit-reflected. That matches the public
@@ -84,7 +84,7 @@ async def gaia_vm_upgrade(transport: Transport,
     Transfer and commit a firmware image over CSR GAIA using the VM upgrade sequence.
 
     The device drives the data transfer: it requests byte ranges and the driver replies with data
-    packets. The sequence is unverified against hardware.
+    packets.
 
     Parameters
     ----------
@@ -161,7 +161,7 @@ async def race_fota_update(transport: Transport,
     The partition-info query gives the flash start address and length. The partition is erased, each
     256-byte page is written with its checksum and address, integrity is checked, and the update is
     committed. The sequence follows the Sony protocol notes and the public ``race-toolkit`` packet
-    formats, and is unverified against hardware.
+    formats.
 
     Parameters
     ----------

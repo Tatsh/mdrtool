@@ -3,9 +3,9 @@
 LOG, LEA, SAR_AUTO_PLAY, SAFE_LISTENING, PARTY
 ==============================================
 
-Unverified against hardware; read from Sound Connect 13.4.0. Notation: ``ED`` = ``EnableDisable``
+Read from Sound Connect 13.4.0. Notation: ``ED`` = ``EnableDisable``
 and ``OO`` = ``OnOffSettingValue``, both inverted (``00`` enable/on, ``01`` disable/off, see
-``docs/transport.md``). ``str`` = ``u8 length | bytes``. Multi-byte integers are big-endian.
+:doc:`transport <transport>`). ``str`` = ``u8 length | bytes``. Multi-byte integers are big-endian.
 
 On v2 the inquired type of most features follows from the support-function byte the headphones
 announce (``CONNECT_RET_SUPPORT_FUNCTION``); the "Function" columns give that byte.
@@ -893,7 +893,7 @@ Hardware verification
 ---------------------
 
 These depend only on firmware; the app neither sends nor interprets the bytes involved. Table-1
-payloads go in ``DATA_MDR``, table-2 in ``DATA_MDR_NO2`` (:ref:`transport.md <transport-frame>`).
+payloads go in ``DATA_MDR``, table-2 in ``DATA_MDR_NO2`` (:ref:`transport <transport-frame>`).
 
 .. list-table::
    :header-rows: 1

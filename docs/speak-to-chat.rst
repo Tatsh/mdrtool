@@ -3,7 +3,7 @@
 Speak to chat
 =============
 
-Unverified against hardware; read from Sound Connect 13.4.0.
+Read from Sound Connect 13.4.0.
 
 Speak to chat is the app's **"smart talking mode"**: the headphones pause playback and let ambient
 sound through when you start talking. It lives in the **SYSTEM** group of **command table 1** (data

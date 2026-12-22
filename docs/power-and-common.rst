@@ -3,8 +3,8 @@
 Power and COMMON groups
 =======================
 
-Unverified against hardware; read from Sound Connect 13.4.0. Framing, data types and the inverted
-``EnableDisable`` / ``OnOffSettingValue`` enums are in ``docs/transport.md``. ``CONNECT_*``
+Read from Sound Connect 13.4.0. Framing, data types and the inverted
+``EnableDisable`` / ``OnOffSettingValue`` enums are in :doc:`transport <transport>`. ``CONNECT_*``
 (protocol info, support functions, device info) is documented elsewhere.
 
 Notation: payload bytes, ``|`` between fields, hex. Every payload starts
@@ -548,7 +548,7 @@ AUTOMATIC_TOUCH_PANEL_BACKLIGHT_TURN_OFF ``0x2F``.
 Stamina and BT standby are tied to the ALERT group: the stamina capability lists functions Stamina
 switches off, and switching triggers fixed alerts ``82``
 CAUTION_FOR_SETTINGS_STAMINA_FROM_ON_TO_OFF, ``83`` …_NO_LIGHTING_MODE, ``84`` …_FROM_OFF_TO_ON,
-``85`` …_FROM_OFF_TO_ON_NO_LIGHTING_MODE (``reference/commands.json`` has all four, 130–133). BT
+``85`` …_FROM_OFF_TO_ON_NO_LIGHTING_MODE (all four, 130–133). BT
 standby uses flexible alert ``0A``
 CAUTION_FOR_FUNCTIONS_THAT_ARE_EXCLUSIVE_WITH_BT_STANDBY_OFF, which the app answers.
 
@@ -701,8 +701,7 @@ Version differences
 Example
 -------
 
-v2 auto power off "30 min, last 30 min" (seq 0) and v2 power off (seq 1), checked with
-``sony_mdr.encode``:
+v2 auto power off "30 min, last 30 min" (seq 0) and v2 power off (seq 1):
 
 ::
 
@@ -714,8 +713,8 @@ v2 auto power off "30 min, last 30 min" (seq 0) and v2 power off (seq 1), checke
 Hardware verification
 ---------------------
 
-Only firmware behaviour is left; the layouts above are fixed. Frames are seq 0, built with
-``sony_mdr.encode`` (framing in :doc:`transport.md <transport>`).
+Only firmware behaviour is left; the layouts above are fixed. Frames are seq 0 (framing in
+:doc:`transport <transport>`).
 
 .. list-table::
    :header-rows: 1

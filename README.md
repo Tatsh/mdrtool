@@ -104,8 +104,8 @@ Flashing requires `--force`. With a `.bin` path the local file is flashed, and `
 required for the `tandem` method. Without a path the firmware URL is read from the decrypted
 `info.xml` and the `.bin` is downloaded. A key is required for that path. Three transfer stacks match
 the app: `tandem` (over the MDR link), `csr` (CSR GAIA), and `mtk` (Airoha RACE). The transfer
-sequences follow the protocol documentation and the public `race-toolkit` packet formats, and are
-**unverified against hardware**. Flashing may damage the device.
+sequences follow the protocol documentation and the public `race-toolkit` packet formats. Flashing
+may damage the device.
 
 ### Configuration
 

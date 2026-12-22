@@ -3,7 +3,7 @@
 Playback, audio and optimizer (PLAY, AUDIO, OPT, VPT, SPORTS)
 =============================================================
 
-Unverified against hardware; read from Sound Connect 13.4.0. All of these groups are in **command
+Read from Sound Connect 13.4.0. All of these groups are in **command
 table 1** (``DATA_MDR``, ``0x0C``). Notation below: ``opcode | field | field …``, one byte per
 field unless a size is given, hex values. ``type`` = inquired type.
 
@@ -985,7 +985,7 @@ Inquired types: ``00`` NO_USE, ``01`` VPT, ``02`` SOUND_POSITION.
      - ``47/48/49 | 02 | SoundPositionPresetId``
 
 Preset name length > 128 is treated as 0. ``DisplayLanguage`` is the ``MdrLanguage`` table in
-:doc:`voice-guidance.md <voice-guidance>` (language for the preset names).
+:doc:`voice-guidance <voice-guidance>` (language for the preset names).
 
 .. list-table::
    :header-rows: 1
@@ -1082,7 +1082,7 @@ parsed, never sent, so the wrong opcode has no effect on the wire.
 Hardware verification
 ---------------------
 
-Send in a ``DATA_MDR`` (``0x0C``) frame (:doc:`transport.md <transport>`). These depend on firmware
+Send in a ``DATA_MDR`` (``0x0C``) frame (:doc:`transport <transport>`). These depend on firmware
 only: the app either never sends the message or stores the field without reading it.
 
 .. list-table::

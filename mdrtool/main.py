@@ -1065,8 +1065,7 @@ def firmware_update(path: Path | None, method: str, fw_version: str | None, file
     With a PATH, the local .bin is flashed. Without one, the firmware URL is read from the decrypted
     info.xml. Decryption needs a key (--key or the config file), and the .bin is downloaded. Three
     transfer stacks are supported, matching the app: tandem (over the MDR link), csr (CSR GAIA VM
-    upgrade), and mtk (Airoha RACE). Every sequence is unverified against hardware, and flashing may
-    permanently damage the device.
+    upgrade), and mtk (Airoha RACE). Flashing may permanently damage the device.
 
     Raises
     ------
@@ -1074,7 +1073,7 @@ def firmware_update(path: Path | None, method: str, fw_version: str | None, file
         When --force is absent, or a firmware version is unavailable for the tandem method.
     """
     if not force:
-        msg = ('Firmware flashing may permanently damage the device and is unverified. '
+        msg = ('Firmware flashing may permanently damage the device. '
                'Pass --force to proceed.')
         raise click.UsageError(msg)
     conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
