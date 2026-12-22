@@ -46,6 +46,7 @@ classifiers = [
 ]
 dependencies = [
   "bascom>=0.2.0",
+  "bleak>=3.1.0",
   "click>=8.5.1",
   "defusedxml>=0.7.1",
   "jeepney>=0.9.0",
@@ -53,7 +54,13 @@ dependencies = [
   "niquests>=3.21.5",
   "platformdirs>=4.15.1",
   "pycryptodome>=4.8.0",
-  "typing-extensions>=4.16.0"
+  "pyobjc-framework-iobluetooth>=13.1 ; sys_platform == 'darwin'",
+  "typing-extensions>=4.16.0",
+  "winrt-windows-devices-bluetooth>=4!10.0.28000.3231 ; sys_platform == 'win32'",
+  "winrt-windows-devices-bluetooth-rfcomm>=4!10.0.28000.3231 ; sys_platform == 'win32'",
+  "winrt-windows-networking>=4!10.0.28000.3231 ; sys_platform == 'win32'",
+  "winrt-windows-networking-sockets>=4!10.0.28000.3231 ; sys_platform == 'win32'",
+  "winrt-windows-storage-streams>=4!10.0.28000.3231 ; sys_platform == 'win32'",
 ]
 description = "Control Sony headphones from CLI and the web browser."
 keywords = ["bluetooth", "command line", "headphones", "mdr", "sony"]

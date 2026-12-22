@@ -10,6 +10,7 @@ import os
 import re
 
 from bascom import setup_logging
+from bleak.exc import BleakError
 from typing_extensions import override
 import click
 import niquests
@@ -73,7 +74,8 @@ if TYPE_CHECKING:
 
 __all__ = ('main',)
 
-_ADDRESS_RE = re.compile(r'([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}')
+_ADDRESS_RE = re.compile(
+    r'([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}|[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}')
 _MODE_OUT = {'fast': 0, 'mid': 1, 'slow': 2, 'none': 3}
 _APO_SELECTABLE_MAX = 0x10
 _APO_TIMED = tuple(k for k, v in APO.items() if v < _APO_SELECTABLE_MAX)
@@ -116,8 +118,8 @@ _INT = _IntBase0()
 class Connection:
     """Connection options shared by every device command."""
 
-    address: str
-    """Device Bluetooth address."""
+    address: str | None
+    """Device address, or ``None`` to detect the single compatible device."""
     backend: str | None
     """Backend name, or ``None`` to use the first available backend."""
     channel: int | None
@@ -183,14 +185,15 @@ def _select_backend(name: str | None) -> type[Transport]:
 
 async def _connect(conn: Connection) -> tuple[Link, int]:
     backend = _select_backend(conn.backend)
+    address = await _resolve_address(conn, backend)
     channel, version = conn.channel, 2
     if channel is None:
-        found = await backend.discover_channel(conn.address)
+        found = await backend.discover_channel(address)
         if found is None:
-            msg = f'No MDR service found on {conn.address}. Pass --channel.'
+            msg = f'No MDR service found on {address}. Pass --channel.'
             raise click.ClickException(msg)
         channel, version = found
-    return Link(await backend.connect(conn.address, channel)), version
+    return Link(await backend.connect(address, channel)), version
 
 
 async def _execute(conn: Connection, req: Request) -> None:
@@ -235,7 +238,7 @@ def _run_async(coro: Coroutine[Any, Any, None]) -> None:
         asyncio.run(coro)
     except (CommandError, MalformedContainerError, TandemFotaError, GaiaError, RaceFotaError,
             UnknownBackendError, UnsupportedPlatform, InfoXMLDecryptionError,
-            niquests.RequestException, OSError) as e:
+            niquests.RequestException, BleakError, OSError) as e:
         raise click.ClickException(str(e)) from e
 
 
@@ -258,7 +261,11 @@ _debug_option = click.option('-d',
                              help='Enable debug level logging.')
 _connection_options = (
     _debug_option,
-    click.option('-a', '--address', callback=_address, help='Headphones Bluetooth address.'),
+    click.option('-a',
+                 '--address',
+                 callback=_address,
+                 help='Headphones Bluetooth address, or the device UUID with the bleak backend '
+                 'on macOS.'),
     click.option('--backend', help='Bluetooth backend name (default: first available).'),
     click.option('--channel', type=int, help='RFCOMM channel (default: discover with SDP).'),
     click.option('-n', '--dry-run', is_flag=True, help='Print the frames instead of sending them.'),
@@ -306,23 +313,23 @@ def _current_locale() -> str:
     return 'C'
 
 
-def _autodetect_address(backend: str | None) -> str:
-    addresses = _select_backend(backend).connected_addresses()
-    if len(addresses) == 1:
-        return addresses[0]
-    if not addresses:
-        msg = 'No compatible device is connected. Pass -a/--address.'
-        raise click.UsageError(msg)
-    listed = ', '.join(addresses)
-    msg = f'Multiple compatible devices are connected; pass -a/--address ({listed}).'
+async def _resolve_address(conn: Connection, backend: type[Transport]) -> str:
+    if conn.address is not None:
+        return conn.address
+    match await backend.connected_addresses():
+        case (address,):
+            return address
+        case ():
+            msg = 'No compatible device is connected. Pass -a/--address.'
+        case addresses:
+            msg = ('Multiple compatible devices are connected; pass -a/--address '
+                   f'({", ".join(addresses)}).')
     raise click.UsageError(msg)
 
 
 def _connection_from(address: str | None, backend: str | None, channel: int | None, *,
                      dry_run: bool, v1: bool, wait: float) -> Connection:
-    if address is None and not dry_run:
-        address = _autodetect_address(backend)
-    return Connection(address=address or '00:00:00:00:00:00',
+    return Connection(address=address,
                       backend=backend,
                       channel=channel,
                       dry_run=dry_run,
@@ -344,7 +351,8 @@ def main(ctx: click.Context) -> None:
 def backends() -> None:
     """List the Bluetooth backends available in this environment."""
     names = available_backends()
-    click.echo('\n'.join(names) if names else 'No Bluetooth backend is available.')
+    click.echo('\n'.join(f'{name} ({", ".join(sorted(get_backend(name).protocols))})'
+                         for name in names) if names else 'No Bluetooth backend is available.')
 
 
 @main.command()
@@ -1196,17 +1204,21 @@ async def _update_service(conn: Connection, data: bytes, method: str) -> None:
 
 async def _connect_service(conn: Connection, uuid: str) -> Transport:
     chosen = _select_backend(conn.backend)
+    if 'rfcomm' not in chosen.protocols:
+        msg = f'The {chosen.name} backend cannot open RFCOMM services. Pass --backend rfcomm.'
+        raise click.ClickException(msg)
+    address = await _resolve_address(conn, chosen)
     channel = conn.channel
     if channel is None:
         try:
-            channel = await chosen.discover_service_channel(conn.address, uuid)
+            channel = await chosen.discover_service_channel(address, uuid)
         except NotImplementedError as e:
             msg = f'The {chosen.name} backend cannot discover services. Pass --channel.'
             raise click.ClickException(msg) from e
     if channel is None:
-        msg = f'Service {uuid} was not found on {conn.address}. Pass --channel.'
+        msg = f'Service {uuid} was not found on {address}. Pass --channel.'
         raise click.ClickException(msg)
-    return await chosen.connect(conn.address, channel)
+    return await chosen.connect(address, channel)
 
 
 def _transfer_progress(sent: int, total: int) -> None:

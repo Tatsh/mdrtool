@@ -144,6 +144,7 @@ infoxml
 inserer
 interruptiong
 inzone
+iobluetooth
 iphoneaccev
 ishinlib
 isort
@@ -236,7 +237,6 @@ popen
 powerinquiredtype
 preapproved
 prodvers
-pybluez
 pycache
 pycrypto
 pycryptodome
@@ -245,11 +245,13 @@ pydocstyle
 pyinstaller
 pylint
 pylock
+pyobjc
 pypa
 pypi
 pyproject
 pytest
 pythonhosted
+pywinrt
 quickaccess
 quickaccesseasysetting
 rect
@@ -273,6 +275,7 @@ sbclaude
 schemafile
 sdist
 sdptool
+sdpuuid
 secureboot
 sens
 seqpacket
@@ -338,6 +341,7 @@ wearingstatusdetector
 webbt
 welvi
 wifi
+winrt
 wiswa
 wiswa's
 writable

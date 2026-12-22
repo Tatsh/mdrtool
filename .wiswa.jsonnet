@@ -50,12 +50,37 @@ local utils = import 'utils.libjsonnet';
       },
       poetry+: {
         dependencies+: {
+          bleak: utils.latestPypiPackageVersionCaret('bleak'),
           defusedxml: utils.latestPypiPackageVersionCaret('defusedxml'),
           jeepney: utils.latestPypiPackageVersionCaret('jeepney'),
           niquests: utils.latestPypiPackageVersionCaret('niquests'),
           'niquests-cache': utils.latestPypiPackageVersionCaret('niquests-cache'),
           platformdirs: utils.latestPypiPackageVersionCaret('platformdirs'),
           pycryptodome: utils.latestPypiPackageVersionCaret('pycryptodome'),
+          'pyobjc-framework-iobluetooth': {
+            platform: 'darwin',
+            version: utils.latestPypiPackageVersionCaret('pyobjc-framework-iobluetooth'),
+          },
+          'winrt-windows-devices-bluetooth': {
+            platform: 'win32',
+            version: utils.latestPypiPackageVersionCaret('winrt-windows-devices-bluetooth'),
+          },
+          'winrt-windows-devices-bluetooth-rfcomm': {
+            platform: 'win32',
+            version: utils.latestPypiPackageVersionCaret('winrt-windows-devices-bluetooth-rfcomm'),
+          },
+          'winrt-windows-networking': {
+            platform: 'win32',
+            version: utils.latestPypiPackageVersionCaret('winrt-windows-networking'),
+          },
+          'winrt-windows-networking-sockets': {
+            platform: 'win32',
+            version: utils.latestPypiPackageVersionCaret('winrt-windows-networking-sockets'),
+          },
+          'winrt-windows-storage-streams': {
+            platform: 'win32',
+            version: utils.latestPypiPackageVersionCaret('winrt-windows-storage-streams'),
+          },
         },
         group+: {
           dev+: {

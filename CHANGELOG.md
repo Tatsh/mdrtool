@@ -9,6 +9,30 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [unreleased]
 
+### Added
+
+- A `bleak` backend that connects to headphones over the MDR over GATT service (headphones paired
+  as LE Audio) on Linux, macOS, and Windows.
+- Draft `iobluetooth` (macOS, PyObjC IOBluetooth) and `winrt` (Windows, WinRT) RFCOMM backends.
+  Neither backend has been tested on real hardware.
+- A set of supported link protocols (`gatt`, `rfcomm`) for each backend. `mdrtool backends` prints
+  the protocols next to each backend.
+- Device UUID support in `-a/--address`. The `bleak` backend on macOS identifies devices by
+  CoreBluetooth UUID.
+- Dependencies on `bleak` (every platform), `pyobjc-framework-iobluetooth` (macOS), and the
+  `winrt-windows-*` packages (Windows).
+
+### Changed
+
+- Address auto-detection depends on the backend. `rfcomm` and `iobluetooth` list connected devices
+  from the system Bluetooth stack, and `winrt` and `bleak` scan for Sony audio LE advertisements.
+  Detection runs only when a command connects to a device.
+- The default backend is the first available backend in registration order (`rfcomm`,
+  `iobluetooth`, `winrt`, and `bleak`).
+- `firmware update --method csr` and `firmware update --method mtk` report an error when the
+  selected backend does not support RFCOMM.
+- Bluetooth connection errors from the `bleak` backend are reported as one-line errors.
+
 ## [0.0.1] - 2026-12-22
 
 ### Added

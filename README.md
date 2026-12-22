@@ -52,15 +52,31 @@ pip install mdrtool
 
 ## Usage
 
-`mdrtool` controls Sony MDR ("Tandem") headphones over Bluetooth. It is Linux only, because it uses
-the standard library `AF_BLUETOOTH` socket that a Python built with `USE=bluetooth` provides. Pair
-and connect the headphones with BlueZ first. Add `-d` for debug logs, and `-n` to any command to
-print the frames instead of sending them.
+`mdrtool` controls Sony MDR ("Tandem") headphones over Bluetooth. Pair and connect the headphones
+in the system Bluetooth settings first. Add `-d` for debug logs, and `-n` to any command to print
+the frames instead of sending them.
+
+Each backend supports one or more link protocols, and `mdrtool backends` lists them. Classic
+headphones use RFCOMM, and headphones paired as LE Audio use GATT. Firmware updates with the `csr`
+and `mtk` methods require RFCOMM.
+
+| Backend       | Platform              | Protocols | Notes                                                  |
+| ------------- | --------------------- | --------- | ------------------------------------------------------ |
+| `rfcomm`      | Linux                 | RFCOMM    | Standard library socket (Python built with Bluetooth). |
+| `iobluetooth` | macOS                 | RFCOMM    | IOBluetooth through PyObjC. Untested draft.            |
+| `winrt`       | Windows               | RFCOMM    | Windows Runtime through pywinrt. Untested draft.       |
+| `bleak`       | Linux, macOS, Windows | GATT      | On macOS, `-a` is the CoreBluetooth device UUID.       |
+
+The default backend is the first available backend in table order. Pass
+`--backend bleak` to use GATT.
 
 Options follow the command name. Each command accepts `-a/--address` (the headphones Bluetooth
-address); when exactly one compatible device is connected, its address is detected automatically and
-`-a` can be omitted. Commands also accept `--channel` (skip SDP discovery), `--backend` (the
-Bluetooth backend, default the first available), and `--v1` (force protocol v1).
+address); when exactly one compatible device is found, its address is detected automatically and
+`-a` can be omitted. The `rfcomm` and `iobluetooth` backends list the connected devices of the
+system Bluetooth stack. The other backends scan for Sony audio LE advertisements for five seconds,
+and a connected device that has stopped advertising is not found. Commands also accept `--channel`
+(skip SDP discovery), `--backend` (the Bluetooth backend, default the first available), and `--v1`
+(force protocol v1).
 
 ```shell
 mdrtool backends                               # list available Bluetooth backends
@@ -90,11 +106,10 @@ stop-and-wait handshake. The transport, the firmware and FOTA drivers, and the `
 (over `niquests`) are all `async`; the command-line layer runs them with `asyncio.run`.
 
 The Bluetooth transport is pluggable. A backend is a subclass of `mdrtool.transport.Transport`
-registered with `register_backend`; the default `rfcomm` backend uses the standard library socket.
-A new stack (for example a D-Bus or `pybluez` backend) is added without touching the protocol or
-command code. `default_backend` auto-detects the backend for the current platform and raises
-`UnsupportedPlatform` (a `NotImplementedError` subclass) when none is available, for example off
-Linux where the standard library has no `AF_BLUETOOTH` support.
+registered with `register_backend`, and its `protocols` attribute lists the link protocols it
+supports (`gatt`, `rfcomm`). A new stack is added without touching the protocol or command code.
+`default_backend` returns the first registered backend that is available on the current platform
+and raises `UnsupportedPlatform` (a `NotImplementedError` subclass) when none is available.
 
 ### Firmware
 

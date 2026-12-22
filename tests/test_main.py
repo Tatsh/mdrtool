@@ -6,6 +6,7 @@ import json
 import logging
 
 from Crypto.Cipher import AES
+from bleak.exc import BleakError
 import niquests_mock
 import pytest
 
@@ -28,6 +29,7 @@ def _mock_backend(mocker: MockerFixture, transport: ScriptedTransport) -> None:
     backend.discover_channel = mocker.AsyncMock(return_value=(3, 2))
     backend.discover_service_channel = mocker.AsyncMock(return_value=3)
     backend.connect = mocker.AsyncMock(return_value=transport)
+    backend.protocols = frozenset({'rfcomm'})
     mocker.patch('mdrtool.main.default_backend', return_value=backend)
 
 
@@ -41,7 +43,74 @@ def test_backends(runner: CliRunner, mocker: MockerFixture) -> None:
     mocker.patch('mdrtool.main.available_backends', return_value=('rfcomm',))
     result = runner.invoke(main, ['backends'])
     assert result.exit_code == 0
-    assert 'rfcomm' in result.output
+    assert 'rfcomm (rfcomm)' in result.output
+
+
+def test_connect_service_requires_rfcomm(runner: CliRunner, mocker: MockerFixture,
+                                         tmp_path: Path) -> None:
+    backend = mocker.Mock()
+    backend.name = 'bleak'
+    backend.protocols = frozenset({'gatt'})
+    backend.connected_addresses = mocker.AsyncMock(return_value=('AA:BB:CC:DD:EE:FF',))
+    mocker.patch('mdrtool.main.default_backend', return_value=backend)
+    path = tmp_path / 'fw.bin'
+    path.write_bytes(_container())
+    result = runner.invoke(main, ['firmware', 'update', str(path), '--force', '--method', 'mtk'])
+    assert result.exit_code == 1
+    assert 'cannot open RFCOMM services' in result.stderr
+    backend.connected_addresses.assert_not_awaited()
+
+
+def test_connect_service_autodetects_address(
+        runner: CliRunner, mocker: MockerFixture, tmp_path: Path,
+        make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+    backend = mocker.Mock()
+    backend.connected_addresses = mocker.AsyncMock(return_value=('AA:BB:CC:DD:EE:FF',))
+    backend.discover_service_channel = mocker.AsyncMock(return_value=3)
+    backend.connect = mocker.AsyncMock(return_value=make_transport([]))
+    backend.protocols = frozenset({'rfcomm'})
+    mocker.patch('mdrtool.main.default_backend', return_value=backend)
+    mocker.patch('mdrtool.main.race_fota_update', new=mocker.AsyncMock())
+    path = tmp_path / 'fw.bin'
+    path.write_bytes(_container())
+    result = runner.invoke(main, ['firmware', 'update', str(path), '--force', '--method', 'mtk'])
+    assert result.exit_code == 0
+    assert backend.discover_service_channel.await_args.args[0] == 'AA:BB:CC:DD:EE:FF'
+    backend.connect.assert_awaited_once_with('AA:BB:CC:DD:EE:FF', 3)
+
+
+def test_bleak_error_is_click_error(runner: CliRunner, mocker: MockerFixture) -> None:
+    backend = mocker.Mock()
+    backend.discover_channel = mocker.AsyncMock(return_value=(0, 2))
+    backend.connect = mocker.AsyncMock(side_effect=BleakError('gone'))
+    mocker.patch('mdrtool.main.default_backend', return_value=backend)
+    result = runner.invoke(main, ['battery', '-a', 'AA:BB:CC:DD:EE:FF'])
+    assert result.exit_code == 1
+    assert 'gone' in result.stderr
+
+
+def test_dry_run_does_not_autodetect(runner: CliRunner, mocker: MockerFixture) -> None:
+    backend = mocker.Mock()
+    backend.connected_addresses = mocker.AsyncMock()
+    mocker.patch('mdrtool.main.default_backend', return_value=backend)
+    assert runner.invoke(main, ['battery', '-n']).exit_code == 0
+    backend.connected_addresses.assert_not_awaited()
+
+
+def test_backends_lists_sorted_protocols(runner: CliRunner, mocker: MockerFixture) -> None:
+    mocker.patch('mdrtool.main.available_backends', return_value=('dual',))
+    mocker.patch('mdrtool.main.get_backend',
+                 return_value=mocker.Mock(protocols=frozenset({'rfcomm', 'gatt'})))
+    result = runner.invoke(main, ['backends'])
+    assert result.exit_code == 0
+    assert 'dual (gatt, rfcomm)' in result.output
+
+
+@pytest.mark.parametrize(('address', 'exit_code'), [('5F0A3C1E-2B4D-4E6F-8A9B-0C1D2E3F4A5B', 0),
+                                                    ('not-an-address', 2)])
+def test_address_accepts_device_uuid(runner: CliRunner, address: str, exit_code: int) -> None:
+    result = runner.invoke(main, ['battery', '-a', address, '-n'])
+    assert result.exit_code == exit_code
 
 
 def test_backends_none_available(runner: CliRunner, mocker: MockerFixture) -> None:
@@ -58,18 +127,19 @@ def test_autodetect_single_device(
         [encode(ACK, 1, b''),
          encode(DATA_TYPE[1], 0, b'\x01\x00\x03\x00\x20\x02\x00\x00'), b''])
     backend = mocker.Mock()
-    backend.connected_addresses.return_value = ('AA:BB:CC:DD:EE:FF',)
+    backend.connected_addresses = mocker.AsyncMock(return_value=('AA:BB:CC:DD:EE:FF',))
     backend.discover_channel = mocker.AsyncMock(return_value=(3, 2))
     backend.connect = mocker.AsyncMock(return_value=transport)
     mocker.patch('mdrtool.main.default_backend', return_value=backend)
     result = runner.invoke(main, ['info'])
     assert result.exit_code == 0
-    backend.connected_addresses.assert_called_once_with()
+    backend.connected_addresses.assert_awaited_once_with()
+    backend.connect.assert_awaited_once_with('AA:BB:CC:DD:EE:FF', 3)
 
 
 def test_autodetect_no_device(runner: CliRunner, mocker: MockerFixture) -> None:
     backend = mocker.Mock()
-    backend.connected_addresses.return_value = ()
+    backend.connected_addresses = mocker.AsyncMock(return_value=())
     mocker.patch('mdrtool.main.default_backend', return_value=backend)
     result = runner.invoke(main, ['info'])
     assert result.exit_code == 2
@@ -78,7 +148,8 @@ def test_autodetect_no_device(runner: CliRunner, mocker: MockerFixture) -> None:
 
 def test_autodetect_multiple_devices(runner: CliRunner, mocker: MockerFixture) -> None:
     backend = mocker.Mock()
-    backend.connected_addresses.return_value = ('AA:BB:CC:DD:EE:FF', '11:22:33:44:55:66')
+    backend.connected_addresses = mocker.AsyncMock(return_value=('AA:BB:CC:DD:EE:FF',
+                                                                 '11:22:33:44:55:66'))
     mocker.patch('mdrtool.main.default_backend', return_value=backend)
     result = runner.invoke(main, ['info'])
     assert result.exit_code == 2
@@ -809,6 +880,7 @@ def test_connect_service_discovery_unsupported(
     backend.discover_service_channel = mocker.AsyncMock(side_effect=NotImplementedError)
     backend.connect = mocker.AsyncMock(return_value=make_transport([]))
     backend.name = 'scripted'
+    backend.protocols = frozenset({'rfcomm'})
     mocker.patch('mdrtool.main.default_backend', return_value=backend)
     mocker.patch('mdrtool.main.race_fota_update', new=mocker.AsyncMock())
     path = tmp_path / 'fw.bin'
@@ -829,6 +901,7 @@ def test_connect_service_not_found(
     backend.discover_service_channel = mocker.AsyncMock(return_value=None)
     backend.connect = mocker.AsyncMock(return_value=make_transport([]))
     backend.name = 'scripted'
+    backend.protocols = frozenset({'rfcomm'})
     mocker.patch('mdrtool.main.default_backend', return_value=backend)
     mocker.patch('mdrtool.main.gaia_vm_upgrade', new=mocker.AsyncMock())
     path = tmp_path / 'fw.bin'

@@ -5,10 +5,12 @@ from typing import TYPE_CHECKING, TypedDict
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
-    from typing import TypeAlias
+    from typing import Literal, TypeAlias
 
-__all__ = ('Decoder', 'Message', 'Query', 'ToggleSpec', 'UpdateParams', 'ValueSpec')
+__all__ = ('Decoder', 'LinkProtocol', 'Message', 'Query', 'ToggleSpec', 'UpdateParams', 'ValueSpec')
 
+LinkProtocol: TypeAlias = "Literal['gatt', 'rfcomm']"
+"""A Bluetooth link protocol for MDR frames (LE GATT or classic RFCOMM)."""
 Message: TypeAlias = 'tuple[int, bytes]'
 """One message to send: the command table number and the raw payload."""
 Decoder: TypeAlias = 'Callable[[bytes], str]'
