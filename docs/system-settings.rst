@@ -3,8 +3,8 @@
 SYSTEM, GENERAL_SETTING and ALERT groups
 ========================================
 
-Unverified against hardware; read from Sound Connect 13.4.0. Code references are the obfuscated
-names in that build. Framing and tables: :doc:`transport.md <transport>`.
+Unverified against hardware; read from Sound Connect 13.4.0. Framing and tables:
+:doc:`transport.md <transport>`.
 
 Covered here: every SYSTEM inquired type in v1 table 1, v2 table 1 and v2 table 2 **except** speak
 to chat (:doc:`speak-to-chat.md <speak-to-chat>`), assignable settings / NC-AMB button
@@ -19,23 +19,17 @@ Conventions
 - Payload notation: ``opcode | field | field``, one byte per field unless a size is given. ``u16``
   is big-endian. "N ×" is a repeated block whose count is the preceding byte.
 
-- **v2 inverted enums** (``mdr/v2/EnableDisable``, ``mdr/v2/OnOffSettingValue``, KMP
-  ``ProtocolEnableDisable``, ``ProtocolOnOff``): ``00`` = ENABLE / ON, ``01`` = DISABLE / OFF.
-  Written **EnDis** and **OnOff** below. ``CommonStatus`` (``tandemfamily/mdr/param``) is the same:
-  ``00`` ENABLE, ``01`` DISABLE.
+- **v2 inverted enums**: ``00`` = ENABLE / ON, ``01`` = DISABLE / OFF. Written **EnDis** and
+  **OnOff** below. ``CommonStatus`` is the same: ``00`` ENABLE, ``01`` DISABLE.
 
 - v1 on/off values are **not** inverted (``00`` OFF, ``01`` ON) unless stated.
 
 - "Status" = whether the function is currently usable; "param" = the user setting.
 
-- Two code layers implement these messages: the Java ``tandemfamily`` classes (``on0`` = v2 table 1
-  SYSTEM, ``go0`` = v2 table 2 SYSTEM, ``em0`` = v1 table 1, ``fm0``/``wm0`` = v1/v2
-  GENERAL_SETTING, ``pm0`` = v2 ALERT) and the Kotlin Multiplatform serializers (``gi0`` v1 SYSTEM,
-  ``wi0`` v2 table 1 SYSTEM, ``ej0`` v2 table 2 SYSTEM, ``di0``/``qi0`` v1/v2 GENERAL_SETTING,
-  ``li0`` v2 ALERT). Several inquired types exist **only in the KMP layer** and are missing from
-  the Java ``SystemInquiredType`` enums; they are marked "KMP".
+- Some inquired types are not confirmed in the app, only inferred, and may be unimplemented; they
+  are marked "inferred" below.
 
-- Lengths given as "exact N" are what the parser enforces (``bArr.length == N`` / ``fj0.a.m(N)``).
+- Lengths given as "exact N" are the exact total payload length required.
 
 SYSTEM opcodes (same numbers in all three tables; v1 names use ``EXTENDED``, v2 table 1 ``EXT``):
 
@@ -71,7 +65,7 @@ SYSTEM opcodes (same numbers in all three tables; v1 names use ``EXTENDED``, v2 
      - ``FC``
      - ``FD``
 
-v1 table 1 has no SYSTEM_SET_STATUS (``F4``) (``v1/table1/Command.java``). Every GET is
+v1 table 1 has no SYSTEM_SET_STATUS (``F4``). Every GET is
 ``opcode | type`` (exact 2), except the GET_CAP of v2 table 2 type ``06`` and the GET_EXT of v2
 table 2 type ``0D``.
 
@@ -82,8 +76,8 @@ Inquired type index
 
 .. _system-settings-v2-table-1-datamdr-0x0c-v2table1systemparamsysteminquiredtype:
 
-v2 table 1 (``DATA_MDR`` ``0x0C``), ``v2/table1/system/param/SystemInquiredType``
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+v2 table 1 (``DATA_MDR`` ``0x0C``)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. list-table::
    :header-rows: 1
@@ -91,85 +85,64 @@ v2 table 1 (``DATA_MDR`` ``0x0C``), ``v2/table1/system/param/SystemInquiredType`
    * - Type
      - Name
      - App feature
-     - Main classes
    * - ``00``
      - VIBRATOR
      - Call vibration on/off
-     - ``on0/x1``,``z0``,``q``,``c0``,``j1``; feature ``h50/a``,``h50/b``
    * - ``01``
-     - CONTROL_BY_WEARING (KMP)
+     - CONTROL_BY_WEARING (inferred)
      - Pause/play when taken off / put on
-     - ``wi0``; ``V2ControlByWearingRepository``
    * - ``02``
      - SMART_TALKING_MODE_TYPE1
      - see speak-to-chat.md
-     -
    * - ``03``
      - ASSIGNABLE_SETTINGS
      - see nc-amb-button.md
-     -
    * - ``04``
      - VOICE_ASSISTANT_SETTINGS
      - Voice assistant selection
-     - ``on0/n0``,``c2``,``d1``,``w``; ``j50/a``,``j50/b``;
-       ``V2VoiceAssistantOnlySettingRepository``
    * - ``05``
-     - VOICE_ASSISTANT_WAKE_WORD (KMP)
+     - VOICE_ASSISTANT_WAKE_WORD (inferred)
      - "Activate voice assistant with your voice"
-     - ``wi0``; ``V2VoiceAssistantWakeWordRepository``
    * - ``06``
      - WEARING_STATUS_DETECTOR
      - Earbud fit test ("find your best earbud tips")
-     - ``on0/o0``,``d2``,``h2``,``e1``,``x``,``m1``,``f0``,``u0``,``l``; ``y50/e``;
-       ``V2WearingStatusDetectorRepository``
    * - ``07``
      - EARPIECE_SELECTION
      - Earpiece type in use
-     - ``on0/k0``,``y1``,``a1``,``r``; ``f10/a``; ``V2EarpieceSelectionRepository``
    * - ``08``
      - CALL_SETTINGS
-     - none: parsers only, never requested (below)
-     - ``on0/j0``,``f2``,``w1``,``y0``,``p``,``i1``,``b0``,``q1``,``h``
+     - none: never requested (below)
    * - ``09``
      - RESET_SETTINGS
      - see reset-settings.md
-     -
    * - ``0A``
      - AUTO_VOLUME
      - Adaptive volume on/off
-     - ``on0/x1``,``z0``,``q``,``c0``,``j1``; ``xz/a``,``xz/b``
    * - ``0B``
      - FACE_TAP_TEST_MODE
      - Face tap test
-     - ``on0/g2``,``k1``,``d0``,``s``; ``V2FaceTapTestModeRepository``
    * - ``0C``
      - SMART_TALKING_MODE_TYPE2
      - see speak-to-chat.md
-     -
    * - ``0D``
      - QUICK_ACCESS
      - Quick Access (Spotify Tap etc.)
-     - ``on0/l0``,``z1``,``b1``,``t``,``i``; ``h30/a``,``h30/b``
    * - ``0E``
      - ASSIGNABLE_SETTINGS_WITH_LIMITATION
      - see nc-amb-button.md
-     -
    * - ``0F``
-     - HEAD_GESTURE_ON_OFF (KMP)
+     - HEAD_GESTURE_ON_OFF (inferred)
      - Head gestures (nod/shake to answer)
-     - ``wi0``; ``V2HeadGestureOnOffRepository``
    * - ``10``
-     - HEAD_GESTURE_TRAINING (KMP)
+     - HEAD_GESTURE_TRAINING (inferred)
      - Head gesture training
-     - ``wi0``; ``V2HeadGestureTrainingRepository``
 
-KMP-only type names are the message names in ``wi0`` (``SystemGetParamControlByWearing`` writes
-``F6 01``, ``SystemGetParamVoiceAssistantWakeWord`` ``F6 05``, ``SystemGetParamHeadGestureOnOff``
-``F6 0F``, ``SystemGetStatusHeadGestureTraining`` ``F2 10``).
+The inferred types issue these messages: control-by-wearing GET_PARAM writes ``F6 01``,
+voice-assistant wake-word GET_PARAM ``F6 05``, head-gesture-on-off GET_PARAM ``F6 0F``,
+head-gesture-training GET_STATUS ``F2 10``.
 
-When the app uses each KMP-only type (SYSTEM support functions are ``0xF0`` + type in each table;
-byte values from ``v1/table1/param/FunctionType`` and ``v2/FunctionType``, written there as signed
-bytes, e.g. ``(byte) -15`` = ``0xF1``):
+When the app uses each inferred type (SYSTEM support functions are ``0xF0`` + type in each table,
+written as signed bytes, e.g. ``(byte) -15`` = ``0xF1``):
 
 .. list-table::
    :header-rows: 1
@@ -179,31 +152,27 @@ bytes, e.g. ``(byte) -15`` = ``0xF1``):
      - App action
    * - v1 ``03``
      - CONTROL_BY_WEARING ``0xF3``
-     - sends GET_CAP ``F0 03`` (``fv/d``, ``ve0/c.f``); the ``F1 03`` reply creates
-       ``V1ControlByWearingRepository`` (``mg0/a``)
+     - sends GET_CAP ``F0 03``; the ``F1 03`` reply enables control by wearing
    * - v1 ``04``
      - AUTO_POWER_OFF ``0xF4``
-     - sends GET_CAP ``F0 04`` (``fv/d``, ``ve0/c.e``); the ``F1 04`` reply creates
-       ``V1AutoPowerOffRepository`` (``mg0/a``)
+     - sends GET_CAP ``F0 04``; the ``F1 04`` reply enables auto power off
    * - v2 t1 ``01``
      - PLAYBACK_CONTROL_BY_WEARING_REMOVING_HEADPHONE_ON_OFF ``0xF1``
-     - no capability; ``V2ControlByWearingRepository`` created at connect (``bridge/c.c``)
+     - no capability; control by wearing is set up at connect
    * - v2 t1 ``05``
      - VOICE_ASSISTANT_WAKE_WORD_ON_OFF ``0xF5``
-     - no capability; ``V2VoiceAssistantWakeWordRepository`` (``bridge/c.c``)
+     - no capability; wake word is set up at connect
    * - v2 t1 ``0F``, ``10``
      - HEAD_GESTURE_ON_OFF_TRAINING ``0xFF``
-     - no capability; both ``V2HeadGestureOnOffRepository`` and ``V2HeadGestureTrainingRepository``
-       (``bridge/c.c``)
+     - no capability; head gesture on/off and training are set up at connect
    * - v2 t2 ``0B``
      - MIC_ON_OFF_BY_HEADPHONE_OPERATION ``0xF9``
-     - sends GET_CAP ``F0 0B`` on table 2 (``hv/e.I0`` → ``ve0/d.v``); the reply creates
-       ``V2MicOnOffByHeadphoneOperationRepository`` (``yg0/b``)
+     - sends GET_CAP ``F0 0B`` on table 2; the reply enables mic on/off by headphone operation
 
 .. _system-settings-v2-table-2-datamdrno2-0x0e-v2table2systemparamsysteminquiredtype:
 
-v2 table 2 (``DATA_MDR_NO2`` ``0x0E``), ``v2/table2/system/param/SystemInquiredType``
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+v2 table 2 (``DATA_MDR_NO2`` ``0x0E``)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. list-table::
    :header-rows: 1
@@ -211,87 +180,67 @@ v2 table 2 (``DATA_MDR_NO2`` ``0x0E``), ``v2/table2/system/param/SystemInquiredT
    * - Type
      - Name
      - App feature
-     - Main classes
    * - ``00``
      - WEARING_STATUS_CHECKER
      - Wearing status check
-     - ``go0/n1``,``h0``; ``w50/a``
    * - ``01``
      - REPEAT_TAP_TRAINING_MODE
      - Repeat-tap training
-     - ``go0/n0``,``f2``,``m1``,``g0``,``x``; ``l30``
    * - ``02``
      - QUICK_ACCESS_EASY_SETTING
      - Quick Access one-step setup
-     - ``go0/y1``,``w``; ``j30/a``,``j30/b``
    * - ``03``
      - AUTO_VOLUME_OPTIMIZER
-     - none: parsers and a SET builder only, never sent (below)
-     - ``go0/r1``,``b1``,``p``,``k1``,``e0``
+     - none: never sent (below)
    * - ``04``
      - AUTO_VOLUME_WITH_LIMITATION
      - Adaptive volume with safe-listening limit
-     - ``go0/r1``,``a1``,``o``; ``zz/a``,``zz/b``
    * - ``05``
      - SONY_VOICE_ASSISTANT_SETTING_MTK_TRANSFER_SUPPORT_LANGUAGE_SWITCH
      - Sony voice assistant language
-     - ``go0/p0``,``g2``,``i1``,``u0``; ``d40/c``,``d40/e``
    * - ``06``
      - SONY_VOICE_ASSISTANT_COMMAND
      - Sony voice assistant commands / training
-     - ``go0/c``,``o0``,``z1``,``y``; ``d40/a``,``d40/b``
    * - ``07``
      - WEARING_DEVICE_INFORMATION
      - Earbud shape for wearing guide
-     - ``go0/s0``
    * - ``08``
      - WEARING_POSITION_JUDGMENT_BY_SENSOR
      - Wearing support measurement
-     - ``go0/d2``,``c0``; ``u50/a``,``u50/b``
    * - ``09``
      - LINK_AUTO_SWITCH_FOR_SPEAKER
      - Auto switch (speaker side)
-     - ``go0/m0``,``x1``,``h1``,``v``,``l1``,``f0``; ``g20/a``,``g20/b``
    * - ``0A``
      - LINK_AUTO_SWITCH_FOR_HEADSETS
      - Auto switch to linked speaker (headset side)
-     - ``go0/w1``,``g1``,``u``; ``iz/a``,``iz/b``
    * - ``0B``
-     - MIC_ON_OFF_BY_HEADPHONE_OPERATION (KMP)
+     - MIC_ON_OFF_BY_HEADPHONE_OPERATION (inferred)
      - Mic mute by headphone operation
-     - ``ej0``; ``V2MicOnOffByHeadphoneOperationRepository``
    * - ``0C``
      - FUNCTION_CHANGE
      - Input source select (speakers)
-     - ``go0/j0``,``s1``,``c1``,``q``; ``n10``
    * - ``0D``
      - USB_BROWSER
      - USB file browser/playback
-     - ``go0/q0``,``a2``..``c2``,``p1``,``v0``..``y0``,``j``..``m``,``z``..``b0``; ``c50``
    * - ``0E``
      - LIGHTING_MODE
      - Speaker lighting mode
-     - ``go0/l0``,``v1``,``f1``,``t``; ``e20``
    * - ``0F``
      - VOICE_ASSISTANT_WITH_SPECIFIC_SETUP_LINK_SUPPORT
      - Voice assistant setup link
-     - ``go0/r0``
    * - ``10``
      - LIGHTING_DEFAULT_COLOR_COLOR_TYPE
      - Lighting default colour type
-     - ``go0/k0``,``t1``,``d1``,``r``; ``a20``
    * - ``11``
      - LIGHTING_DEFAULT_COLOR_CUSTOM_COLOR
      - Lighting custom RGB colour
-     - ``go0/u1``,``e1``,``s``; ``c20``
 
-(``0B`` is absent from the Java enum; ``0x0B`` is only in ``ej0``,
-``SystemGetCapabilityMicOnOffByHeadphoneOperation`` writes ``F0 0B``.)
+(``0B`` is inferred and not confirmed in the app; its capability message writes ``F0 0B``.)
 
 .. _system-settings-v1-table-1-datamdr-0x0c-v1table1paramsysteminquiredtype:
 
-v1 table 1 (``DATA_MDR`` ``0x0C``), ``v1/table1/param/SystemInquiredType``
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+v1 table 1 (``DATA_MDR`` ``0x0C``)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. list-table::
    :header-rows: 1
@@ -299,33 +248,26 @@ v1 table 1 (``DATA_MDR`` ``0x0C``), ``v1/table1/param/SystemInquiredType``
    * - Type
      - Name
      - App feature
-     - Main classes
    * - ``01``
      - VIBRATOR
      - Call vibration
-     - ``em0/t2``,``v2``,``r3``,``i1``,``w2``; ``gm0/a1``; ``g50/a``
    * - ``02``
      - POWER_SAVING_MODE
      - Power saving
-     - ``em0/t2``,``v2``,``r3``,``i1``; ``gm0/h0``; ``z50/r0.n0``
    * - ``03``
-     - CONTROL_BY_WEARING (KMP)
+     - CONTROL_BY_WEARING (inferred)
      - Pause when taken off
-     - ``gi0``; ``V1ControlByWearingRepository``
    * - ``04``
-     - AUTO_POWER_OFF (KMP)
+     - AUTO_POWER_OFF (inferred)
      - Auto power off
-     - ``gi0``; ``V1AutoPowerOffRepository``
    * - ``05``
      - SMART_TALKING_MODE
      - see speak-to-chat.md
-     -
    * - ``06``
      - ASSIGNABLE_SETTINGS
      - see nc-amb-button.md
-     -
 
-v2 auto power off is not in SYSTEM; it is POWER types ``04``/``05`` (KMP ``ti0``), see
+v2 auto power off is not in SYSTEM; it is POWER types ``04``/``05``, see
 :doc:`power-and-common.md <power-and-common>`.
 
 .. _system-settings-v2-table-1-system:
@@ -338,27 +280,23 @@ v2 table 1 SYSTEM
 ``00`` VIBRATOR and ``0A`` AUTO_VOLUME
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Identical layouts; the Java classes handle both types.
+Identical layouts for both types.
 
 .. list-table::
    :header-rows: 1
 
    * - Message
      - Bytes
-     - Source
    * - Ret / ntfy status
      - ``F3``/``F5`` | type | EnDis (exact 3)
-     - ``on0/j1``, ``on0/c0``
    * - Ret / set / ntfy param
      - ``F7``/``F8``/``F9`` | type | OnOff (exact 3)
-     - ``on0/z0``, ``on0/x1``, ``on0/q``
 
-No capability (``on0/a`` rejects both types). Senders: ``h50/b`` (``x1.i(VIBRATOR, …)``), ``xz/b``
-(``x1.i(AUTO_VOLUME, …)``).
+No capability message for either type.
 
-.. _system-settings-01-controlbywearing-kmp:
+.. _system-settings-01-controlbywearing:
 
-``01`` CONTROL_BY_WEARING (KMP)
+``01`` CONTROL_BY_WEARING
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. list-table::
@@ -366,16 +304,12 @@ No capability (``on0/a`` rejects both types). Senders: ``h50/b`` (``x1.i(VIBRATO
 
    * - Message
      - Bytes
-     - Source
    * - Get status / param
      - ``F2`` / ``F6`` | ``01``
-     - ``wi0/r0``, ``wi0/d0``
    * - Ret / ntfy status
      - ``F3``/``F5`` | ``01`` | EnDis (exact 3)
-     - ``wi0/x3``, ``wi0/z1``
    * - Ret / set / ntfy param
      - ``F7``/``F8``/``F9`` | ``01`` | OnOff (exact 3)
-     - ``wi0/j3``, ``wi0/r4``, ``wi0/j1``
 
 No capability message. v1 equivalent: type ``03`` below (different encoding).
 
@@ -389,29 +323,25 @@ No capability message. v1 equivalent: type ``03`` below (different encoding).
 
    * - Message
      - Bytes
-     - Source
    * - Ret capability
      - ``F1`` | ``04`` | key type | N | N × VoiceAssistant
-     - ``on0/n0`` (exact 4 + N), ``wi0/z2``
    * - Ret / ntfy status
      - ``F3``/``F5`` | ``04`` | EnDis
-     - ``on0/j1``, ``on0/c0``, ``wi0/h4``, ``wi0/j2``
    * - Ret / set / ntfy param
      - ``F7``/``F8``/``F9`` | ``04`` | VoiceAssistant (exact 3)
-     - ``on0/d1``, ``on0/c2``, ``on0/w``; ``pn0/i``; ``wi0/p3``,``x4``,``t1``
 
-- **key type** (``VoiceAssistantKeyType`` / ``ProtocolVoiceAssistantKeyType``): ``00``
+- **key type**: ``00``
   FIXED_BUTTON, ``01`` TOUCH_SENSOR_CONTROL_PANEL, ``02`` ASSIGNABLE_BUTTON, ``03``
   ASSIGNABLE_SENSOR.
 
-- **VoiceAssistant** (``VoiceAssistant`` / ``ProtocolVoiceAssistantSetting``): ``30``
+- **VoiceAssistant**: ``30``
   VOICE_RECOGNITION (phone's assistant), ``31`` GOOGLE_ASSISTANT, ``32`` AMAZON_ALEXA, ``33``
   TENCENT_XIAOWEI, ``34`` SONY_VOICE_ASSISTANT, ``3F`` VOICE_ASSISTANT_ENABLED_IN_OTHER_DEVICE,
   ``FF`` NO_FUNCTION.
 
-.. _system-settings-05-voiceassistantwakeword-kmp:
+.. _system-settings-05-voiceassistantwakeword:
 
-``05`` VOICE_ASSISTANT_WAKE_WORD (KMP)
+``05`` VOICE_ASSISTANT_WAKE_WORD
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. list-table::
@@ -419,17 +349,13 @@ No capability message. v1 equivalent: type ``03`` below (different encoding).
 
    * - Message
      - Bytes
-     - Source
    * - Ret / ntfy status
      - ``F3``/``F5`` | ``05`` | wake-word status (exact 3)
-     - ``wi0/j4``, ``wi0/l2``
    * - Ret / set / ntfy param
      - ``F7``/``F8``/``F9`` | ``05`` | OnOff (exact 3)
-     - ``wi0/r3``, ``wi0/z4``, ``wi0/v1``
 
-Wake-word status (``VoiceAssistantWakeWordStatus``): ``00`` ENABLE, ``01`` DISABLE, ``02``
-INVISIBLE (hide the setting). The repository also listens to ALERT flexible messages
-(``V2VoiceAssistantWakeWordRepository$startObservingNotifications$3``).
+Wake-word status: ``00`` ENABLE, ``01`` DISABLE, ``02``
+INVISIBLE (hide the setting). The wake-word setting also responds to ALERT flexible messages.
 
 .. _system-settings-06-wearingstatusdetector-earpiece-fitting-test:
 
@@ -441,37 +367,26 @@ INVISIBLE (hide the setting). The repository also listens to ALERT flexible mess
 
    * - Message
      - Bytes
-     - Source
    * - Ret capability
      - ``F1`` | ``06`` | detection time | N | N × (series | M | M × size)
-     - ``on0/o0``, ``wi0/b3`` + ``wi0/n``
    * - Ret / ntfy status
      - ``F3``/``F5`` | ``06`` | EnDis | mode status | selected earpieces (u8) | mode result (exact
        6)
-     - ``on0/m1``, ``on0/f0``, ``pn0/l``; ``wi0/l4``, ``wi0/n2``
    * - Set status (enter/leave mode)
      - ``F4`` | ``06`` | mode status | selected earpieces (u8) (exact 4)
-     - ``on0/h2`` (``y50/e``), ``wi0/h5``
    * - Ret / ntfy param (progress)
      - ``F7``/``F9`` | ``06`` | op status | error | selected earpieces | current index | series |
        size (exact 8)
-     - ``on0/e1``, ``on0/x``, ``pn0/j``; ``wi0/t3``, ``wi0/x1``
    * - Set param (run one test)
      - ``F8`` | ``06`` | operation | current index (u8) | series | size (exact 6)
-     - ``on0/d2`` (``y50/e``), ``wi0/b5``
    * - Get ext param
      - ``FA`` | ``06``
-     - ``on0/b``, ``wi0/z``
    * - Ret / ntfy ext param (result)
      - ``FB``/``FD`` | ``06`` | result L | result R | best series L | best series R | best size L |
        best size R (exact 8)
-     - ``on0/u0``, ``on0/l``, ``pn0/f``; ``wi0/f3``, ``wi0/h1``
 
-"detection time" is a u8 in **seconds**: ``y50/e.f()`` returns it (``tableset2/r1``, KMP
-``detectionTime``) and the fit-test screens animate their progress bar over
-``detectionTimeSec * 1000`` ms (``ESAAbsMeasuringViewModel.Z`` → ``ESAAbsMeasuringEarpieceScreen``;
-``ESARCFlowUiState.detectionTimeSec``). Enums (``v2/table1/system/param``, same values in KMP
-``Protocol*``):
+"detection time" is a u8 in **seconds**: the fit-test screens animate their progress bar over
+the detection time in milliseconds (the value × 1000). Enums:
 
 .. list-table::
    :header-rows: 1
@@ -509,56 +424,44 @@ INVISIBLE (hide the setting). The repository also listens to ALERT flexible mess
 
    * - Message
      - Bytes
-     - Source
    * - Ret capability
      - ``F1`` | ``07`` | N | N × EarpieceSeries
-     - ``on0/k0`` (exact 3 + N), ``wi0/x2``
    * - Ret / ntfy status
      - ``F3``/``F5`` | ``07`` | EnDis
-     - ``on0/j1``, ``on0/c0``, ``wi0/z3``, ``wi0/b2``
    * - Ret / set / ntfy param
      - ``F7``/``F8``/``F9`` | ``07`` | EarpieceSeries (exact 3)
-     - ``on0/a1``, ``on0/y1``, ``on0/r``; ``pn0/h``; ``wi0/l3``,``t4``,``l1``
 
-Neither layer has a SET builder (``on0/y1`` has only a parser, ``wi0/t4`` no writer): the app only
-reads it.
+There is no SET message for this type; the app only reads it.
 
 .. _system-settings-08-callsettings:
 
 ``08`` CALL_SETTINGS
 ~~~~~~~~~~~~~~~~~~~~
 
-Parsers only. The app never requests this type: support function CALL_SETTINGS (``0xF8``) is not in
-the capability fetch (``hv/e``), no Java or KMP class builds a CALL_SETTINGS GET/SET, and no UI
-string or native library mentions it. Field names below are the enum names; the meaning of the
-unnamed bytes is under :ref:`Hardware verification <system-settings-hardware-verification>`.
+The app never requests this type: support function CALL_SETTINGS (``0xF8``) is not in the
+capability fetch, nothing builds a CALL_SETTINGS GET/SET, and no UI string mentions it. Field
+names below are the enum names; the meaning of the unnamed bytes is under
+:ref:`Hardware verification <system-settings-hardware-verification>`.
 
 .. list-table::
    :header-rows: 1
 
    * - Message
      - Bytes
-     - Source
    * - Ret capability
      - ``F1`` | ``08`` | cap A (u8, 2..255) | cap B (u8, 2..255) (exact 4)
-     - ``on0/j0`` (no getters)
    * - Ret / ntfy status
      - ``F3``/``F5`` | ``08`` | CommonStatus | setting mode | test sound status | calling status
        (exact 6)
-     - ``on0/i1``, ``on0/b0``, ``pn0/k``
    * - Set status
      - ``F4`` | ``08`` | mode operation (exact 3)
-     - ``on0/f2``
    * - Ret / set / ntfy param
      - ``F7``/``F8``/``F9`` | ``08`` | OnOff | param A (u8, unchecked) | param B (u8, unchecked)
        (exact 5)
-     - ``on0/y0``, ``on0/w1``, ``on0/p``, ``pn0/g``
    * - Set ext param
      - ``FC`` | ``08`` | test sound control (exact 3)
-     - ``on0/q1``
    * - Ntfy ext param
      - ``FD`` | ``08`` | test sound ack (exact 3)
-     - ``on0/h``
 
 .. list-table::
    :header-rows: 1
@@ -588,16 +491,12 @@ unnamed bytes is under :ref:`Hardware verification <system-settings-hardware-ver
 
    * - Message
      - Bytes
-     - Source
    * - Ret / ntfy status
      - ``F3``/``F5`` | ``0B`` | test mode status (exact 3)
-     - ``on0/k1``, ``on0/d0``; ``wi0/b4``, ``wi0/d2``
    * - Set status
      - ``F4`` | ``0B`` | test mode operation (exact 3)
-     - ``on0/g2``, ``wi0/d5`` (sent by ``V2FaceTapTestModeRepository``)
    * - Ntfy param (tap detected)
      - ``F9`` | ``0B`` | key | action (exact 4)
-     - ``on0/s``, ``wi0/n1``
 
 .. list-table::
    :header-rows: 1
@@ -611,8 +510,8 @@ unnamed bytes is under :ref:`Hardware verification <system-settings-hardware-ver
    * - FaceTapKey
      - ``00`` LEFT_SIDE_KEY, ``01`` RIGHT_SIDE_KEY
    * - FaceTapAction
-     - ``00`` DOUBLE_TAP, ``01`` TRIPLE_TAP, ``02`` SINGLE_TAP (``02`` only in KMP
-       ``ProtocolFaceTapAction``; Java ``FaceTapAction`` rejects it)
+     - ``00`` DOUBLE_TAP, ``01`` TRIPLE_TAP, ``02`` SINGLE_TAP (``02`` is inferred; the
+       confirmed handling rejects it)
 
 .. _system-settings-0d-quickaccess:
 
@@ -624,37 +523,27 @@ unnamed bytes is under :ref:`Hardware verification <system-settings-hardware-ver
 
    * - Message
      - Bytes
-     - Source
    * - Ret capability
      - ``F1`` | ``0D`` | QA key | key type | N | N × (action | function | M | M × function)
-     - ``on0/l0`` → ``system.param.h``/``g``; ``h30/b``
    * - Ret / ntfy status
      - ``F3``/``F5`` | ``0D`` | EnDis
-     - ``on0/j1``, ``on0/c0``
    * - Ret / set / ntfy param
      - ``F7``/``F8``/``F9`` | ``0D`` | N | N × function
-     - ``on0/b1``, ``on0/z1``, ``on0/t`` (exact 3 + N, N ≥ 1)
    * - Ntfy ext param (triggered)
      - ``FD`` | ``0D`` | triggered function | N | N × (id | type | L | L bytes)
-     - ``on0/i``, ``pn0/c`` (≥ 7 bytes, N 1..255)
 
-- Capability per action: action, then the **default** QuickAccessFunction, then the selectable
-  functions (``tableset2/t0.toString`` prints "Action", "Default", "[Functions]"; ``h30/b`` builds
-  ``g30.b(action, default, selectable list)``, and ``g30/b`` has no getter for the default).
+- Capability per action: action, then the **default** function, then the selectable functions.
 
-- Param: one function per capability action, in capability order (``h30/a.C``, ``h30/b.c``).
+- Param: one function per capability action, in capability order.
 
-- **QA key** (``QuickAccessKey``): ``00`` L_R_KEY, ``01`` NC_AMB_KEY, ``02``
-  FIXED_QUICK_ACCESS_KEY. **key type** (``system.param.Type``): ``00`` TOUCH_SENSOR, ``01`` BUTTON,
-  ``02`` FACE_TAP. **action** (``system.param.Action``): ``00`` SINGLE_TAP, ``01`` DOUBLE_TAP,
+- **QA key**: ``00`` L_R_KEY, ``01`` NC_AMB_KEY, ``02``
+  FIXED_QUICK_ACCESS_KEY. **key type**: ``00`` TOUCH_SENSOR, ``01`` BUTTON,
+  ``02`` FACE_TAP. **action**: ``00`` SINGLE_TAP, ``01`` DOUBLE_TAP,
   ``02`` TRIPLE_TAP, ``03`` REPEAT_TAP, ``10`` SINGLE_TAP_AND_HOLD, ``11`` DOUBLE_TAP_AND_HOLD,
   ``21`` LONG_PRESS_THEN_ACTIVATE, ``22`` LONG_PRESS_DURING_ACTIVATE.
 
-- **function** (``j2objc/tandem/features/quickaccess/QuickAccessFunction``): an open byte. The app
-  maps it to a service through ``quickAccessFunctionId`` in the service-spec JSON
-  (``sarautoplay/q2``, stored by ``b1``), not a fixed enum. Values in this build (bundled
-  ``assets/service_spec_for_debug.json``, constants in ``QuickAccessFunction``, names in
-  ``hl0/u``):
+- **function**: an open byte. The app maps it to a service through the service-spec JSON, not a
+  fixed enum. Values in this build:
 
 .. list-table::
    :header-rows: 1
@@ -687,22 +576,22 @@ unnamed bytes is under :ref:`Hardware verification <system-settings-hardware-ver
      - Q_MSC_DIRECT
      - QQ Music
    * - ``0D``
-     - mscbdy (``BSON.CODE``)
-     - Music Buddy (``util/w.a``, ``hl0/u``)
+     - mscbdy
+     - Music Buddy
 
 Any other byte is a service added to the server-side spec later; the app shows a byte with no spec
-entry as ``-`` (``Assignable_Key_Setting_Function_Offline``, ``assignablesetting/h.w``).
+entry as ``-`` (``Assignable_Key_Setting_Function_Offline``).
 
-- Ext-param items (``h30/a.B``): id (``QuickAccessExtendedParamId``) ``00`` SONG_TITLE, ``01``
-  ARTIST_NAME, ``02`` PLAYBACK_STATUS; type (``QuickAccessExtendedParamType``) ``00`` ENUM, ``01``
+- Ext-param items: id ``00`` SONG_TITLE, ``01``
+  ARTIST_NAME, ``02`` PLAYBACK_STATUS; type ``00`` ENUM, ``01``
   RAW_DATA. Title/artist are RAW_DATA UTF-8; PLAYBACK_STATUS is ENUM with L = 1 and a
-  ``v1/table1/param/PlaybackStatus`` byte.
+  playback-status byte.
 
-- No GET_EXT_PARAM for this type (``on0/b`` rejects it): the ext param is notify-only.
+- No GET_EXT_PARAM for this type: the ext param is notify-only.
 
-.. _system-settings-0f-headgestureonoff-and-10-headgesturetraining-kmp:
+.. _system-settings-0f-headgestureonoff-and-10-headgesturetraining:
 
-``0F`` HEAD_GESTURE_ON_OFF and ``10`` HEAD_GESTURE_TRAINING (KMP)
+``0F`` HEAD_GESTURE_ON_OFF and ``10`` HEAD_GESTURE_TRAINING
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. list-table::
@@ -710,38 +599,31 @@ entry as ``-`` (``Assignable_Key_Setting_Function_Offline``, ``assignablesetting
 
    * - Message
      - Bytes
-     - Source
    * - Ret / ntfy status, ``0F``
      - ``F3``/``F5`` | ``0F`` | EnDis (exact 3)
-     - ``wi0/d4``, ``wi0/f2``
    * - Ret / set / ntfy param, ``0F``
      - ``F7``/``F8``/``F9`` | ``0F`` | OnOff (exact 3)
-     - ``wi0/n3``, ``wi0/v4``, ``wi0/p1``
    * - Ret status, ``10``
      - ``F3`` | ``10`` | EnDis (training available) (exact 3)
-     - ``wi0/f4``
    * - Ntfy status, ``10``
      - ``F5`` | ``10`` | training status | EnDis (exact 4)
-     - ``wi0/h2``
    * - Set status, ``10``
      - ``F4`` | ``10`` | training operation (exact 3)
-     - ``wi0/f5``
    * - Ntfy param, ``10`` (gesture seen)
      - ``F9`` | ``10`` | gesture (exact 3)
-     - ``wi0/r1``
 
-Training operation (``ProtocolHeadGestureTrainingModeOperation``): ``00`` START, ``01`` FINISH.
-Training status (``ProtocolHeadGestureTrainingModeStatus``): ``00`` IN_TEST_MODE, ``01``
-OUT_OF_TEST_MODE. Gesture (``ProtocolHeadGestureAction``): ``00`` NOD, ``01`` SWING.
+Training operation: ``00`` START, ``01`` FINISH.
+Training status: ``00`` IN_TEST_MODE, ``01``
+OUT_OF_TEST_MODE. Gesture: ``00`` NOD, ``01`` SWING.
 
 .. _system-settings-v2-table-2-system:
 
 v2 table 2 SYSTEM
 -----------------
 
-GET_CAP is ``F0 | type`` (exact 2, ``go0/b``) for types ``01``, ``05``, ``07``, ``09``, ``0C``,
-``0D``, ``0E``, ``0F``, ``10``; type ``06`` uses ``go0/c`` (below). GET_PARAM (``go0/g``) accepts
-``03``, ``04``, ``05``, ``09``, ``0A``, ``0C``, ``0E``, ``10``, ``11``. GET_STATUS (``go0/h``)
+GET_CAP is ``F0 | type`` (exact 2) for types ``01``, ``05``, ``07``, ``09``, ``0C``,
+``0D``, ``0E``, ``0F``, ``10``; type ``06`` uses a paged GET_CAP (below). GET_PARAM accepts
+``03``, ``04``, ``05``, ``09``, ``0A``, ``0C``, ``0E``, ``10``, ``11``. GET_STATUS
 accepts any type.
 
 .. _system-settings-00-wearingstatuschecker:
@@ -754,12 +636,10 @@ accepts any type.
 
    * - Message
      - Bytes
-     - Source
    * - Ret / ntfy status
      - ``F3``/``F5`` | ``00`` | wearing status code (exact 3)
-     - ``go0/n1``, ``go0/h0``; ``w50/a``
 
-``WearingStatusCode``: ``00`` NORMAL, ``01`` ILLEGAL, ``02`` LEFT_SIDE_NOT_WEAR, ``03``
+Wearing status code: ``00`` NORMAL, ``01`` ILLEGAL, ``02`` LEFT_SIDE_NOT_WEAR, ``03``
 RIGHT_SIDE_NOT_WEAR, ``04`` BOTH_NOT_WEAR.
 
 .. _system-settings-01-repeattaptrainingmode:
@@ -772,25 +652,19 @@ RIGHT_SIDE_NOT_WEAR, ``04`` BOTH_NOT_WEAR.
 
    * - Message
      - Bytes
-     - Source
    * - Ret capability
      - ``F1`` | ``01`` | N (≥ 1) | N × (Key | key type)
-     - ``go0/n0``, ``jo0/b``, ``ho0/a``
    * - Ret / ntfy status
      - ``F3``/``F5`` | ``01`` | training status (exact 3)
-     - ``go0/m1``, ``go0/g0``
    * - Set status
      - ``F4`` | ``01`` | training operation (exact 3)
-     - ``go0/f2`` (``l30/b``)
    * - Ntfy param
      - ``F9`` | ``01`` | Key | repeat-tap action (exact 4)
-     - ``go0/x``
 
-Key = ``v2/table1/system/param/Key`` (``00`` LEFT_SIDE, ``01`` RIGHT_SIDE, ``02`` CUSTOM, ``03`` C,
-``04`` NC_AMB_KEY, ``05`` NC_AMBIENT_KEY); key type = ``Type`` (above).
-``RepeatTapTrainingModeOperation``: ``00`` START, ``01`` FINISH. ``RepeatTapTrainingModeStatus``:
-``00`` IN_TRAINING_MODE, ``01`` OUT_OF_TRAINING_MODE. ``RepeatTapAction``: ``00`` MODE_IN, ``01``
-MODE_OUT.
+Key: ``00`` LEFT_SIDE, ``01`` RIGHT_SIDE, ``02`` CUSTOM, ``03`` C, ``04`` NC_AMB_KEY, ``05``
+NC_AMBIENT_KEY; key type is as above. Training operation: ``00`` START, ``01`` FINISH. Training
+status: ``00`` IN_TRAINING_MODE, ``01`` OUT_OF_TRAINING_MODE. Repeat-tap action: ``00`` MODE_IN,
+``01`` MODE_OUT.
 
 .. _system-settings-02-quickaccesseasysetting:
 
@@ -802,17 +676,14 @@ MODE_OUT.
 
    * - Message
      - Bytes
-     - Source
    * - Set param
      - ``F8`` | ``02`` | OnOff (GATT) | N | N × Preset | M | M × QA function
-     - ``go0/y1`` (``j30/b.a``)
    * - Ntfy param
      - ``F9`` | ``02`` | result (exact 3)
-     - ``go0/w``
 
 One call sets GATT on/off, the assignable preset of each key (index = key order of the assignable
-capability, ``Preset`` as in nc-amb-button.md), and the Quick Access functions. Result
-(``QuickAccessEasySettingResult``): ``00`` OK, ``01`` CANCELED.
+capability, as in nc-amb-button.md), and the Quick Access functions. Result: ``00`` OK, ``01``
+CANCELED.
 
 .. _system-settings-03-autovolumeoptimizer-and-04-autovolumewithlimitation:
 
@@ -824,26 +695,21 @@ capability, ``Preset`` as in nc-amb-button.md), and the Quick Access functions. 
 
    * - Message
      - Bytes
-     - Source
    * - Ret / ntfy status
      - ``F3``/``F5`` | type | EnDis (exact 3)
-     - ``go0/k1``, ``go0/e0``
    * - Set param
      - ``F8`` | type | OnOff (exact 3)
-     - ``go0/r1`` (``zz/b``, type ``04`` only)
    * - Ret / ntfy param, ``03``
      - ``F7``/``F9`` | ``03`` | OnOff (exact 3)
-     - ``go0/b1``, ``go0/p``
    * - Ret / ntfy param, ``04``
      - ``F7``/``F9`` | ``04`` | OnOff | N | N × limitation
-     - ``go0/a1``, ``go0/o``, ``io0/a`` (exact 4 + N)
 
-Limitation (``v2/table2/system/param/LimitationType``): ``00`` IN_SAFE_VOLUME_LIMITATION.
+Limitation: ``00`` IN_SAFE_VOLUME_LIMITATION.
 
-``03`` is dead code in 13.4.0: the ``go0`` parsers and the SET builder ``go0/r1`` accept it, but
-support function AUTO_VOLUME_OPTIMIZER (table 2 ``0xF3``) is not in the capability fetch
-(``hv/e``), nothing constructs a ``03`` message, and the related fixed alert ``59``
-CAUTION_FOR_AUTO_VOLUME_OPTIMIZER_TO_ON has no handler outside the enums. The UI "Adaptive Volume
+``03`` is dead code in 13.4.0: it is accepted if received, but
+support function AUTO_VOLUME_OPTIMIZER (table 2 ``0xF3``) is not in the capability fetch,
+nothing constructs a ``03`` message, and the related fixed alert ``59``
+CAUTION_FOR_AUTO_VOLUME_OPTIMIZER_TO_ON exists only as an enum value. The UI "Adaptive Volume
 Control" (``AVC_Title``) is ``04`` or v2 table 1 ``0A``. Which devices report ``0xF3`` is under
 :ref:`Hardware verification <system-settings-hardware-verification>`.
 
@@ -857,45 +723,33 @@ Control" (``AVC_Title``) is ``04`` or v2 table 1 ``0A``. Which devices report ``
 
    * - Message
      - Bytes
-     - Source
    * - Ret capability
      - ``F1`` | ``05`` | numOfFeature | EnDis resumable | EnDis TWS | EnDis background transfer | N
        | N × language (exact 7 + N)
-     - ``go0/p0``; ``hv/a`` → ``DeviceCapabilityTableset2Builder.G0/F0`` → ``UpdateCapability``
    * - Ret / ntfy status
      - ``F3``/``F5`` | ``05`` | EnDis
-     - ``go0/k1``, ``go0/e0``; ``d40/c``
    * - Set status (enter/leave update mode)
      - ``F4`` | ``05`` | EnDis (exact 3)
-     - ``go0/g2`` (``d40/e.c``, answered by ``F5``)
    * - Ret param (current language)
      - ``F7`` | ``05`` | language (exact 3)
-     - ``go0/i1``
    * - Get ext param
      - ``FA`` | ``05``
-     - ``go0/e``
    * - Ret ext param
      - ``FB`` | ``05`` | required time | L | category ID | L | serial | battery threshold |
        threshold for interrupting | L | unique ID | N | N × (language | L | service ID)
-     - ``go0/u0``; ``d40/c``
 
 - numOfFeature is the count of feature flags that follow (3 here). The app never reads it;
-  ``go0/p0`` only requires payload length ≥ numOfFeature + 3. The name comes from the KMP UPDT
-  capability classes with the same
-  ``numOfFeature | resumable | trueWireless | supportBackgroundTransfer`` block (``xi0/b2``
-  ``UpdtRetMtkWoDisconnectionCapability``, ``xi0/p1``, ``xi0/j1``; see
-  :doc:`firmware-update.md <firmware-update>`).
+  only payload length ≥ numOfFeature + 3 is required. The name matches the firmware-update
+  capability block ``numOfFeature | resumable | trueWireless | supportBackgroundTransfer``
+  (see :doc:`firmware-update.md <firmware-update>`).
 
-- Strings are length-prefixed UTF-8 (``mo0/a.b``, ≤ 128 read). Validator: required time 1..128,
-  thresholds ≤ 100 (``u0`` log messages), N ≥ 1, every L ≥ 1.
+- Strings are length-prefixed UTF-8 (≤ 128 read). Accepted ranges: required time 1..128,
+  thresholds ≤ 100, N ≥ 1, every L ≥ 1.
 
-- Names: ``d40/c`` logs RequiredTime / CategoryID / SerialNumber / service list; ``w0.toString``
-  (``devicecapability/tableset2``) names BatteryPowerThreshold,
-  BatteryPowerThresholdForInterrupting, UniqueIdForDeviceBinding. The data drives a
-  firmware-transfer style language download; language switching itself is not a SET_PARAM
-  (``go0/q1`` has no case for ``05``).
+- The data drives a firmware-transfer style language download; language switching itself is not a
+  SET_PARAM.
 
-- Language (``SonyVoiceAssistantLanguage``, = ``MdrLanguage`` byte): ``00`` UNDEFINED, ``01``
+- Language: ``00`` UNDEFINED, ``01``
   ENGLISH, ``02`` FRENCH, ``03`` GERMAN, ``04`` SPANISH, ``05`` ITALIAN, ``06`` PORTUGUESE, ``07``
   DUTCH, ``08`` SWEDISH, ``09`` FINNISH, ``0A`` RUSSIAN, ``0B`` JAPANESE, ``0D``
   BRAZILIAN_PORTUGUESE, ``0F`` KOREAN, ``10`` TURKISH, ``F0`` CHINESE.
@@ -910,27 +764,21 @@ Control" (``AVC_Title``) is ``04`` or v2 table 1 ``0A``. Which devices report ``
 
    * - Message
      - Bytes
-     - Source
    * - Get capability (paged)
      - ``F0`` | ``06`` | offset (u16) (exact 4)
-     - ``go0/c.j`` (``hv/e.S0``)
    * - Ret capability
      - ``F1`` | ``06`` | continue flag | L | L bytes
-     - ``go0/o0``
    * - Set param (training mode)
      - ``F8`` | ``06`` | OnOff (exact 3)
-     - ``go0/z1`` (``d40/b``)
    * - Ntfy param (detection)
      - ``F9`` | ``06`` | OnOff training | detect type | detect ID (exact 5)
-     - ``go0/y`` (``d40/a`` → ``c40/h``)
 
-- Paging: the app starts at offset 0 and adds each L (``hv/e.a1``) while the flag
-  (``DataContinue``: ``00`` NOT_CONTINUE_DATA, ``01`` HAS_CONTINUE_DATA) says more follows. The
-  concatenated bytes are a **ZIP** with one JSON entry (``DeviceCapabilityTableset2Builder.D0``,
-  ``c40/g.d``, ``util/b0.b``): ``version`` (1), ``languageID``,
+- Paging: the app starts at offset 0 and adds each L while the flag
+  (``00`` NOT_CONTINUE_DATA, ``01`` HAS_CONTINUE_DATA) says more follows. The
+  concatenated bytes are a **ZIP** with one JSON entry: ``version`` (1), ``languageID``,
   ``commands[{id, command, isAssistant}]``, ``categories``, ``wakeWords[{id, word}]``.
 
-- Detect type (``SVADetectType``): ``00`` NONE, ``01`` WAKE_WORD, ``02`` COMMAND. Detect ID matches
+- Detect type: ``00`` NONE, ``01`` WAKE_WORD, ``02`` COMMAND. Detect ID matches
   a JSON ``id``.
 
 .. _system-settings-07-wearingdeviceinformation:
@@ -943,18 +791,15 @@ Control" (``AVC_Title``) is ``04`` or v2 table 1 ``0A``. Which devices report ``
 
    * - Message
      - Bytes
-     - Source
    * - Ret capability
      - ``F1`` | ``07`` | earphone shape | device supporter count (exact 4)
-     - ``go0/s0``; ``tableset2/q1.toString``
 
-``EarphoneShape``: ``00`` CANAL_TYPE, ``01`` OPEN_RING_DRIVER. The count is "Num Of Device
-Supporter" (``q1.toString``), the number of fitting supporters ("the silicone parts jutting out
-like prongs", strings.xml ``WS_Msg2_TalkBack``, ``STRING_COMMON_FittingSupporters``). ``u50/b``
-copies it into a private field with no reader; the app instead decides "no fitting supporter" from
-the device ID, rewriting support function WEARING_POSITION to
-WEARING_POSITION_WITHOUT_FITTING_SUPPORTER for ``03003002`` and ``03003033`` (``hv/f0.c``,
-:doc:`models.md <models>`).
+Earphone shape: ``00`` CANAL_TYPE, ``01`` OPEN_RING_DRIVER. The count is "Num Of Device
+Supporter", the number of fitting supporters ("the silicone parts jutting out
+like prongs", strings.xml ``WS_Msg2_TalkBack``, ``STRING_COMMON_FittingSupporters``). The count is
+not used; the app instead decides "no fitting supporter" from the device ID, rewriting support
+function WEARING_POSITION to WEARING_POSITION_WITHOUT_FITTING_SUPPORTER for ``03003002`` and
+``03003033`` (see :doc:`models.md <models>`).
 
 .. _system-settings-08-wearingpositionjudgmentbysensor:
 
@@ -966,25 +811,18 @@ WEARING_POSITION_WITHOUT_FITTING_SUPPORTER for ``03003002`` and ``03003033`` (``
 
    * - Message
      - Bytes
-     - Source
    * - Ret / ntfy status
      - ``F3``/``F5`` | ``08`` | EnDis
-     - ``go0/k1``, ``go0/e0``
    * - Set param
      - ``F8`` | ``08`` | ``00`` JUDGMENT_START (exact 3)
-     - ``go0/d2`` (``u50/b``)
    * - Ntfy param (result)
      - ``F9`` | ``08`` | op status | N | N × (code | value) left | N × (code | value) right | left
        X,Y,Z (3 × u16) | right X,Y,Z (3 × u16) (exact 16 + 4N)
-     - ``go0/c0``; ``u50/a``
 
-Left/right and axis names from the action-log keys of
-``HPCWearSupportBasicMeasurementResultAction`` (leftResults, rightResults, leftAxisX…rightAxisZ)
-fed by ``wp/j`` → ``xi/f.r4``. With N = 0 the app treats the axes as 0 (``go0/c0.m``).
-``WearingPositionOperationStatus``: ``00`` JUDGMENT_COMPLETED_SUCCESSFULLY, ``01``
-JUDGMENT_COMPLETED_UNSUCCESSFULLY. Code (``WearingPositionResultCode``): ``00`` NONE, ``01``
+With N = 0 the app treats the axes as 0. Operation status: ``00`` JUDGMENT_COMPLETED_SUCCESSFULLY,
+``01`` JUDGMENT_COMPLETED_UNSUCCESSFULLY. Code: ``00`` NONE, ``01``
 UNKNOWN, ``02`` FRONT_AND_BACK, ``03`` UP_AND_DOWN, ``04`` LEFT_AND_RIGHT, ``05`` RIGHT_ANGLE_TILT.
-Value (``ResultCodeValue``): ``00`` OK, ``01`` NG.
+Value: ``00`` OK, ``01`` NG.
 
 .. _system-settings-09-linkautoswitchforspeaker:
 
@@ -996,22 +834,17 @@ Value (``ResultCodeValue``): ``00`` OK, ``01`` NG.
 
    * - Message
      - Bytes
-     - Source
    * - Ret capability
      - ``F1`` | ``09`` | speaker identifier (u16) (exact 4)
-     - ``go0/m0``; ``tableset2/b0``
    * - Ret / ntfy status
      - ``F3``/``F5`` | ``09`` | EnDis | OnOff stereo-pair | partner speaker identifier (u16) (exact
        6)
-     - ``go0/l1``, ``go0/f0``; ``f20/a.toString``
    * - Set param
      - ``F8`` | ``09`` | action (exact 3)
-     - ``go0/x1`` (``g20/b``)
    * - Ret / ntfy param
      - ``F7``/``F9`` | ``09`` | N (0..8) | N × BD address (17 ASCII bytes) (exact 3 + 17N)
-     - ``go0/h1``, ``go0/v``
 
-Action (``LinkAutoSwitchAction``): ``00`` REGISTER, ``01`` UNREGISTER. BD addresses are the
+Action: ``00`` REGISTER, ``01`` UNREGISTER. BD addresses are the
 registered smartphones, as text ``XX:XX:XX:XX:XX:XX``.
 
 .. _system-settings-0a-linkautoswitchforheadsets:
@@ -1024,21 +857,17 @@ registered smartphones, as text ``XX:XX:XX:XX:XX:XX``.
 
    * - Message
      - Bytes
-     - Source
    * - Ret / ntfy status
      - ``F3``/``F5`` | ``0A`` | EnDis
-     - ``go0/k1``, ``go0/e0``
    * - Set param
      - ``F8`` | ``0A`` | OnOff | speaker identifier (u16) (exact 5)
-     - ``go0/w1`` (``iz/b``)
    * - Ret / ntfy param
      - ``F7``/``F9`` | ``0A`` | OnOff | speaker identifier (u16) | smartphone BD address (17 ASCII)
        (exact 22)
-     - ``go0/g1``, ``go0/u``; ``hz/a.toString``
 
-.. _system-settings-0b-miconoffbyheadphoneoperation-kmp:
+.. _system-settings-0b-miconoffbyheadphoneoperation:
 
-``0B`` MIC_ON_OFF_BY_HEADPHONE_OPERATION (KMP)
+``0B`` MIC_ON_OFF_BY_HEADPHONE_OPERATION
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. list-table::
@@ -1046,19 +875,15 @@ registered smartphones, as text ``XX:XX:XX:XX:XX:XX``.
 
    * - Message
      - Bytes
-     - Source
    * - Ret capability
      - ``F1`` | ``0B`` | key type (exact 3)
-     - ``ej0/l``
    * - Ret / ntfy status
      - ``F3``/``F5`` | ``0B`` | EnDis
-     - ``ej0/p``, ``ej0/j``
    * - Ret / set / ntfy param
      - ``F7``/``F8``/``F9`` | ``0B`` | OnOff mic on/off by operation | OnOff mic-off sound effect
        (exact 4)
-     - ``ej0/n``, ``ej0/r``, ``ej0/h``
 
-Key type (``ProtocolMicOnOffByHeadphoneOperationKeyType``): ``00`` TOUCH_SENSOR, ``01`` BUTTON,
+Key type: ``00`` TOUCH_SENSOR, ``01`` BUTTON,
 ``02`` FACE_TAP.
 
 .. _system-settings-0c-functionchange:
@@ -1071,18 +896,14 @@ Key type (``ProtocolMicOnOffByHeadphoneOperationKeyType``): ``00`` TOUCH_SENSOR,
 
    * - Message
      - Bytes
-     - Source
    * - Ret capability
      - ``F1`` | ``0C`` | N | N × function (exact 3 + N)
-     - ``go0/j0``
    * - Ret / ntfy status
      - ``F3``/``F5`` | ``0C`` | EnDis
-     - ``go0/k1``, ``go0/e0``
    * - Ret / set / ntfy param
      - ``F7``/``F8``/``F9`` | ``0C`` | function (exact 3)
-     - ``go0/c1``, ``go0/s1`` (``n10/b``), ``go0/q``
 
-``PlaybackFunction``: ``00`` AUDIO_IN, ``01`` USB, ``02`` BT_AUDIO, ``03`` OPTICAL, ``04`` RCA,
+Playback function: ``00`` AUDIO_IN, ``01`` USB, ``02`` BT_AUDIO, ``03`` OPTICAL, ``04`` RCA,
 ``05`` XLR, ``06`` USB_C.
 
 .. _system-settings-0d-usbbrowser:
@@ -1095,53 +916,42 @@ Key type (``ProtocolMicOnOffByHeadphoneOperationKeyType``): ``00`` TOUCH_SENSOR,
 
    * - Message
      - Bytes
-     - Source
    * - Ret capability
      - ``F1`` | ``0D`` | items per transaction (u16)
-     - ``go0/q0``; ``tableset2/h1.toString``
    * - Ret / ntfy status
      - ``F3``/``F5`` | ``0D`` | EnDis
-     - ``go0/k1``, ``go0/e0``
    * - Set param
      - ``F8`` | ``0D`` | command [| index (u16)] (exact 3, or 5 with index)
-     - ``go0/c2``, ``go0/b2`` (``c50/u``)
    * - Ntfy param
      - ``F9`` | ``0D`` | command | request result [| index (u16)] (exact 4 or 6)
-     - ``go0/b0``, ``go0/a0``
    * - Get ext param
      - ``FA`` | ``0D`` | info type (exact 3)
-     - ``go0/f``
    * - Ret ext param, SIZE
      - ``FB`` | ``0D`` | ``00`` | size (u16) (exact 5)
-     - ``go0/y0``
    * - Ret / ntfy ext param, DIRECTORY_STATUS
      - ``FB``/``FD`` | ``0D`` | ``03`` | layer status | directory index (u16) (exact 6)
-     - ``go0/w0``, ``go0/k``
    * - Ret / ntfy ext param, CURRENT_DIRECTORY_STATUS
      - ``FB``/``FD`` | ``0D`` | ``04`` | layer status | directory index (u16) | file index (u16)
        (exact 8)
-     - ``go0/x0``, ``go0/l``
    * - Set ext param (request items)
      - ``FC`` | ``0D`` | start index (u16) (exact 4)
-     - ``go0/p1`` (``c50/u.c``)
    * - Ntfy ext param, items
      - ``FD`` | ``0D`` | ``01``/``02`` | request result | N | N × item
-     - ``go0/m``, ``ho0/b``, ``ho0/d``
 
-- Command (``UsbBrowserCommand``): ``00`` BROWSE_DIRECTORIES (no index), ``01`` BROWSE_FILES,
-  ``02`` PLAY_ITEM (index needed, ``doNeedIndex``).
+- Command: ``00`` BROWSE_DIRECTORIES (no index), ``01`` BROWSE_FILES,
+  ``02`` PLAY_ITEM (index needed).
 
-- Info type (``UsbInformationType``): ``00`` SIZE, ``01`` DIRECTORY, ``02`` FILE, ``03``
+- Info type: ``00`` SIZE, ``01`` DIRECTORY, ``02`` FILE, ``03``
   DIRECTORY_STATUS, ``04`` CURRENT_DIRECTORY_STATUS. GET/RET use ``00``/``03``/``04``; NTFY uses
   ``01``..``04``.
 
 - Item, DIRECTORY: index (u16) \| L \| name (UTF-8). Item, FILE: directory (u16) \| index (u16) \|
   L \| name.
 
-- ``UsbLayerStatus``: ``00`` SOME_ITEM_IS_PLAYING, ``01`` SOME_ITEM_IS_SELECTED, ``02``
-  NOT_SELECTED. ``RequestResult``: ``00`` ACCEPTED, ``01`` DECLINED.
+- Layer status: ``00`` SOME_ITEM_IS_PLAYING, ``01`` SOME_ITEM_IS_SELECTED, ``02``
+  NOT_SELECTED. Request result: ``00`` ACCEPTED, ``01`` DECLINED.
 
-- Index field names come from the action-log keys in ``b50/t`` (DIRECTORY_INDEX, FILE_INDEX, SIZE).
+- Index field names: DIRECTORY_INDEX, FILE_INDEX, SIZE.
 
 .. _system-settings-0e-lightingmode:
 
@@ -1153,21 +963,17 @@ Key type (``ProtocolMicOnOffByHeadphoneOperationKeyType``): ``00`` TOUCH_SENSOR,
 
    * - Message
      - Bytes
-     - Source
    * - Ret capability
      - ``F1`` | ``0E`` | N | N × mode | M | M × exclusive function (exact 4 + N + M)
-     - ``go0/l0``
    * - Ret / ntfy status
      - ``F3``/``F5`` | ``0E`` | EnDis
-     - ``go0/k1``, ``go0/e0``
    * - Ret / set / ntfy param
      - ``F7``/``F8``/``F9`` | ``0E`` | mode (exact 3)
-     - ``go0/f1``, ``go0/v1`` (``e20/b``), ``go0/t``
 
-``LightingMode``: ``00`` LIGHT_OFF, ``01`` DELIGHTFUL, ``02`` RAVE, ``03`` CHILL, ``04`` STROBE,
+Lighting mode: ``00`` LIGHT_OFF, ``01`` DELIGHTFUL, ``02`` RAVE, ``03`` CHILL, ``04`` STROBE,
 ``05`` GRADATION, ``07`` PARTY_ALL_FLASHING, ``08`` PARTY_RANDOM, ``09`` PARTY_CIRCLE, ``0A`` BEAT,
 ``0B`` WAVE, ``0C`` MELLOW, ``0D`` HOT, ``0E`` COOL, ``0F`` CUTE, ``10`` FRESH, ``11``
-CALM_DAYLIGHT. Exclusive function (``ExclusiveFunctionId``): ``00`` STAMINA.
+CALM_DAYLIGHT. Exclusive function: ``00`` STAMINA.
 
 .. _system-settings-0f-voiceassistantwithspecificsetuplinksupport:
 
@@ -1179,10 +985,8 @@ CALM_DAYLIGHT. Exclusive function (``ExclusiveFunctionId``): ``00`` STAMINA.
 
    * - Message
      - Bytes
-     - Source
    * - Ret capability
      - ``F1`` | ``0F`` | BD address (17 ASCII, ``XX:XX:XX:XX:XX:XX``) (exact 19)
-     - ``go0/r0``; ``tableset2/l1.toString``
 
 The address is the one the app hands to the voice-assistant setup link.
 
@@ -1196,31 +1000,25 @@ The address is the one the app hands to the voice-assistant setup link.
 
    * - Message
      - Bytes
-     - Source
    * - Ret capability, ``10``
      - ``F1`` | ``10`` | N | N × colour type (exact 3 + N)
-     - ``go0/k0``
    * - Ret / set / ntfy param, ``10``
      - ``F7``/``F8``/``F9`` | ``10`` | colour type (exact 3)
-     - ``go0/d1``, ``go0/t1`` (``a20/b``), ``go0/r``
    * - Set param, ``11``
      - ``F8`` | ``11`` | OnOff notify-required | R | G | B (exact 6)
-     - ``go0/u1`` (``c20/b``)
    * - Ret / ntfy param, ``11``
      - ``F7``/``F9`` | ``11`` | R | G | B (exact 5)
-     - ``go0/e1``, ``go0/s`` (``c20/a``)
 
-``LightingColorType``: ``00`` MULTI_COLOR, ``01`` WHITE, ``02`` CUSTOM_COLOR. The first SET byte is
-the app's "ntfyRequired" flag (``c20/b.a``), so ON asks the device to echo an ``F9``.
+Lighting colour type: ``00`` MULTI_COLOR, ``01`` WHITE, ``02`` CUSTOM_COLOR. The first SET byte is
+the app's "ntfyRequired" flag, so ON asks the device to echo an ``F9``.
 
 .. _system-settings-v1-table-1-system:
 
 v1 table 1 SYSTEM
 -----------------
 
-GET_CAP / GET_STATUS / GET_PARAM are ``F0``/``F2``/``F6 | type`` (``em0/f0``, ``em0/i0``,
-``em0/h0``). For types other than ``05``/``06``, ``em0/w2`` and ``em0/j1`` decode RET/NTFY_STATUS
-as one ``CommonStatus`` byte (``gm0/k0``).
+GET_CAP / GET_STATUS / GET_PARAM are ``F0``/``F2``/``F6 | type``. For types other than
+``05``/``06``, RET/NTFY_STATUS is one ``CommonStatus`` byte.
 
 .. list-table::
    :header-rows: 1
@@ -1228,63 +1026,48 @@ as one ``CommonStatus`` byte (``gm0/k0``).
    * - Type
      - Message
      - Bytes
-     - Source
    * - ``01`` VIBRATOR
      - Ret capability
      - ``F1`` | ``01`` | ``00`` ON_OFF
-     - ``em0/t2`` inner ``f``
    * - ``01``
      - Ret / ntfy status
      - ``F3``/``F5`` | ``01`` | CommonStatus
-     - ``em0/w2``, ``em0/j1`` (``g50/a``)
    * - ``01``
      - Ret / set / ntfy param
      - ``F7``/``F8``/``F9`` | ``01`` | ``00`` ON_OFF | ``00`` OFF / ``01`` ON
-     - ``gm0/a1`` via ``em0/v2``, ``r3``, ``i1``
    * - ``02`` POWER_SAVING_MODE
      - Ret capability
      - ``F1`` | ``02`` | ``00`` ON_OFF
-     - ``em0/t2`` inner ``c``
    * - ``02``
      - Ret / ntfy status
      - ``F3``/``F5`` | ``02`` | CommonStatus
-     - ``em0/w2``, ``em0/j1``
    * - ``02``
      - Ret / set / ntfy param
      - ``F7``/``F8``/``F9`` | ``02`` | ``00`` ON_OFF | ``00`` OFF / ``01`` ON
-     - ``gm0/h0``
-   * - ``03`` CONTROL_BY_WEARING (KMP)
+   * - ``03`` CONTROL_BY_WEARING (inferred)
      - Ret capability
      - ``F1`` | ``03`` | ``00`` ON_OFF (exact 3)
-     - ``gi0/x``
    * - ``03``
      - Ret / ntfy status
      - ``F3``/``F5`` | ``03`` | ``00`` ENABLE / ``01`` DISABLE (exact 3)
-     - ``gi0/f0``, ``gi0/t``
    * - ``03``
      - Ret / set / ntfy param
      - ``F7``/``F8``/``F9`` | ``03`` | ``00`` ON_OFF | ``00`` OFF / ``01`` ON (exact 4)
-     - ``gi0/b0``, ``gi0/j0``, ``gi0/p``
-   * - ``04`` AUTO_POWER_OFF (KMP)
+   * - ``04`` AUTO_POWER_OFF (inferred)
      - Ret capability
      - ``F1`` | ``04`` | N | N × element (exact 3 + N)
-     - ``gi0/v``
    * - ``04``
      - Ret / ntfy status
      - ``F3``/``F5`` | ``04`` | ``00`` ENABLE / ``01`` DISABLE (exact 3)
-     - ``gi0/d0``, ``gi0/r``
    * - ``04``
      - Ret / set / ntfy param
      - ``F7``/``F8``/``F9`` | ``04`` | ``01`` ACTIVE_AND_SELECT_TIME_ID | active element |
        last-selected element (exact 5)
-     - ``gi0/z``, ``gi0/h0``, ``gi0/n``
 
-- Enums: ``VibratorSettingType``/``PowerSavingModeSettingType`` ``00`` ON_OFF;
-  ``VibratorSettingValue``/ ``PowerSavingModeSettingValue`` ``00`` OFF, ``01`` ON; KMP
-  ``v1/ProtocolSettingType`` ``00`` ON_OFF, ``ProtocolSettingValueOnOff`` ``00`` OFF ``01`` ON,
-  ``ProtocolStatus`` ``00`` ENABLE ``01`` DISABLE.
+- Enums: setting type ``00`` ON_OFF; setting value ``00`` OFF, ``01`` ON; status ``00`` ENABLE,
+  ``01`` DISABLE (inferred).
 
-- Auto-power-off element (``ProtocolAutoPowerOffElementId``): ``00`` 5 min, ``01`` 30 min, ``02``
+- Auto-power-off element: ``00`` 5 min, ``01`` 30 min, ``02``
   60 min, ``03`` 180 min, ``10`` POWER_OFF_WHEN_REMOVED_FROM_EARS, ``11`` POWER_OFF_DISABLE. (v2's
   POWER-group element adds ``04`` 15 min.)
 
@@ -1336,12 +1119,10 @@ list.
    * - ``D2`` / ``D3`` / ``D5``
      - GET / RET / NTFY_STATUS
    * - ``D6`` / ``D7`` / ``D8`` / ``D9``
-     - GET / RET / SET / NTFY_PARAM (``D9`` is spelled ``GENERAL_SETTING_NTNY_PARAM`` in
-       ``Command.java``)
+     - GET / RET / SET / NTFY_PARAM (``D9`` is spelled ``GENERAL_SETTING_NTNY_PARAM``)
 
-Inquired type (``GsInquiredType``): ``D1`` GENERAL_SETTING1, ``D2`` GENERAL_SETTING2, ``D3``
-GENERAL_SETTING3, ``D4`` GENERAL_SETTING4 (v2 only). v1 accepts any type whose high nibble is ``D``
-(``isGeneralSettingType``).
+Inquired type: ``D1`` GENERAL_SETTING1, ``D2`` GENERAL_SETTING2, ``D3``
+GENERAL_SETTING3, ``D4`` GENERAL_SETTING4 (v2 only). v1 accepts any type whose high nibble is ``D``.
 
 .. list-table::
    :header-rows: 1
@@ -1349,46 +1130,35 @@ GENERAL_SETTING3, ``D4`` GENERAL_SETTING4 (v2 only). v1 accepts any type whose h
    * - Message
      - v1 bytes
      - v2 bytes
-     - Source (v1 / v2)
    * - Get capability
      - ``D0`` | type | display language
      - same
-     - ``fm0/a``, ``di0/b`` / ``wm0/a``, ``qi0/b``
    * - Ret capability, boolean
      - ``D1`` | type | **text** | setting type
      - ``D1`` | type | setting type | **text**
-     - ``fm0/f``, ``di0/n`` / ``wm0/i``, ``qi0/n``
    * - Ret capability, list
      - ``D1`` | type | text | setting type | N | N × text
      - ``D1`` | type | setting type | text | N | N × text
-     - ``fm0/f``, ``im0/b``, ``di0/p`` / ``wm0/j``, ``qi0/p``, ``qi0/b3``
    * - Get status
      - ``D2`` | type
      - same
-     - ``fm0/c`` / ``qi0/f``, ``wm0/c``
    * - Ret / ntfy status
      - ``D3``/``D5`` | type | CommonStatus
      - ``D3``/``D5`` | type | EnDis
-     - ``fm0/h``, ``fm0/e`` / ``qi0/v``, ``qi0/l``, ``wm0/n``, ``wm0/g``
    * - Get param
      - ``D6`` | type
      - same
-     - ``fm0/b`` / ``qi0/d``
    * - Ret / set / ntfy param, boolean
      - ``D7``/``D8``/``D9`` | type | setting type | value
      - same
-     - ``fm0/g``,``i``,``d``, ``im0/a`` / ``wm0/l``, ``wm0/p``, ``qi0/r``,``x``,``h`` (exact 4)
    * - Ret / set / ntfy param, list
      - ``D7``/``D8``/``D9`` | type | setting type | index (0..63)
      - same
-     - ``im0/c`` / ``wm0/q``, ``qi0/t``,``z``,``j`` (exact 4)
 
-- **text** = format \| L1 \| title (UTF-8) \| L2 \| summary (UTF-8) (``im0/d``, ``xm0/a``,
-  ``qi0/a3``). v1 treats L outside 1..128 as empty. List N is 1..64.
+- **text** = format \| L1 \| title (UTF-8) \| L2 \| summary (UTF-8). v1 treats L outside 1..128 as
+  empty. List N is 1..64.
 
-- Capability field order differs by version and is enforced by two independent parsers each: v1
-  text first (``fm0/f``, ``di0/n``), v2 setting type first (``wm0/h.b`` reads ``GsSettingType`` at
-  byte 2; ``qi0/n``).
+- Capability field order differs by version: v1 text first, v2 setting type first (at byte 2).
 
 - Enums differ by version:
 
@@ -1396,37 +1166,36 @@ GENERAL_SETTING3, ``D4`` GENERAL_SETTING4 (v2 only). v1 accepts any type whose h
    :header-rows: 1
 
    * - Enum
-     - v1 (``v1/table1/param/generalsetting``)
-     - v2 (``v2/table1/generalsetting/param``)
-   * - setting type (``GsSettingType``)
+     - v1
+     - v2
+   * - setting type
      - ``01`` BOOLEAN, ``02`` LIST
      - ``00`` BOOLEAN, ``01`` LIST
-   * - format (``GsStringFormat``)
+   * - format
      - ``01`` RAW_NAME, ``02`` ENUM_NAME
      - ``00`` RAW_NAME, ``01`` ENUM_NAME
    * - boolean value
-     - ``CommonOnOffSettingValue`` ``00`` OFF, ``01`` ON
-     - ``GsSettingValue`` ``00`` ON, ``01`` OFF
+     - ``00`` OFF, ``01`` ON
+     - ``00`` ON, ``01`` OFF
 
-- Display language (``DisplayLanguage`` = ``MdrLanguage``): ``00`` UNDEFINED, ``01`` ENGLISH,
+- Display language: ``00`` UNDEFINED, ``01`` ENGLISH,
   ``02`` FRENCH, ``03`` GERMAN, ``04`` SPANISH, ``05`` ITALIAN, ``06`` PORTUGUESE, ``07`` DUTCH,
   ``08`` SWEDISH, ``09`` FINNISH, ``0A`` RUSSIAN, ``0B`` JAPANESE, ``0C`` SIMPLIFIED_CHINESE,
-  ``0D`` BRAZILIAN_PORTUGUESE, ``0E`` TRADITIONAL_CHINESE, ``0F`` KOREAN, ``10`` TURKISH (KMP
-  ``ProtocolDisplayLanguage`` adds ``11`` UKRAINE).
+  ``0D`` BRAZILIAN_PORTUGUESE, ``0E`` TRADITIONAL_CHINESE, ``0F`` KOREAN, ``10`` TURKISH, ``11``
+  UKRAINE (inferred).
 
-- ENUM_NAME strings the app knows (``feature/generalsetting/resources``): titles
-  (``j2objc/cap/GsTitleTitle``) ASSIGNABLE_KEY_SETTING(_FOR_SEPARATED, _NC, _NCAMB, _CUSTOM, _C,
+- ENUM_NAME strings the app knows: titles
+  ASSIGNABLE_KEY_SETTING(_FOR_SEPARATED, _NC, _NCAMB, _CUSTOM, _C,
   _FOR_SEPARATED_R), VOICE_GUIDANCE_SETTING, TOUCH_PANEL_SETTING, MULTIPOINT_SETTING,
   FACETAP_SETTING, SELECTABLE_FACETAP_SETTING, SIDETONE_SETTING, TWS_ONE_SIDE_USE_NCASM_SETTING,
-  TAP_SENSITIVITY_SETTING; summaries (``GsTitleSummaryResourceMap``)
+  TAP_SENSITIVITY_SETTING; summaries
   MULTIPOINT_SETTING_SUMMARY(_LDAC_AVAILABLE), FACETAP_SETTING_SUMMARY, SIDETONE_SETTING_SUMMARY,
   TWS_ONE_SIDE_USE_NCASM_SETTING_SUMMARY, TAP_SENSITIVITY_SETTING_SUMMARY; list elements
-  (``GsElementResource``) ASSIGNABLE_KEY_ELEM\_*, VOICE_GUIDANCE_ELEM\_<language>,
+  ASSIGNABLE_KEY_ELEM\_*, VOICE_GUIDANCE_ELEM\_<language>,
   SELECTABLE_FACETAP_ELEM_HIGH/LOW/OFF, TAP_SENSITIVITY_SETTING_ELEM_HIGH/LOW.
 
-- App use: ``V1GeneralSettingRepository`` / ``V2GeneralSettingRepository`` (subclasses
-  ``qg0/a``..``tg0/a``, one per type) fetch status (``D2``→``D3``) then param (``D6``→``D7``) and
-  observe ``D5``/``D9``.
+- App use: the app fetches status (``D2``→``D3``) then param (``D6``→``D7``) and observes
+  ``D5``/``D9``.
 
 .. _system-settings-alert-table-1:
 
@@ -1437,8 +1206,8 @@ Device-initiated dialogs. The device sends NTFY_PARAM; the user's answer goes ba
 
 .. _system-settings-v2-v2table1alertparamalertinquiredtype:
 
-v2 (``v2/table1/alert/param/AlertInquiredType``)
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+v2
+~~
 
 .. list-table::
    :header-rows: 1
@@ -1465,48 +1234,34 @@ v2 (``v2/table1/alert/param/AlertInquiredType``)
 
    * - Message
      - Bytes
-     - Source
    * - Get status
      - ``92`` | ``03`` or ``05`` (exact 2)
-     - ``pm0/a`` (``a60/k1`` asks ``03``)
    * - Ret status, ``03``
      - ``93`` | ``03`` | N | N × voice assistant type
-     - ``pm0/k``
    * - Ret / ntfy status, ``05``
      - ``93``/``95`` | ``05`` | OnOff (exact 3)
-     - ``pm0/j``, ``pm0/h``
    * - Set status, ``00`` / ``04``
      - ``94`` | ``00`` or ``04`` | ``00`` ENABLE (exact 3)
-     - ``pm0/t``, ``pm0/s`` (``lz/a.d``, ``lz/a.b``)
    * - Set status, ``05``
      - ``94`` | ``05`` | confirmation (exact 3)
-     - ``pm0/u``
    * - Ntfy param, ``00`` / ``04``
      - ``99`` | type | message | action type (exact 4)
-     - ``pm0/d``, ``pm0/c``; ``li0/b``
    * - Ntfy param, ``02``
      - ``99`` | ``02`` | L/R message | default side (exact 4)
-     - ``pm0/e``
    * - Ntfy param, ``06``
      - ``99`` | ``06`` | flexible message | N | N × item ID | action type (exact 5 + N)
-     - ``pm0/f``; ``li0/d``
    * - Set param, ``00`` / ``04``
      - ``98`` | type | message | action (exact 4)
-     - ``pm0/n``, ``pm0/m``; ``li0/f``
    * - Set param, ``02``
      - ``98`` | ``02`` | L/R message | L/R action (exact 4)
-     - ``pm0/o``
    * - Set param, ``06``
      - ``98`` | ``06`` | flexible message | action (exact 4)
-     - ``pm0/p`` (``lz/a.a``); ``li0/h``
    * - Set param, ``01``
      - ``98`` | ``01`` | ``00`` NO_PATTERN_SPECIFIED (exact 3)
-     - ``pm0/q``
 
-``ALERT_GET/RET_CAPABILITY`` (``90``/``91``) exist in v2 ``Command.java`` with no message class (no
-KMP ``li0`` class either; ``li0`` has only the fixed/flexible NTFY and SET messages), so the app
-never sends ``90`` and drops ``91``. The v1 layout is ``91 | type | AlertVibrationPattern``
-(``em0/o1``); whether v2 firmware answers ``90`` is under
+``ALERT_GET/RET_CAPABILITY`` (``90``/``91``) exist in v2 but are not implemented (only the
+fixed/flexible NTFY and SET messages are), so the app never sends ``90`` and drops ``91``.
+The v1 layout is ``91 | type | AlertVibrationPattern``; whether v2 firmware answers ``90`` is under
 :ref:`Hardware verification <system-settings-hardware-verification>`.
 
 .. list-table::
@@ -1514,23 +1269,23 @@ never sends ``90`` and drops ``91``. The v1 layout is ``91 | type | AlertVibrati
 
    * - Enum
      - Values
-   * - action type (``AlertActionType``)
+   * - action type
      - ``00`` CONFIRMATION_ONLY, ``01`` POSITIVE_NEGATIVE, ``02`` POSITIVE_CONFIRMATION_WITH_REPLY
-   * - action (``AlertAction``)
+   * - action
      - ``00`` NEGATIVE, ``01`` POSITIVE
-   * - L/R action (``AlertLeftRightAction``)
+   * - L/R action
      - ``00`` NEGATIVE, ``01`` LEFT, ``02`` RIGHT
-   * - default side (``DefaultSelectedLeftRightValue``)
+   * - default side
      - ``00`` LEFT, ``01`` RIGHT
-   * - confirmation (``ConfirmationType``)
+   * - confirmation
      - ``00`` CONFIRMED, ``01`` CONFIRMED_DONT_SHOW_AGAIN
-   * - voice assistant type (``alert/param/VoiceAssistantType``)
+   * - voice assistant type
      - ``00`` GOOGLE_ASSISTANT, ``01`` AMAZON_ALEXA, ``02`` TENCENT_XIAOWEI
-   * - L/R message (``AlertMessageTypeWithLeftRightSelection``)
+   * - L/R message
      - ``00``/``01`` CAUTION_FOR_CHANGE_VOICE_ASSISTANT_ASSIGNABLE_BUTTON/_SENSOR, ``02``/``03``
        …_WITHOUT_REBOOT_ASSIGNABLE_BUTTON/_SENSOR, ``04``/``05``
        …_WITH_SVA_ASSIGNABLE_BUTTON/_SENSOR
-   * - item ID (``FlexibleMessageItemId``)
+   * - item ID
      - ``00`` EQUALIZER, ``01`` DSEE, ``02`` SPEAK_TO_CHAT, ``03`` AUTO_VOLUME_CONTROL, ``04``
        ACTIVATE_VOICE_ASSISTANT_WITH_YOUR_VOICE, ``05`` GATT, ``06`` LDAC, ``07``
        SOUND_QUALITY_PRIOR, ``08`` GOOGLE_ASSISTANT, ``09`` VOICE_ASSISTANT, ``0A`` FW_UPDATE,
@@ -1538,9 +1293,9 @@ never sends ``90`` and drops ``91``. The v1 layout is ``91 | type | AlertVibrati
        BATTERY_SAFE_MODE, ``0F`` HEAD_TRACKING, ``10`` LE_AUDIO, ``11`` IMMERSIVE_AUDIO, ``12``
        LINK_AUTO_SWITCHING, ``13`` AUTO_PLAY_PARTIAL_FUNCTION, ``14`` NOISE_CANCELLING, ``15``
        SOUND_AR, ``16`` VOICE_UI, ``17`` QUICK_ACCESS, ``18`` CONNECTION_MODE, ``19`` AUTO_PLAY,
-       ``1A`` AURACAST_RECEIVER_ASSIST (KMP only)
+       ``1A`` AURACAST_RECEIVER_ASSIST (inferred)
 
-Flexible message (``AlertFlexibleMessageType``): ``00``
+Flexible message: ``00``
 BATTERY_CONSUMPTION_INCREASE_DUE_TO_SIMULTANEOUS_3_SETTINGS, ``01``
 CAUTION_FOR_FEATURES_EXCLUSIVE_TO_MULTI_POINT, ``02`` …_TO_VOICE_ASSISTANT, ``03`` …_TO_GATT,
 ``04`` …_TO_GATT_WITHOUT_REBOOT, ``05`` …_TO_GATT_NO_RIGHT_SIDE_LIMITATION, ``06``
@@ -1554,12 +1309,10 @@ DISCONNECT_CAUSED_BY_CHANGING_CONNECTION_STANDBY_MODE_CLASSIC_ONLY, ``0F`` …_L
 ``10``
 DISCONNECT_CAUSED_BY_ENTER_PAIRING_MODE_WITH_FOLLOWING_FOR_LE_AUDIO_LIMITATION_SETTING_ON_CONNECTION_MODE,
 ``11`` DISCONNECT_CAUSED_BY_CHANGE_CONNECTION_TO_LE_AUDIO_WITH_FOLLOWING_FOR_LE_AUDIO_LIMITATION;
-KMP (``ProtocolAlertFlexibleMessageType``) adds ``12``
-DISCONNECT_CAUSED_BY_ENTER_PAIRING_MODE_CLASSIC, ``13``
-DISCONNECT_CAUSED_BY_CHANGE_CONNECTION_CLASSIC.
+``12`` DISCONNECT_CAUSED_BY_ENTER_PAIRING_MODE_CLASSIC and ``13``
+DISCONNECT_CAUSED_BY_CHANGE_CONNECTION_CLASSIC are inferred.
 
-Fixed message (``v2/table1/alert/param/AlertMessageType``, same values in KMP
-``AlertFixedMessageType``):
+Fixed message:
 
 .. list-table::
    :header-rows: 1
@@ -1782,39 +1535,33 @@ unassigned.)
 
 .. _system-settings-v1-v1table1paramalertinquiredtype-01-fixedmessage-02-vibratoralertnotification:
 
-v1 (``v1/table1/param/AlertInquiredType``: ``01`` FIXED_MESSAGE, ``02`` VIBRATOR_ALERT_NOTIFICATION)
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+v1 (``01`` FIXED_MESSAGE, ``02`` VIBRATOR_ALERT_NOTIFICATION)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. list-table::
    :header-rows: 1
 
    * - Message
      - Bytes
-     - Source
    * - Ret capability
      - ``91`` | type | vibration pattern
-     - ``em0/o1``
    * - Set status
      - ``94`` | type | CommonStatus
-     - ``em0/d3``
    * - Ntfy param
      - ``99`` | ``01`` | message | action type
-     - ``em0/o0``
    * - Set param, ``01``
      - ``98`` | ``01`` | message | action
-     - ``em0/c3``, ``gm0/t``
    * - Set param, ``02``
      - ``98`` | ``02`` | ``00`` NO_PATTERN_SPECIFIED
-     - ``em0/c3``, ``gm0/z0``
 
-v1 enums (``v1/table1/param``) are **shifted by one** from v2: ``AlertMessageType`` ``01``
+v1 enums are **shifted by one** from v2: fixed message ``01``
 DISCONNECT_CAUSED_BY_CONNECTION_MODE_CHANGE, ``02`` DISCONNECT_CAUSED_BY_CHANGING_KEY_ASSIGN,
 ``03`` NEED_DISCONNECTION_FOR_UPDATING_FIRMWARE, ``04`` GOOGLE_ASSISTANT_IS_NOW_AVAILABLE, ``05``
 DUAL_ASSIGN_OF_VOICE_ASSISTANT_IS_UNAVAILABLE, ``06``
 DISCONNECT_CAUSED_BY_CHANGING_MULTIPOINT_TO_ON, ``07`` …_TO_OFF, ``08``
-BATTERY_CONSUMPTION_INCREASE_DUE_TO_EQ_AND_UPSCALING; ``AlertActionType`` ``00`` CONFIRMATION_ONLY,
-``01`` POSITIVE_NEGATIVE; ``AlertAction`` ``00`` NEGATIVE, ``01`` POSITIVE;
-``AlertVibrationPattern`` ``00`` NO_USE, ``01`` ONE_PATTERN_ONLY.
+BATTERY_CONSUMPTION_INCREASE_DUE_TO_EQ_AND_UPSCALING; action type ``00`` CONFIRMATION_ONLY,
+``01`` POSITIVE_NEGATIVE; action ``00`` NEGATIVE, ``01`` POSITIVE;
+vibration pattern ``00`` NO_USE, ``01`` ONE_PATTERN_ONLY.
 
 .. _system-settings-examples:
 
@@ -1882,5 +1629,5 @@ Only firmware behaviour is left. Frames are seq 0, built with ``sony_mdr.encode`
    * - v2 ALERT capability
      - ``90 00`` → ``3E 0C 00 00 00 00 02 90 00 9E 3C``; ``90 01`` →
        ``3E 0C 00 00 00 00 02 90 01 9F 3C``
-     - ``91 01 <pattern>`` (3 bytes) → same layout as v1 ``em0/o1``; other ``91`` bytes → record as
-       the v2 layout; no ``91`` → v2 firmware does not implement it
+     - ``91 01 <pattern>`` (3 bytes) → same layout as the v1 Ret capability; other ``91`` bytes →
+       record as the v2 layout; no ``91`` → v2 firmware does not implement it

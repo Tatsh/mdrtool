@@ -3,8 +3,7 @@
 Models and protocol families
 ============================
 
-Unverified against hardware; read from Sound Connect 13.4.0. Code references are the obfuscated
-names in that build (paths under ``com/sony/songpal/`` shortened where unambiguous).
+Unverified against hardware; read from Sound Connect 13.4.0.
 
 **Short version:** the app has no model-to-protocol table. It picks the protocol from the RFCOMM
 service UUID the headphones advertise, then learns everything else (protocol version, model name,
@@ -24,33 +23,25 @@ Protocol families
    * - Family
      - Link
      - Used for
-     - Source
    * - Tandem MDR, **table set 1** (= protocol **v1**)
      - RFCOMM ``96CC203E-5068-46AD-B32D-E316F5E069BA``
      - Older headphones: all settings
-     - ``wl0.i.f87555a``, ``zl0.c``, ``zl0.g``
    * - Tandem MDR, **table set 2** (= protocol **v2**)
      - RFCOMM ``956C7B26-D49A-4BA8-B03F-B17D393CB6E2``
      - Newer headphones: all settings
-     - ``wl0.i.f87556b``, ``zl0.d``, ``zl0.f``
    * - BLE Tandem (GATT)
      - GATT service ``5b833e20-6bc7-4802-8e9a-723ceca4bd8f``
      - Same v2 messages over BLE, only on LE Audio Xperia phones (see below)
-     - ``am0.b``, ``xl0.a``, ``xl0.b``
    * - CSR GAIA
      - RFCOMM ``7B265B0E-2232-4D45-BEF4-BB8AE62F813D``
      - **Firmware and voice-guidance updates only**, for table-set-1 devices with a CSR chip
-     - ``com.csr.gaia.library.GaiaLink``, ``application.update.csr.*``
 
-"Table set" and "protocol version" are the same split. ``CommandTableSet.TABLE_SET_1`` builds the
-frame reader ``zl0.g``, which parses only ``mdr.v1.table1`` / ``mdr.v1.table2`` commands.
-``TABLE_SET_2`` builds ``zl0.f``, which parses only ``mdr.v2.table1`` / ``mdr.v2.table2``
-(``zl0.e`` constructor). Connection setup then runs ``fv.d`` (v1) or ``hv.e`` (v2)
-(``platform/connection/connection/h1.java``, line 264). Each table set still has two command
-tables: table 1 is sent as ``DATA_MDR`` and table 2 as ``DATA_MDR_NO2`` (see
+"Table set" and "protocol version" are the same split. Table set 1 parses only the v1 table-1 and
+table-2 commands; table set 2 parses only the v2 ones. Each table set still has two command tables:
+table 1 is sent as ``DATA_MDR`` and table 2 as ``DATA_MDR_NO2`` (see
 :doc:`transport.md <transport>`).
 
-Firmware update path by family (``j2objc/tandem/UpdateCapability.LibraryType``):
+Firmware update path by family:
 
 .. list-table::
    :header-rows: 1
@@ -58,31 +49,25 @@ Firmware update path by family (``j2objc/tandem/UpdateCapability.LibraryType``):
    * - Table set
      - How it is chosen
      - Library
-     - Source
    * - 1
-     - ``FW_UPDATE`` (``0x30``): protocol < ``0x4000`` → CSR (``DeviceCapabilityTableset1.M2``),
-       otherwise the module in the device's UPDATE_METHOD reply (CSR or MTK). ``VOICE_GUIDANCE``
-       (``0x39``) alone: the UPDATE_METHOD module
+     - ``FW_UPDATE`` (``0x30``): protocol < ``0x4000`` → CSR, otherwise the module in the device's
+       UPDATE_METHOD reply (CSR or MTK). ``VOICE_GUIDANCE`` (``0x39``) alone: the UPDATE_METHOD
+       module
      - ``CSR`` (GAIA), ``MTK_RHO_W_DISCONNECTION``
-     - ``DeviceCapabilityTableset1Builder.b``
    * - 2
      - ``FW_UPDATE_MTK_*`` / MTK voice-guidance functions / ``SONY_VOICE_ASSISTANT`` → MTK;
        ``FW_UPDATE_TANDEM`` → Tandem; ``FW_UPDATE_USING_MC_APP`` → external app
      - ``MTK_TRANSFER_WO_DISCONNECTION``, ``TANDEM``, ``USING_MC_APP``
-     - ``DeviceCapabilityTableset2Builder.d``
 
-GAIA is opened with transport ``BT_GAIA`` (``application/update/csr/v1.java``, line 79), so its
-UUID is ``7B265B0E-…``. The library's alternative, ``BT_SPP`` (``00001101-…``), is never selected.
+GAIA is opened with transport ``BT_GAIA``, so its UUID is ``7B265B0E-…``. The library's
+alternative, ``BT_SPP`` (``00001101-…``), is never selected.
 
 .. _models-data-types-and-table-numbers:
 
 Data types and table numbers
 ----------------------------
 
-``message/DataType`` and ``TandemfamilyTableNumber``; jadx ``org.bson.BSON`` constants resolved
-(``REGEX``=11, ``REF``=12, ``CODE``=13, ``SYMBOL``=14, ``NUMBER_INT``=16, ``TIMESTAMP``=17,
-``NUMBER_LONG``=18). The table number is the data type's low nibble
-(``TandemfamilyTableNumber.fromDataTypeByte``: ``b & 0x0F``). DATA is ``0x0n``, SHOT (no ACK) is
+The table number is the data type's low nibble (``b & 0x0F``). DATA is ``0x0n``, SHOT (no ACK) is
 ``0x1n`` and LARGE_DATA is ``0x2n``.
 
 .. list-table::
@@ -147,56 +132,50 @@ Data types and table numbers
 "Used" means the app sends or parses it for headphones:
 
 - The only types the app sends are ``DATA_MDR``, ``DATA_MDR_NO2`` and ``LARGE_DATA_MDR``, plus ACKs
-  (``TandemMdrTransportImpl.n``, ``zl0.e``; LARGE_DATA only for table 1).
+  (LARGE_DATA only for table 1).
 
-- Both frame readers (``zl0.f``, ``zl0.g``) send an ACK for ``DATA``, ``DATA_COMMON``,
-  ``DATA_ICD``, ``DATA_EV`` and the other types, log "Unknown data type" and drop the payload.
+- Both frame readers send an ACK for ``DATA``, ``DATA_COMMON``, ``DATA_ICD``, ``DATA_EV`` and the
+  other types, log "Unknown data type" and drop the payload.
 
-- ``DATA_MC_NO1`` and ``DATA_SSH`` are not even listed in their switch tables.
+- ``DATA_MC_NO1`` and ``DATA_SSH`` are not handled at all.
 
-- The v1 reader ``zl0.g`` does not handle ``LARGE_DATA_MDR`` either; only the v2 reader ``zl0.f``
-  parses it as a table-1 command.
+- The v1 reader does not handle ``LARGE_DATA_MDR`` either; only the v2 reader parses it as a table-1
+  command.
 
-No headphone in this app uses the non-MDR tables. They belong to the shared ``tandemfamily``
-library (also used by Sony's speaker and home-theatre apps), and Sound Connect holds no product
-list for them: the table names (``MC`` = Music Center, ``SSH`` home theatre, ``ICD`` IC recorder,
-``DJ``, ``LED_BULB``, ``EV``, ``COMMON``) are the only product information in the APK, and their
-frames are ACKed and dropped. The BLE client lists matching GATT services
-(``ble/client/ServiceUuid``: ``TANDEM_V2_MC_SERVICE`` ``5b833e21-…``, ``TANDEM_V1_MC_SERVICE``
-``…e23``, ``TANDEM_V1_FIESTABLE_SERVICE`` ``…e24``, ``TANDEM_SSH_SERVICE`` ``…e25``), but the
-headphone code opens only ``TANDEM_V2_HPC_SERVICE``.
+No headphone in this app uses the non-MDR tables. They belong to a shared library (also used by
+Sony's speaker and home-theatre apps), and Sound Connect holds no product list for them: the table
+names (``MC`` = Music Center, ``SSH`` home theatre, ``ICD`` IC recorder, ``DJ``, ``LED_BULB``,
+``EV``, ``COMMON``) are the only product information in the APK, and their frames are ACKed and
+dropped. The BLE client lists matching GATT services (``TANDEM_V2_MC_SERVICE`` ``5b833e21-…``,
+``TANDEM_V1_MC_SERVICE`` ``…e23``, ``TANDEM_V1_FIESTABLE_SERVICE`` ``…e24``, ``TANDEM_SSH_SERVICE``
+``…e25``), but the app opens only ``TANDEM_V2_HPC_SERVICE``.
 
 .. _models-how-the-app-picks-the-protocol:
 
 How the app picks the protocol
 ------------------------------
 
-1. **Classic (RFCOMM).** ``l1.c`` calls ``oo0.a.d(context, address, wl0.i.f87557c)``. That list is
-   ``[956C7B26… (table set 2), 96CC203E… (table set 1)]``, and the first entry found in the
-   device's cached SDP UUIDs (``BluetoothDevice.getUuids()``) wins. A device advertising both UUIDs
-   is therefore run as **table set 2**. Byte-reversed UUIDs
+1. **Classic (RFCOMM).** The app checks the device's cached SDP UUIDs against the list
+   ``[956C7B26… (table set 2), 96CC203E… (table set 1)]``, and the first entry found wins. A device
+   advertising both UUIDs is therefore run as **table set 2**. Byte-reversed UUIDs
    (``E2B63C39-7DB1-3FB0-A84B-9AD4267B6C95``, ``BA69E0F5-16E3-2DB3-AD46-68503E20CC96``) are also
-   accepted, as a workaround for Android returning them reversed (``oo0.a.c``). ``l1.a``/``l1.b``
-   map UUID ``f87555a`` to ``zl0.c`` / ``TABLE_SET_1`` and any other UUID to ``zl0.d`` /
-   ``TABLE_SET_2``.
+   accepted, as a workaround for Android returning them reversed. The table-set-1 UUID maps to
+   ``TABLE_SET_1`` and any other UUID to ``TABLE_SET_2``.
 
-2. **BLE (GATT).** This path is used only when both of these hold (``y0.p``):
+2. **BLE (GATT).** This path is used only when both of these hold:
 
-   - the phone reports system property ``vendor.somc.qti_lea.support``
-     (``platform/connection/QualcommLEAudioConnectionChecker.g``, i.e. a Sony Xperia with Qualcomm
+   - the phone reports system property ``vendor.somc.qti_lea.support`` (a Sony Xperia with Qualcomm
      LE Audio);
 
-   - the headphones advertise UUID ``443cce33-e85d-4b85-8d53-6e319ede53ae`` (``wl0.i.a()``,
-     ``y0.n``).
+   - the headphones advertise UUID ``443cce33-e85d-4b85-8d53-6e319ede53ae``.
 
-The app then opens ``TANDEM_V2_HPC_SERVICE`` ``5b833e20-…`` (``am0.b``). It writes frames to
-``TANDEM_HPC_TO_ACC`` ``5b833c60-…`` (``xl0.a.E``) and receives on ``TANDEM_HPC_FROM_ACC``
-``5b833c61-…``. It always uses **``TABLE_SET_2``** (``y0.i``, ``q0.E0``). The frames are the same
-``3E … 3C`` Tandem frames: ``xl0.b`` is a ``wl0.f`` transport wrapped by the same ``zl0.e``.
+The app then opens ``TANDEM_V2_HPC_SERVICE`` ``5b833e20-…``. It writes frames to
+``TANDEM_HPC_TO_ACC`` ``5b833c60-…`` and receives on ``TANDEM_HPC_FROM_ACC`` ``5b833c61-…``. It
+always uses **``TABLE_SET_2``**. The frames are the same ``3E … 3C`` Tandem frames.
 
 3. **Protocol version check.** The first message on either link is ``CONNECT_GET_PROTOCOL_INFO``.
    If the reported version is not in the app's list, setup stops with
-   ``UNAVAILABLE_PROTOCOL_VERSION`` (``fv.d`` / ``hv.e``; lists below).
+   ``UNAVAILABLE_PROTOCOL_VERSION`` (lists below).
 
 4. **Support functions.** The device's support-function list decides which features the app shows
    and which inquired types it uses (e.g. multipoint, speak-to-chat type 1 or 2).
@@ -210,31 +189,27 @@ Connect sequence
    :header-rows: 1
 
    * - Step
-     - v1 (``fv.d.c.call``)
-     - v2 (``hv.e.CallableC0719e.call``)
+     - v1
+     - v2
    * - 1
      - ``CONNECT_GET_PROTOCOL_INFO``
      - same
    * - 2
      - ``CONNECT_GET_CAPABILITY_INFO``
-     - same, except for protocol ``0x03999999`` or major byte ``0x04`` (``hv.e.H``, log "MFi Not
-       support device case"): ``ConnectGetCapabilityInfoWithAppType`` ``02 01 00`` (appType ``00``;
-       ``iv.a.h`` → ``bridge.c.h`` → ``ve0.d.e(true)`` → ``oi0.b``), reply
-       ``ConnectRetCapabilityInfoWithAppType`` ``03 01 counter len uniqueId`` (``oi0.d``, ≤ 128
-       bytes; ``pg0.a`` → ``bridge.f`` → ``hv.e`` stores counter and unique ID). Setup then
-       continues as for other versions
+     - same, except for protocol ``0x03999999`` or major byte ``0x04`` (logged "MFi Not support
+       device case"): the app sends ``ConnectGetCapabilityInfoWithAppType`` ``02 01 00`` (appType
+       ``00``), reply ``ConnectRetCapabilityInfoWithAppType`` ``03 01 counter len uniqueId`` (≤ 128
+       bytes, stores counter and unique ID). Setup then continues as for other versions
    * - 3
      - If the capability counter equals the cached one, the stored capability replies are reused
-       (``fv.d.c.z``, ``hv.e`` "Omit the getting capability")
      - same
    * - 4
      - ``CONNECT_GET_DEVICE_INFO`` MODEL_NAME, FW_VERSION, SERIES_AND_COLOR_INFO, then
        INSTRUCTION_GUIDE if version ≥ ``0x5000``
-     - same; INSTRUCTION_GUIDE by ``hv.d0.d`` / ``hv.d0.e``
+     - same
    * - 5
      - ``CONNECT_GET_SUPPORT_FUNCTION`` (table 1 only)
      - table 1 if protocol-info byte 6 = ``00``; table 2 (``DATA_MDR_NO2``) if byte 7 = ``00``
-       (``hv.e.x0``)
    * - 6
      - One capability GET per reported function
      - same
@@ -244,8 +219,7 @@ Connect sequence
 Connect messages (byte layouts)
 -------------------------------
 
-``ConnectInquiredType.FIXED_VALUE`` (v2) and ``CommonCapabilityInquiredType.FIXED_VALUE`` (v1) are
-both ``00``.
+``FIXED_VALUE`` is ``00`` in both v1 and v2.
 
 .. _models-v2-table-set-2:
 
@@ -258,76 +232,60 @@ v2 (table set 2)
    * - Message
      - Table
      - Bytes
-     - Source
    * - GET_PROTOCOL_INFO
      - 1
      - ``00`` | ``00`` (exactly 2)
-     - ``tm0.c``
    * - RET_PROTOCOL_INFO
      - 1
      - ``01`` | ``00`` | protocol version (u32 BE) | table 1 supported (EnableDisable) | table 2
        supported (EnableDisable) (exactly 8)
-     - ``tm0.k``
    * - GET_CAPABILITY_INFO
      - 1
      - ``02`` | ``00``
-     - ``tm0.a``
    * - RET_CAPABILITY_INFO
      - 1
      - ``03`` | ``00`` | capability counter (u8) | length n (u8) | unique ID (n bytes, read up to
        128)
-     - ``tm0.e``; names from ``hv.a.j``, ``fv.d`` log text
    * - GET_DEVICE_INFO
      - 1
      - ``04`` | DeviceInfoType
-     - ``tm0.b``
    * - RET_DEVICE_INFO, model name
      - 1
      - ``05`` | ``01`` | length n (u8) | name (n bytes)
-     - ``tm0.i``
    * - RET_DEVICE_INFO, series and color
      - 1
      - ``05`` | ``03`` | ModelSeries (u8) | ModelColor (u8) (exactly 4)
-     - ``tm0.j``
    * - GET_SUPPORT_FUNCTION
      - 1
      - ``06`` | ``00`` (exactly 2)
-     - ``tm0.d``
    * - RET_SUPPORT_FUNCTION
      - 1
      - ``07`` | ``00`` | count n (u8) | n × (FunctionType (u8) | priority (u8)); length must be 3 +
        2n
-     - ``tm0.l``
    * - GET_SUPPORT_FUNCTION
      - 2
      - ``06`` | ``00`` (exactly 2)
-     - ``un0.a``
    * - RET_SUPPORT_FUNCTION
      - 2
      - ``07`` | ``00`` | count n | n × (FunctionType | priority); rejected if it lists both
        ``SAFE_VOLUME_CONTROL`` and ``MAX_VOLUME_LEVEL_LIMIT``
-     - ``un0.b``
 
 - **EnableDisable**: ``00`` = enabled, ``01`` = disabled, the inverted enum from
-  :doc:`transport.md <transport>`. The validator accepts only those two values.
+  :doc:`transport.md <transport>`. Only those two values are accepted.
 
-- **priority**: the second byte of each pair (``nm0.c.b``, no field name survives R8) is used only
-  as an ascending sort key (``nm0.c.compareTo``) when ``DeviceCapabilityTableset2Builder`` builds
-  the function list (``nm0.c.i`` → ``tableset2.p.f43357i``). The order of that list reaches only a
-  debug dump (``a60.a``) and ``cz.c.b`` → ``cz.d.f54704b``, a list nothing reads; every feature
-  check is a ``contains`` test (``tableset2.p.S3``, ``a60.f``). The byte changes no app behaviour.
+- **priority**: the second byte of each pair is used only as an ascending sort key for the function
+  list. The order changes no app behaviour; every feature check is a membership test.
 
 - **DeviceInfoType**: ``01`` MODEL_NAME, ``02`` FW_VERSION, ``03`` SERIES_AND_COLOR_INFO, ``04``
-  INSTRUCTION_GUIDE (``v2/table1/connect/param/DeviceInfoType``).
+  INSTRUCTION_GUIDE.
 
 - **ModelSeries v2**: ``00`` none, ``10`` EXTRA_BASS, ``11`` ULT_POWER_SOUND, ``20`` HEAR, ``30``
   PREMIUM, ``40`` SPORTS, ``50`` CASUAL, ``60`` LINK_BUDS, ``70`` NECKBAND, ``80`` LINKPOD, ``90``
-  GAMING (``v2/table1/connect/param/ModelSeries``).
+  GAMING.
 
-- **ModelSeries v1**: has only ``00``, ``10``, ``20``, ``30``, ``40``, ``50``
-  (``v1/table1/param/ModelSeries``).
+- **ModelSeries v1**: has only ``00``, ``10``, ``20``, ``30``, ``40``, ``50``.
 
-Supported v2 protocol versions (``hv.d0.f63879b``; any other value is rejected):
+Supported v2 protocol versions (any other value is rejected):
 
 ::
 
@@ -338,7 +296,7 @@ Supported v2 protocol versions (``hv.d0.f63879b``; any other value is rejected):
    03003000-03003009 03003010-03003019 03003020 03003021 03003023-03003026 03003028
    03003032 03003033 03003037
 
-Per-version fixups the app applies to replies (``hv.f0``, ``hv.b``, called from ``hv.e.f``):
+Per-version fixups the app applies to replies:
 
 .. list-table::
    :header-rows: 1
@@ -353,12 +311,10 @@ Per-version fixups the app applies to replies (``hv.f0``, ``hv.b``, called from 
    * - ``03003001``, ``03003013``
      - Replace the MODEL_NAME reply with ``WH-1000XM6``
    * - ``03000010``-``03000013``, ``03000018``, ``03001004``, ``03002000``
-     - Sets ``tableset2.p.t()`` (``hv.d0.c`` → ``DeviceCapabilityTableset2Builder.d0``). Its one
-       reader, ``leaudio.connection.f.d``, then reports the LE Audio environment as unsupported
-       unless the phone is an Xperia QTI LEA phone (no compatibility-version check, see
+     - Marks the LE Audio environment as unsupported unless the phone is an Xperia QTI LEA phone (no
+       compatibility-version check, see
        :ref:`ble-and-other-transports.md <ble-and-other-transports-le-audio-specifics>`); that
-       result gates LE Audio feature setup (``MdrApplication``, ``MdrRemoteBaseActivity``,
-       ``view.g``). Table set 1 returns false
+       result gates LE Audio feature setup. Table set 1 always reports unsupported
 
 .. _models-v1-table-set-1:
 
@@ -370,37 +326,28 @@ v1 (table set 1)
 
    * - Message
      - Bytes
-     - Source
    * - GET_PROTOCOL_INFO
      - ``00`` | ``00``
-     - ``em0.y``
    * - RET_PROTOCOL_INFO
      - ``01`` | ``00`` | protocol version (u16 BE)
-     - ``em0.m2``
    * - GET_CAPABILITY_INFO
      - ``02`` | ``00``
-     - ``em0.h``
    * - RET_CAPABILITY_INFO
      - ``03`` | ``00`` | capability counter (u8) | length n (u8) | unique ID (n bytes, up to 128)
-     - ``em0.v1``
    * - GET_DEVICE_INFO
      - ``04`` | DeviceInfoInquiredType (``01``-``04``, as v2)
-     - ``em0.k``
    * - GET_SUPPORT_FUNCTION
      - ``06`` | ``00``
-     - ``em0.e0``
    * - RET_SUPPORT_FUNCTION
      - ``07`` | ``00`` | count n (u8) | n × FunctionType (u8), **no priority byte**
-     - ``em0.s2``
 
-v1 table 2 has no CONNECT group (``reference/commands.json``). Table-2 features are announced in
-the single table-1 list (e.g. ``38`` PAIRING_DEVICE_MANAGEMENT_CLASSIC_BT, ``39`` VOICE_GUIDANCE).
+v1 table 2 has no CONNECT group (``reference/commands.json``). Table-2 features are announced in the
+single table-1 list (e.g. ``38`` PAIRING_DEVICE_MANAGEMENT_CLASSIC_BT, ``39`` VOICE_GUIDANCE).
 
-Supported v1 protocol versions (``fv.d.f58217b``; jadx shows three as OpenCV ``Calib3d`` constants:
-``CALIB_FIX_K5`` = 4096, ``CALIB_FIX_K6`` = 8192, ``CALIB_RATIONAL_MODEL`` = 16384): ``1000``,
-``2000``, ``3000``, ``4000``, ``4010``, ``5000``, ``6000``, ``7000``, ``7010``.
+Supported v1 protocol versions: ``1000``, ``2000``, ``3000``, ``4000``, ``4010``, ``5000``,
+``6000``, ``7000``, ``7010``.
 
-v1 features gated on the version (``fv.d.c``):
+v1 features gated on the version:
 
 .. list-table::
    :header-rows: 1
@@ -420,7 +367,7 @@ v1 features gated on the version (``fv.d.c``):
 FunctionType values
 ~~~~~~~~~~~~~~~~~~~
 
-v1 (``v1/table1/param/FunctionType``, one namespace):
+v1 (one namespace):
 
 ::
 
@@ -437,9 +384,7 @@ v1 (``v1/table1/param/FunctionType``, one namespace):
    F2 POWER_SAVING_MODE      F3 CONTROL_BY_WEARING     F4 AUTO_POWER_OFF         F5 SMART_TALKING_MODE
    F6 ASSIGNABLE_SETTINGS
 
-v2 (``mdr/v2/FunctionType``; jadx could not restore the enum, so values come from its static
-initializer). The byte is looked up per table (``FunctionType.fromByteCode(Table, byte)``), so
-table 1 and table 2 values overlap:
+v2. The byte is looked up per table, so table 1 and table 2 values overlap:
 
 Table 1:
 
@@ -582,13 +527,13 @@ Table 2:
 Models
 ------
 
-The app's strings name few models (dex strings: WH-1000XM3/4/5/6, WF-1000XM3/4/5/6, WF-1000X,
-WF-SP700N, WF-H800, WH-H810, WH-H910N, WI-1000XM2, WI-SP600N, LinkBuds family). Device support
-otherwise comes from what the headphones report. ``assets/model_info_list_for_debug.json`` holds
-only debug cloud metadata (``model_id``, ``model_number``, colors, image URLs) for WF-1000XM4 and
-WF-C500; it has no protocol information. "How determined" is one of:
+The app's strings name few models (WH-1000XM3/4/5/6, WF-1000XM3/4/5/6, WF-1000X, WF-SP700N, WF-H800,
+WH-H810, WH-H910N, WI-1000XM2, WI-SP600N, LinkBuds family). Device support otherwise comes from what
+the headphones report. ``assets/model_info_list_for_debug.json`` holds only debug cloud metadata
+(``model_id``, ``model_number``, colors, image URLs) for WF-1000XM4 and WF-C500; it has no protocol
+information. "How determined" is one of:
 
-- **code**: a class ties the model to a table set or version.
+- **code**: the app code ties the model to a table set or version.
 
 - **deduced**: the model appears only next to enums or names that exist only in v2.
 
@@ -617,35 +562,32 @@ firmware.
      - 1 (v1)
      - ``4010``
      - **external**: GB ``01 00 40 10``; SonyHeadphonesClient, written on a WH-1000XM3, uses only
-       the v1 UUID. In the app: only ``SlDummyData`` (debug)
+       the v1 UUID
    * - WH-1000XM4
      - 1 (v1)
      - ``7000`` (3.0.1)
      - **external**: ncr (``01 00 70 00``, v1 UUID ``96cc203e-…``) and PairFree
-       (``connect_ret_protocol_info 00 70 00``, firmware 3.0.1); GB added it as a
-       ``SonyProtocolImplV1`` case (``d23b0a5b8``). In the app: ``DeviceState.g`` (firmware gate
-       "0.0.0")
+       (``connect_ret_protocol_info 00 70 00``, firmware 3.0.1); GB added it (commit ``d23b0a5b8``).
+       In the app: a firmware gate ("0.0.0")
    * - WH-1000XM5
      - 2 (v2), BLE capable
      - ``03000000`` (1.1.3), ``03002016``
      - **external**: GB ``01 00 03 00 00 00 00 00``; ncr ``01 00 03 00 20 16 00 00``. Also
-       ``LE_WH-1000XM5`` (``kmp/autoplay/core/devices/KnownDeviceNames``)
+       ``LE_WH-1000XM5``
    * - WH-1000XM6
      - 2 (v2), BLE capable
      - ``03003001``, ``03003013``
-     - code: ``hv.b`` (v2 setup) renames MODEL_NAME to ``WH-1000XM6`` for exactly these versions.
-       ``YhBadgeDeviceNameCorrector`` maps reported name ``WH-1000XM`` → ``WH-1000XM6``. Also
-       ``LE_WH-1000XM6``
+     - code: v2 setup renames MODEL_NAME to ``WH-1000XM6`` for exactly these versions. The reported
+       name ``WH-1000XM`` is mapped to ``WH-1000XM6``. Also ``LE_WH-1000XM6``
    * - WF-1000XM3
      - 1 (v1)
      - see Hardware verification
-     - code: ``DeviceCapabilityTableset1.n0`` (keep-alive for WF-1000XM3, WF-H800);
-       ``DeviceState.g`` gate "3.0.0"
+     - code: keep-alive gate for WF-1000XM3 and WF-H800; firmware gate "3.0.0"
    * - WF-1000XM4
      - 2 (v2)
      - ``01000000`` (1.1.5)
      - **external**: GB ``01 00 01 00 00 00 00 00`` (first entry in the app's v2 list, both tables
-       enabled). In the app: ``automagic.a`` (update-info request ID)
+       enabled)
    * - WF-1000XM5
      - 2 (v2), BLE capable
      - ``03001004`` (2.0.1)
@@ -655,7 +597,7 @@ firmware.
      - 2 (v2), BLE capable
      - see Hardware verification
      - **external**: PairFree records table set 2 (service ``956C7B26``) on firmware 2.0.5. Also
-       ``LE_WF-1000XM6``, ``HelpLinkModel``
+       ``LE_WF-1000XM6``
    * - LinkBuds
      - 2 (v2), BLE capable
      - ``02001000`` (1.0.3)
@@ -667,8 +609,8 @@ firmware.
    * - LinkBuds UC, Open, Fit, Clip, Speaker
      - 2 (v2), BLE capable
      - see Hardware verification
-     - deduced: ``LE_…`` names in ``KnownDeviceNames`` (Auto Play, a v2-only function ``B1``);
-       ModelSeries ``LINK_BUDS`` (``60``) exists only in v2
+     - deduced: ``LE_…`` device names (Auto Play, a v2-only function ``B1``); ModelSeries
+       ``LINK_BUDS`` (``60``) exists only in v2
    * - ULT series (ULT Wear etc.)
      - 2 (v2)
      - see Hardware verification
@@ -690,23 +632,20 @@ firmware.
    * - WI-SP600N
      - 1 (v1)
      - ``4010``
-     - **external**: GB ``01 00 40 10``. In the app: ``feature/generalsetting/b`` (general setting
-       1 is an assignable button)
+     - **external**: GB ``01 00 40 10``. In the app: general setting 1 is an assignable button
    * - WF-1000X, WF-SP700N
      - 1 (v1), CSR/GAIA firmware update
      - see Hardware verification
-     - code: ``UpdateCapability.f44044h``, read only by the CSR branch of
-       ``DeviceCapabilityTableset1Builder.b`` (TWS flag) and ``CsrFwUpdateFragment``. ``csr.q1.Q1``
-       special-cases WF-1000X firmware 2.0.0
+     - code: a TWS flag read only by the CSR firmware-update branch; WF-1000X firmware 2.0.0 is
+       special-cased
    * - WF-H800
      - 1 (v1)
      - see Hardware verification
-     - code: ``DeviceCapabilityTableset1.n0``
+     - code: keep-alive gate
    * - WI-1000XM2, WH-H910N, WH-H810
      - see Hardware verification
      - see Hardware verification
-     - the app names them only in ``DeviceState.g``, a firmware gate (EQ/upscaling) that runs for
-       both table sets
+     - the app names them only in a firmware gate (EQ/upscaling) that runs for both table sets
 
 In practice a client should check the advertised SDP UUIDs (``956C7B26…`` → v2, ``96CC203E…`` →
 v1), then send ``CONNECT_GET_PROTOCOL_INFO`` in that version's form and read the version. MDR over
@@ -740,9 +679,9 @@ Per-device values no app code or published capture gives. Frames per
      - On the MDR RFCOMM channel: ``3E 0C 00 00 00 00 02 00 00 0E 3C``
        (``CONNECT_GET_PROTOCOL_INFO``, ``00 00``)
      - Payload ``01 00 hi lo`` (4 bytes) → v1 version ``hilo``, must be in the v1 list;
-       ``01 00 v3 v2 v1 v0 t1 t2`` (8 bytes) → v2 version, must be in ``hv.d0.f63879b``,
-       ``t1``/``t2`` = ``00`` table enabled. A version outside the lists is a device Sound Connect
-       13.4.0 refuses (``UNAVAILABLE_PROTOCOL_VERSION``)
+       ``01 00 v3 v2 v1 v0 t1 t2`` (8 bytes) → v2 version, must be in the v2 list, ``t1``/``t2`` =
+       ``00`` table enabled. A version outside the lists is a device Sound Connect 13.4.0 refuses
+       (``UNAVAILABLE_PROTOCOL_VERSION``)
    * - 3
      - Support-function list for the advertisement-bit study in
        :ref:`ble-and-other-transports.md <ble-and-other-transports-hardware-verification>`

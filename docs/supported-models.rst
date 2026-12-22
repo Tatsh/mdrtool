@@ -5,14 +5,13 @@ Supported models
 
 Every product Sony lists as compatible with **Sony | Sound Connect** 13.4.0, with its protocol
 generation, transports, firmware-update path and the evidence for each value. Unverified against
-hardware by this project; hardware captures cited below were made by other projects. Code
-references are the obfuscated names in 13.4.0 (paths under ``com/sony/songpal/`` shortened).
+hardware by this project; hardware captures cited below were made by other projects.
 
 **Short version.** The app carries no product list: Sony's compatible-models page names 56
 products, and the app learns everything else from the device (``CONNECT_*``,
 :doc:`models.md <models>`). Every product on the list speaks MDR, the only device protocol the app
-sends (``TandemMdrTransportImpl.n``: ``DATA_MDR``, ``DATA_MDR_NO2``, ``LARGE_DATA_MDR``), over
-RFCOMM or, when paired as LE Audio, over GATT (INZONE Buds has no classic audio profile). Speakers
+sends (``DATA_MDR``, ``DATA_MDR_NO2``, ``LARGE_DATA_MDR``), over RFCOMM or, when paired as LE Audio,
+over GATT (INZONE Buds has no classic audio profile). Speakers
 use the same v2 tables as headphones plus table-2 ``PARTY`` and the speaker ``SYSTEM`` types.
 Counts: 19 over-ear, 19 earbuds, 6 neckband, 2 gaming, 4 speakers, 4 party speakers, 2 neck
 speakers; 26 v2, 9 v1, 21 read on hardware (HV-1).
@@ -44,8 +43,7 @@ Sources
        :ref:`Help-guide facts <supported-models-help-guide-facts>`)
      - Sony docs
    * - GB
-     - Gadgetbridge ``devices/sony/headphones/**`` at ``fa2d43ff0`` (2026-12-20): coordinators,
-       ``SonyHeadphonesProtocol.java`` capture comments, git history
+     - Gadgetbridge at ``fa2d43ff0`` (2026-12-20): coordinators, capture comments, git history
      - external-hardware
    * - PF
      - `Omega-Destroyer/PairFree <https://github.com/Omega-Destroyer/PairFree/tree/29a89bfcad628f4bc7c57b6d9bae848be78d5055/data/sony/reports>`__
@@ -53,7 +51,7 @@ Sources
        replies
      - external-hardware
    * - ncr
-     - `ncr/omarchy-headphones `PROTOCOL.md` <https://github.com/ncr/omarchy-headphones/blob/a342576091b6c62deb84c007ad58bae988bbf7c5/PROTOCOL.md>`__
+     - `ncr/omarchy-headphones PROTOCOL.md <https://github.com/ncr/omarchy-headphones/blob/a342576091b6c62deb84c007ad58bae988bbf7c5/PROTOCOL.md>`__
        at ``a342576``
      - external-hardware
    * - SHC
@@ -61,17 +59,10 @@ Sources
        (``Client/Constants.h``)
      - external-hardware
    * - code
-     - jadx output of 13.4.0; resources ``res-base/res``, ``res-en``; assets ``raw/assets``
+     - the app's bundled data (13.4.0)
      - code / resource
 
-Ghidra (project ``songpal``: ``classes*.dex``, ``libSCFCoreJNI.so``) was searched for ``SRS-``,
-``ULT ``, ``HT-A``, ``WH-G``, ``WF-G``, ``INZONE``, ``LinkBuds``, ``WH-CH``, ``WF-C``, ``XB9``,
-``XB7``, ``1000X``: no matches. ``libSCFCoreJNI.so`` holds no model names; for the dex files the
-jadx search above is the source, since Ghidra's dex string search also returns nothing for
-``WF-1000X``, which jadx shows in ``UpdateCapability``. Resources hold no model names either: model
-images and names come from the cloud (``getAllCloudModelInfos``,
-``raw/assets/model_info_list_for_debug.json``), and the only drawables are generic
-(``a_mdr_model_image_default*``, ``a_partypad_*``, ``a_djcontrol_*``, ``a_partylight_*``).
+Model images and names come from the cloud (``model_info_list_for_debug.json``).
 
 .. _supported-models-product-table:
 
@@ -84,15 +75,14 @@ Columns: **Gen** = table set / protocol generation (v1 = RFCOMM ``96CC203E-…``
 = MDR over classic SPP; GATT = MDR over BLE (``5b833e20-…``), taken when the device is paired as LE
 Audio or, on Xperia QTI LE Audio phones, when it carries the ``443cce33-…`` SDP marker
 (:ref:`ble-and-other-transports.md <ble-and-other-transports-when-the-app-uses-gatt-instead-of-rfcomm>`);
-BLE (``LE_…``) = the device has a BLE side under that name, used by Auto Play / Sound AR
-(``KnownDeviceNames``); LE Audio = LC3 audio, managed through the ``LEA``/``AUDIO`` types. A row
+BLE (``LE_…``) = the device has a BLE side under that name, used by Auto Play / Sound AR; LE Audio
+= LC3 audio, managed through the ``LEA``/``AUDIO`` types. A row
 without "LE Audio" is a product whose Sony guide names only classic codecs
 (:ref:`LE Audio and codecs <supported-models-le-audio-and-codecs-headphones>`); a v2 row without
-"GATT" has its GATT availability in HV-5. **FW** = update library
-(``UpdateCapability.LibraryType``): v2 picks it from the support-function list
-(``DeviceCapabilityTableset2Builder.d``: ``32``/``34``/``35``/``36`` or MTK voice guidance → MTK,
-``30`` → Tandem, ``38`` → Music Center app); v1 uses CSR below protocol ``4000``, else the module
-in ``UPDT`` ``UPDATE_METHOD`` (:doc:`firmware-update.md <firmware-update>`). **Ev** = evidence: C
+"GATT" has its GATT availability in HV-5. **FW** = update library: v2 picks it from the
+support-function list (``32``/``34``/``35``/``36`` or MTK voice guidance → MTK, ``30`` → Tandem,
+``38`` → Music Center app); v1 uses CSR below protocol ``4000``, else the module in ``UPDT``
+``UPDATE_METHOD`` (:doc:`firmware-update.md <firmware-update>`). **Ev** = evidence: C
 code, R resource, X external-hardware, S Sony docs. ``HV-n`` = row n of
 :ref:`Hardware verification <supported-models-hardware-verification>`.
 
@@ -121,10 +111,8 @@ Headphones (Sony: "Headphones")
      - RFCOMM; BLE (``LE_1000X THE COLLEXION``); LE Audio + Auracast receive
      - HV-3
      - C S
-     - US; HG ``mdr/2998`` (H019 LE Audio, H030 Auracast, H053 LC3); ``KnownDeviceNames.TEMP_A``
-       name decoded from ``autoplay/core/devices/n.a`` + ``d90.a`` (XOR with ``m.f44528b``) =
-       ``LE_1000X THE COLLEXION``; ``SupportedModel.D0D31`` (ad ModelId ``31`` MDR_WH, model
-       ``0D``) → ``q60.i``; Auto Play is v2-only (``B1``)
+     - US; HG ``mdr/2998`` (H019 LE Audio, H030 Auracast, H053 LC3); ad ModelId ``31`` MDR_WH,
+       model ``0D``; Auto Play is v2-only (``B1``)
    * - 2
      - LinkBuds (WF-L900)
      - earbuds
@@ -133,8 +121,7 @@ Headphones (Sony: "Headphones")
      - RFCOMM; BLE (``LE_LinkBuds``)
      - HV-3
      - X C S
-     - US; GB capture ``01 00 02 00 10 00 00 00``; ``KnownDeviceNames.LINKBUDS``,
-       ``SupportedModel.D0532``; ``automagic.a`` update-info ID ``5630981``
+     - US; GB capture ``01 00 02 00 10 00 00 00``; firmware-server update-info ID ``5630981``
    * - 3
      - LinkBuds Clip (WF-LC900)
      - earbuds
@@ -143,8 +130,7 @@ Headphones (Sony: "Headphones")
      - RFCOMM; BLE (``LE_LinkBuds Clip``); LE Audio HV-4
      - HV-3
      - C S
-     - US; ``KnownDeviceNames.LINKBUDS_CLIP``, ``SupportedModel.D0F32``; HG ``mdr/2999`` (SBC, AAC
-       only)
+     - US; HG ``mdr/2999`` (SBC, AAC only)
    * - 4
      - LinkBuds Fit (WF-LS910N)
      - earbuds
@@ -153,9 +139,7 @@ Headphones (Sony: "Headphones")
      - RFCOMM; BLE; LE Audio
      - HV-3
      - C S
-     - US; HG LE Audio, LC3; ``ModelNameHashValue.LINKBUDS_FIT`` (SHA-256 of ``LinkBuds Fit`` and
-       of model code ``YY2975``) in ``kmp/feature/lea/a`` (LE Audio switch list) and
-       ``j2objc/feature/leaudio/e`` (protocol < ``03003030``); ``SupportedModel.D0B32``
+     - US; HG LE Audio, LC3; model code ``YY2975``; in-app LE Audio switch, protocol < ``03003030``
    * - 5
      - LinkBuds Open (WF-L910)
      - earbuds
@@ -164,8 +148,7 @@ Headphones (Sony: "Headphones")
      - RFCOMM; BLE; LE Audio
      - HV-3
      - C S
-     - US; HG LE Audio, LC3; ``ModelNameHashValue.LINKBUDS_OPEN`` (``LinkBuds Open``, ``YY2964``),
-       ``leaudio/e`` (< ``03003031``); ``SupportedModel.D0A32``
+     - US; HG LE Audio, LC3; model code ``YY2964``; in-app LE Audio switch, protocol < ``03003031``
    * - 6
      - LinkBuds S (WF-LS900N)
      - earbuds
@@ -174,9 +157,8 @@ Headphones (Sony: "Headphones")
      - RFCOMM; BLE; LE Audio
      - HV-3
      - X C S
-     - US; HG LE Audio, LC3; GB ``01 00 03 00 00 07 00 00``; ``kmp/feature/lea/a`` list holds
-       SHA-256(``LinkBuds S``) and model code ``YY2950``; ``SupportedModel.D0632``; ``automagic.a``
-       ID ``1300112``
+     - US; HG LE Audio, LC3; GB ``01 00 03 00 00 07 00 00``; in-app LE Audio switch list, model
+       code ``YY2950``; firmware-server ID ``1300112``
    * - 7
      - LinkBuds UC (WF-L900UC)
      - earbuds
@@ -185,7 +167,7 @@ Headphones (Sony: "Headphones")
      - RFCOMM; BLE (``LE_LinkBuds UC``)
      - HV-3
      - C S
-     - US; ``KnownDeviceNames.LINKBUDS_UC``, ``SupportedModel.D0732``
+     - US
    * - 8
      - MDR-XB950B1
      - over-ear
@@ -212,9 +194,8 @@ Headphones (Sony: "Headphones")
      - RFCOMM; LE Audio HV-4
      - HV-3
      - X S
-     - US; GB ``SonyWHULT900NCoordinator``: ``QuickAccess`` and ``AmbientSoundControl2`` (NCASM
-       type ``17``) exist only in ``SonyProtocolImplV2``; ``preferServiceV2``; HG ``mdr/2981``
-       (SBC, AAC, LDAC)
+     - US; GB: NCASM type ``17`` (ambient sound control 2) and quick access are v2-only; HG
+       ``mdr/2981`` (SBC, AAC, LDAC)
    * - 11
      - WF-1000X
      - earbuds
@@ -223,7 +204,7 @@ Headphones (Sony: "Headphones")
      - RFCOMM; GAIA RFCOMM ``7B265B0E-…``
      - CSR
      - C S
-     - US; ``UpdateCapability`` (``"WF-1000X"``, CSR TWS flag), ``csr.q1.Q1`` (firmware 2.0.0 case)
+     - US; CSR TWS update flag; firmware 2.0.0 special case
    * - 12
      - WF-1000XM3
      - earbuds
@@ -232,8 +213,8 @@ Headphones (Sony: "Headphones")
      - RFCOMM
      - HV-3
      - C X S
-     - US; ``DeviceCapabilityTableset1.n0`` (table-set-1 class, keep-alive list); GB added it
-       2022-05-14 (``b46b1278b``), before GB had v2 (``8fdfbfa97``)
+     - US; keep-alive without ``TANDEM_KEEP_ALIVE`` (table set 1); GB added it 2022-05-14
+       (``b46b1278b``), before GB had v2 (``8fdfbfa97``)
    * - 13
      - WF-1000XM4
      - earbuds
@@ -242,7 +223,7 @@ Headphones (Sony: "Headphones")
      - RFCOMM
      - HV-3
      - X C S
-     - US; GB ``01 00 01 00 00 00 00 00``; ``automagic.a`` ID ``1301211``; debug asset
+     - US; GB ``01 00 01 00 00 00 00 00``; firmware-server ID ``1301211``; debug asset
        ``model_id 0x32``, ``model_number 0x03`` (R)
    * - 14
      - WF-1000XM5
@@ -256,8 +237,7 @@ Headphones (Sony: "Headphones")
        (``01 00 03 00 30 18 00 00``, table-1 function ``34`` = MTK auto update), PF
        ``…_le-audio.txt`` (GATT route on a Galaxy S24 Ultra; LE-session functions ``47``–``4C``,
        ``4E``, ``4F``, table-2 ``6F``; both lists carry ``40``, ``42``, ``44``, table-2 ``60``,
-       ``61``, ``63``); ``ModelNameHashValue.WF_1000XM5`` (``YY2963``), ``leaudio/e`` (<
-       ``03003029``); ``SupportedModel.D0932``
+       ``61``, ``63``); model code ``YY2963``, in-app LE Audio switch protocol < ``03003029``
    * - 15
      - WF-1000XM6
      - earbuds
@@ -267,8 +247,7 @@ Headphones (Sony: "Headphones")
      - HV-3
      - X C S
      - US; HG LE Audio (F025), LC3; PF ``WF-1000XM6_0.11.2.txt`` (table set 2, EQEBB type ``04``);
-       ``ModelNameHashValue.WF_1000XM6`` (``YY2985``), ``leaudio/e`` (< ``03003033``);
-       ``SupportedModel.D0E32``; ``HelpLinkModel``
+       model code ``YY2985``, in-app LE Audio switch protocol < ``03003033``
    * - 16
      - WF-C500
      - earbuds
@@ -277,9 +256,8 @@ Headphones (Sony: "Headphones")
      - RFCOMM
      - MTK
      - X R S
-     - US; PF ``WF-C500_1.0.4.txt`` (``01 00 02 00 00 01 00 00``; function ``32`` = MTK); GB
-       ``BatteryDual2`` ("not supported by V1", ``SonyProtocolImplV1`` line 1466); debug asset
-       ``model_id 0x32``, ``model_number 0x4``
+     - US; PF ``WF-C500_1.0.4.txt`` (``01 00 02 00 00 01 00 00``; function ``32`` = MTK); GB: dual
+       battery not supported by v1; debug asset ``model_id 0x32``, ``model_number 0x4``
    * - 17
      - WF-C510
      - earbuds
@@ -288,7 +266,7 @@ Headphones (Sony: "Headphones")
      - RFCOMM
      - HV-3
      - X S
-     - US; GB ``SonyWFC510Coordinator``: ``BatteryDual2``, ``AmbientSoundControl2`` (v2-only)
+     - US; GB: dual battery and ambient sound control 2 (v2-only)
    * - 18
      - WF-C700N
      - earbuds
@@ -297,7 +275,7 @@ Headphones (Sony: "Headphones")
      - RFCOMM
      - HV-3
      - X S
-     - US; GB ``SonyWFC700NCoordinator``: ``BatteryDual2``, ``AmbientSoundControl2``
+     - US; GB: dual battery and ambient sound control 2
    * - 19
      - WF-C710N
      - earbuds
@@ -306,8 +284,8 @@ Headphones (Sony: "Headphones")
      - RFCOMM; BLE (``LE_WF-C710N`` per earbud); LE Audio HV-4
      - HV-3
      - X S
-     - US; GB ``SonyWFC710NCoordinator`` (``BatteryDual2``, ``AmbientSoundControl2``; name pattern
-       skips "a separate LE_WF-C710N" per earbud); HG ``mdr/2986sa`` (SBC, AAC)
+     - US; GB: dual battery and ambient sound control 2 (name pattern skips "a separate
+       LE_WF-C710N" per earbud); HG ``mdr/2986sa`` (SBC, AAC)
    * - 20
      - WF-H800
      - earbuds
@@ -316,7 +294,7 @@ Headphones (Sony: "Headphones")
      - RFCOMM
      - HV-3
      - C S
-     - US; ``DeviceCapabilityTableset1.n0``; ``DeviceState.g`` (gate "2.0.0")
+     - US; keep-alive without ``TANDEM_KEEP_ALIVE`` (table set 1); EQ firmware gate "2.0.0"
    * - 21
      - WF-SP700N
      - earbuds
@@ -325,7 +303,7 @@ Headphones (Sony: "Headphones")
      - RFCOMM; GAIA RFCOMM
      - CSR
      - C S
-     - US; ``UpdateCapability`` (``"WF-SP700N"``)
+     - US; CSR TWS update flag
    * - 22
      - WF-SP800N
      - earbuds
@@ -352,8 +330,8 @@ Headphones (Sony: "Headphones")
      - RFCOMM
      - HV-3
      - X S
-     - US; GB added it 2022-10-20 (``1dca05485``) while GB had only ``SonyProtocolImplV1``; v2
-       arrived 2022-10-22 (``8fdfbfa97``)
+     - US; GB added it 2022-10-20 (``1dca05485``) while GB had only v1; v2 arrived 2022-10-22
+       (``8fdfbfa97``)
    * - 25
      - WH-1000XM3
      - over-ear
@@ -362,7 +340,7 @@ Headphones (Sony: "Headphones")
      - RFCOMM
      - HV-3
      - X S
-     - US; GB ``01 00 40 10``; SHC (v1 UUID only); ``SlDummyData`` (debug)
+     - US; GB ``01 00 40 10``; SHC (v1 UUID only)
    * - 26
      - WH-1000XM4
      - over-ear
@@ -373,8 +351,7 @@ Headphones (Sony: "Headphones")
      - X S
      - US; ncr ``01 00 70 00`` (v1 UUID); PF ``WH-1000XM4_3.0.1.txt``
        (``connect_ret_protocol_info 00 70 00``, series ``30`` PREMIUM, v1 function ``30``
-       FW_UPDATE); ``ModelNameHashValue.WH_1000XM4`` (``YY2943``), used by ``vx.m`` (speak-to-chat
-       tips)
+       FW_UPDATE); model code ``YY2943``, used for speak-to-chat tips
    * - 27
      - WH-1000XM5
      - over-ear
@@ -383,8 +360,7 @@ Headphones (Sony: "Headphones")
      - RFCOMM; BLE (``LE_WH-1000XM5``)
      - HV-3
      - X C S
-     - US; GB ``01 00 03 00 00 00 00 00``; ncr ``01 00 03 00 20 16 00 00``;
-       ``ModelNameHashValue.WH_1000XM5`` (``YY2954``); ``SupportedModel.D0731``
+     - US; GB ``01 00 03 00 00 00 00 00``; ncr ``01 00 03 00 20 16 00 00``; model code ``YY2954``
    * - 28
      - WH-1000XM6
      - over-ear
@@ -393,9 +369,9 @@ Headphones (Sony: "Headphones")
      - RFCOMM; BLE; LE Audio + Auracast receive
      - HV-3
      - C S
-     - US; HG ``mdr/2984`` (LE Audio, Auracast, LC3); ``hv.b`` renames MODEL_NAME to ``WH-1000XM6``
-       for exactly these versions; ``ModelNameHashValue.WH_1000XM6`` (``YY2984``), ``leaudio/e`` (<
-       ``03003032``); ``SupportedModel.D0B31``
+     - US; HG ``mdr/2984`` (LE Audio, Auracast, LC3); the app renames MODEL_NAME to ``WH-1000XM6``
+       for exactly these versions; model code ``YY2984``, in-app LE Audio switch protocol <
+       ``03003032``
    * - 29
      - WH-CH520
      - over-ear
@@ -422,7 +398,7 @@ Headphones (Sony: "Headphones")
      - RFCOMM
      - HV-3
      - X S
-     - US; ncr ``01 00 03 00 10 02 00 00``, UUID ``956c7b26-…``; GB ``SonyWHCH720NCoordinator``
+     - US; ncr ``01 00 03 00 10 02 00 00``, UUID ``956c7b26-…``; GB
    * - 32
      - WH-H800
      - over-ear
@@ -440,7 +416,7 @@ Headphones (Sony: "Headphones")
      - RFCOMM
      - HV-3
      - C S
-     - US; ``DeviceState.g`` (gate "2.0.2", runs for both table sets)
+     - US; EQ firmware gate "2.0.2" (both table sets)
    * - 34
      - WH-H900N
      - over-ear
@@ -458,7 +434,7 @@ Headphones (Sony: "Headphones")
      - RFCOMM
      - HV-3
      - C S
-     - US; ``DeviceState.g`` (gate "2.0.2")
+     - US; EQ firmware gate "2.0.2"
    * - 36
      - WH-XB700
      - over-ear
@@ -503,7 +479,7 @@ Headphones (Sony: "Headphones")
      - RFCOMM
      - HV-3
      - C S
-     - US; ``DeviceState.g`` (gate "2.0.2")
+     - US; EQ firmware gate "2.0.2"
    * - 41
      - WI-C100
      - neckband
@@ -512,7 +488,7 @@ Headphones (Sony: "Headphones")
      - RFCOMM
      - HV-3
      - X S
-     - US; GB ``SonyWIC100Coordinator`` (capabilities exist in both GB implementations)
+     - US; GB (capabilities exist in both GB implementations)
    * - 42
      - WI-C600N
      - neckband
@@ -539,7 +515,7 @@ Headphones (Sony: "Headphones")
      - RFCOMM
      - HV-3
      - X C S
-     - US; GB ``01 00 40 10``; ``feature/generalsetting/b`` (general setting 1 = assignable button)
+     - US; GB ``01 00 40 10``; general setting 1 shown as assignable button
 
 .. _supported-models-gaming-headphones-sony-gaming-headphones:
 
@@ -563,11 +539,11 @@ Gaming headphones (Sony: "Gaming Headphones")
      - earbuds (gaming)
      - v2
      - HV-2
-     - GATT (LE-paired route, ``q0.g0``); LE Audio only (USB transceiver otherwise); RFCOMM HV-5
+     - GATT (LE-paired route); LE Audio only (USB transceiver otherwise); RFCOMM HV-5
      - HV-3
      - C S
      - US; HG ``mdr/2977`` (LC3 only; TMAP/GMAP/CSIP/MCP/VCP/CCP, no classic audio profile); ad
-       ``ModelId`` ``34`` MDR_WF_G; ModelSeries ``90`` GAMING, assignable
+       model ID ``34`` MDR_WF_G; model series ``90`` GAMING, assignable
        ``GAME_UP``/``CHAT_UP``/``MIC_MUTE``, preset ``CHAT_MIX``, table-1 ``43``
        TWS_SUPPORTS_LEA_UNI_LEA_BROAD (LE Audio without A2DP) and table-2 ``F9`` mic on/off exist
        only in v2
@@ -579,8 +555,8 @@ Gaming headphones (Sony: "Gaming Headphones")
      - RFCOMM; LE Audio
      - HV-3
      - C S
-     - US; HG ``mdr/2987`` (LE Audio, SBC/AAC/LC3); ad ``ModelId`` ``35`` MDR_WH_G; same v2-only
-       gaming enums
+     - US; HG ``mdr/2987`` (LE Audio, SBC/AAC/LC3); ad model ID ``35`` MDR_WH_G; same v2-only
+       gaming values
 
 .. _supported-models-wireless-speakers-sony-wireless-speakers:
 
@@ -616,9 +592,8 @@ Wireless speakers (Sony: "Wireless Speakers")
      - RFCOMM; BLE (``LE_LinkBuds Speaker``)
      - HV-3
      - C S
-     - US; HG ``speaker/7863``; ``KnownDeviceNames.LINKBUDS_SPEAKER``, ``SupportedModel.S1A01`` (ad
-       ModelId ``01`` PAS_SRS, model ``1A``) → ``r60.a``; Auto Play (``B1``) and link auto switch
-       for speaker (table-2 ``F7``) exist only in v2
+     - US; HG ``speaker/7863``; ad ModelId ``01`` PAS_SRS, model ``1A``; Auto Play (``B1``) and
+       link auto switch for speaker (table-2 ``F7``) exist only in v2
    * - 49
      - SRS-NS7
      - other (neck speaker)
@@ -712,63 +687,61 @@ identify products, and what each one controls.
 .. list-table::
    :header-rows: 1
 
-   * - Table
+   * - Mechanism
      - Keys
      - Products
      - Controls
-   * - ``KnownDeviceNames`` (``kmp/autoplay/core/devices``)
+   * - BLE device-name table
      - BLE name with ``LE_``
      - LinkBuds, LinkBuds S, WH-1000XM5, LinkBuds UC, WF-1000XM5, LinkBuds Speaker, LinkBuds Open,
-       LinkBuds Fit, WH-1000XM6, WF-1000XM6, LinkBuds Clip, ``TEMP_A`` = ``LE_1000X THE COLLEXION``
-     - Auto Play device profile (``f.c`` → ``q60.a``…``k``, ``r60.a``)
-   * - ``SupportedModel`` (same package)
-     - ad model number, ad ``ModelId`` (from cloud ``d``)
+       LinkBuds Fit, WH-1000XM6, WF-1000XM6, LinkBuds Clip, 1000X THE COLLEXION
+     - Auto Play device profile
+   * - advertisement model table
+     - ad model number, ad model ID (from cloud)
      - see :ref:`Auto Play model IDs <supported-models-auto-play-model-ids>`
-     - same profiles, looked up by ID (``f.b``)
-   * - ``ModelNameHashValue`` (``kmp/feature/lea``, ``j2objc/feature/leaudio``)
-     - SHA-256 of the reported model name (``kh0.a``; ``getModelNameDigestBytes``), matched against
-       a "pet name" hash and a model-code hash
+     - same profiles, looked up by ID
+   * - model-name hash table
+     - SHA-256 of the reported model name, matched against a "pet name" hash and a model-code hash
      - WF-1000XM5, LinkBuds Open, LinkBuds Fit, WH-1000XM6, WF-1000XM6, WH-1000XM4, WH-1000XM5,
-       ``WH_1000XM4C`` (= SHA-256 of ``WH-1000XM4C``, code ``YY3013``)
+       WH-1000XM4C (code ``YY3013``)
      - see :ref:`LE Audio model gates <supported-models-le-audio-model-gates>`
-   * - ``kmp/feature/lea/a.f49372b``
+   * - LE Audio trial-dialog hash list
      - 20 SHA-256 values
      - pet names LinkBuds S, WF-1000XM5, LinkBuds Open, LinkBuds Fit, WH-1000XM6, WF-1000XM6; codes
        ``YY2950``, ``YY2963``, ``YY2964``, ``YY2975``, ``YY2984``, ``YY2985``, ``YY3005``,
        ``YY3006``, ``YY3008``, ``YY3009``; four more pet-name hashes match no name on US/UK
        (prefixes ``ea56aee0``, ``93da810d``, ``903a2600``, ``efb9db88``)
-     - trial dialog when switching to an LE Audio connection mode (``connectionmode/h``, ``b0``,
-       ``v``)
-   * - ``DeviceState.g``
+     - trial dialog when switching to an LE Audio connection mode
+   * - EQ firmware gate
      - model name + firmware
      - WI-1000XM2, WH-H910N, WH-H810 (> 2.0.2), WF-H800 (> 2.0.0), WF-1000XM3 (> 3.0.0), WH-1000XM4
        (any)
-     - flag passed to the EQ state sender (``w.a`` → ``z50.b`` / ``a60.d``)
-   * - ``DeviceCapabilityTableset1.n0``
+     - flag passed to the EQ state sender
+   * - keep-alive model list
      - model name
      - WF-1000XM3, WF-H800
      - keep-alive without ``TANDEM_KEEP_ALIVE``
-   * - ``UpdateCapability``
+   * - CSR update-flag list
      - model name
      - WF-1000X, WF-SP700N
      - CSR TWS update flag
-   * - ``feature/generalsetting/b``
+   * - general-setting-1 button list
      - model name
      - WI-SP600N
      - general setting 1 shown as assignable button
-   * - ``hv.b``, ``YhBadgeDeviceNameCorrector``
+   * - MODEL_NAME fix-up
      - protocol version / name
      - WH-1000XM6
      - MODEL_NAME fix-ups (:doc:`models.md <models>`)
-   * - ``automagic.a.e``
+   * - firmware-server request IDs
      - model name
      - WF-1000XM4, LinkBuds, LinkBuds S
      - firmware-server request IDs
-   * - ``HelpLinkModel``, ``ChatbotController``
+   * - help-link / chatbot
      - model name
      - WF-1000XM5, WF-1000XM6
      - help links / chatbot
-   * - ``ble/central/param/audio/ModelId``
+   * - advertisement ModelId byte
      - ad byte
      - categories only: PAS (``00``–``03``: TEST, SRS, HT, LSPX), HAS (``10``–``14``), HA
        (``20``–``29``), MDR (``30`` TEST, ``31`` WH, ``32`` WF, ``33`` WI, ``34`` WF_G, ``35``
@@ -784,8 +757,8 @@ Model codes were recovered by hashing ``[A-Z]{2}[0-9]{4}``; pet names by hashing
 Auto Play model IDs
 ~~~~~~~~~~~~~~~~~~~
 
-``SupportedModel(number, id)``; ``id`` is the advertisement ``ModelId`` byte. Mapping through
-``autoplay/core/devices/f.b`` (by ID) and ``f.c`` (by name) to the same profile class:
+Each entry pairs an ad model number with the advertisement ModelId byte. The app looks a device up
+by ID or by name and resolves both to the same Auto Play profile:
 
 .. list-table::
    :header-rows: 1
@@ -793,77 +766,63 @@ Auto Play model IDs
    * - Enum
      - Ad model number
      - Ad ModelId
-     - Profile
      - Product
    * - ``D0532``
      - ``05``
      - ``32`` MDR_WF
-     - ``q60.a``
      - LinkBuds
    * - ``D0632``
      - ``06``
      - ``32``
-     - ``q60.b``
      - LinkBuds S
    * - ``D0732``
      - ``07``
      - ``32``
-     - ``q60.d``
      - LinkBuds UC
    * - ``D0731``
      - ``07``
      - ``31`` MDR_WH
-     - ``q60.c``
      - WH-1000XM5
    * - ``D0932``
      - ``09``
      - ``32``
-     - ``q60.e``
      - WF-1000XM5
    * - ``D0A32``
      - ``0A``
      - ``32``
-     - ``q60.f``
      - LinkBuds Open
    * - ``D0B32``
      - ``0B``
      - ``32``
-     - ``q60.h``
      - LinkBuds Fit
    * - ``D0B31``
      - ``0B``
      - ``31``
-     - ``q60.g``
      - WH-1000XM6
    * - ``D0E32``
      - ``0E``
      - ``32``
-     - ``q60.j``
      - WF-1000XM6
    * - ``D0F32``
      - ``0F``
      - ``32``
-     - ``q60.k``
      - LinkBuds Clip
    * - ``D0D31``
      - ``0D``
      - ``31``
-     - ``q60.i``
-     - 1000X THE COLLEXION (``TEMP_A``)
+     - 1000X THE COLLEXION
    * - ``S1A01``
      - ``1A``
      - ``01`` PAS_SRS
-     - ``r60.a``
      - LinkBuds Speaker
 
 Debug asset ``model_info_list_for_debug.json`` agrees with the scheme: WF-1000XM4 =
 ``model_id 0x32``, ``model_number 0x03``; WF-C500 = ``0x32``, ``0x4``.
 
-Each profile holds a ``ButtonTap`` pair (``j``) and minimum service versions per Auto Play music
-service (``o("0x…")``). LinkBuds Speaker (``r60.a``): taps DOUBLE / DOUBLE_LONG; Amazon Music and
-QQ Music ``0x0200`` (enabled), NetEase, Kugou, YouTube Music ``0x9999`` (disabled). WH-1000XM5
-(``q60.c``): DOUBLE / LONG; Amazon ``0x0150``, QQ/NetEase/Kugou ``0x0140``, YouTube Music
-``0x0152``, all enabled.
+Each profile defines a button-tap pair and minimum service versions per Auto Play music service.
+LinkBuds Speaker: taps DOUBLE / DOUBLE_LONG; Amazon Music and QQ Music ``0x0200`` (enabled),
+NetEase, Kugou, YouTube Music ``0x9999`` (disabled). WH-1000XM5: DOUBLE / LONG; Amazon ``0x0150``,
+QQ/NetEase/Kugou ``0x0140``, YouTube Music ``0x0152``, all enabled.
 
 .. _supported-models-le-audio-model-gates:
 
@@ -874,27 +833,21 @@ LE Audio model gates
    :header-rows: 1
 
    * - Gate
-     - Class
      - Rule
      - Effect
    * - In-app LE Audio switch needs newer firmware
-     - ``j2objc/feature/leaudio/e.a(version, name)``, read as ``tableset2.p.D()`` (version =
-       ``RET_PROTOCOL_INFO``, ``hv.e`` → ``hv.a.b`` → builder ``z0``)
      - true when name matches and protocol version < threshold: WF-1000XM5 ``03003029``, LinkBuds
        Fit ``03003030``, LinkBuds Open ``03003031``, WH-1000XM6 ``03003032``, WF-1000XM6
        ``03003033``
-     - ``FunctionCantBeUsedWithLeaConnectionThirdLayerFragment.ge`` opens the OS LE Audio switch
-       guide (``GUIDE_OS_LE_AUDIO_SWITCH``)
+     - opens the OS LE Audio switch guide (``GUIDE_OS_LE_AUDIO_SWITCH``)
    * - LE Audio trial dialog
-     - ``kmp/feature/lea/a.a(name)``
-     - name hash in ``f49372b``
-     - ``Trial_Test_*`` dialog before switching to an LEA ``QualityPriorValue``
+     - reported name hash is in the trial-dialog list
+     - trial dialog before switching to an LE Audio connection mode
    * - Old-LEA versions
-     - ``hv.d0.c`` (``03000010``–``03000013``, ``03000018``, ``03001004``, ``03002000``)
-     - see :doc:`models.md <models>`
+     - versions ``03000010``–``03000013``, ``03000018``, ``03001004``, ``03002000`` (see
+       :doc:`models.md <models>`)
      - LE Audio environment checks
    * - Speak-to-chat tips
-     - ``vx/m.i``
      - WH-1000XM4 or WH-1000XM5
      - touch-panel tips card
 
@@ -1139,24 +1092,23 @@ list.
        special mode, phone info
      - ``10``–``17``, ``19``
      - ``10`` ``12`` ``14`` ``18`` ``1B``
-     - ``ProtocolDeviceSpecialMode`` STEREO_PAIR, PARTY_CONNECT, PARTY_CHAIN\_*, AURACAST\_*
-       (speakers); USB_DONGLE (gaming)
+     - STEREO_PAIR, PARTY_CONNECT, PARTY_CHAIN\_*, AURACAST\_* (speakers); USB_DONGLE (gaming)
      - :doc:`power-and-common.md <power-and-common>`
    * - POWER (1): battery, L/R, case, power off, keep alive, auto power off, stamina, caring
        charge, BT standby, battery safe mode
      - ``21`` (C500), ``23``, ``25``, ``27``, ``29``, ``2A``
      - ``20`` ``23`` ``27`` ``2C`` ``2D`` ``2E``
-     - ``ProtocolPowerExclusiveFunction`` ``01`` LIGHTING_MODE (speakers)
+     - ``01`` LIGHTING_MODE (speakers)
      - :doc:`power-and-common.md <power-and-common>`
    * - POWER (2): auto standby, caring charge, USB submersion, USB overheat
      - —
      - ``20``
-     - ``ProtocolMonitoringCapability`` ``01`` MONITOR_DURING_CASE_IN (earbuds)
+     - ``01`` MONITOR_DURING_CASE_IN (earbuds)
      - :doc:`power-and-common.md <power-and-common>`
    * - UPDT (1)
      - ``32`` (C500), ``34`` (XM5)
      - ``36``
-     - ``ProtocolTopology`` ``00`` SINGLE_SPEAKER, ``01`` TWS
+     - ``00`` SINGLE_SPEAKER, ``01`` TWS
      - :doc:`firmware-update.md <firmware-update>`
    * - LEA (1, 2)
      - ``40`` ``42`` ``44``; LE Audio session adds ``47``–``4C`` ``4E`` ``4F`` (XM5); T2 ``60``
@@ -1177,13 +1129,12 @@ list.
    * - SENSE (1): adaptive control, heart rate
      - ``70`` (XM5)
      - —
-     - ``ProtocolSenseHeartRateSensorType`` ``00`` TWS_CANAL_L (earbuds)
+     - ``00`` TWS_CANAL_L (earbuds)
      - :doc:`adaptive-sound-control.md <adaptive-sound-control>`
    * - OPT (1): NC optimizer, sound field, TV sound booster
      - —
      - ``83``
-     - ``84`` TV_SOUND_BOOSTER, ``ProtocolOptExclusiveFunctionType`` STEREO_PAIR / PARTY_CONNECT
-       (speakers)
+     - ``84`` TV_SOUND_BOOSTER, STEREO_PAIR / PARTY_CONNECT (speakers)
      - :doc:`playback-and-audio.md <playback-and-audio>`
    * - ALERT (1)
      - ``90`` ``92`` ``93`` ``94``
@@ -1199,7 +1150,7 @@ list.
    * - SAR_AUTO_PLAY (1)
      - ``B0`` ``B2`` ``B6``–``B8`` (XM5)
      - —
-     - Auto Play profiles ``q60.*`` (earbuds/headphones), ``r60.a`` (LinkBuds Speaker)
+     - Auto Play profiles (earbuds/headphones, LinkBuds Speaker)
      - :doc:`other-groups.md <other-groups>`
    * - LOG (1)
      - ``C1`` ``C2``
@@ -1225,8 +1176,7 @@ list.
    * - PERI (2)
      - ``31`` ``32`` (XM5)
      - ``31`` ``32``
-     - ``ProtocolPeripheralManagementDisableReason`` SPEAKER_ADD / STEREO_PAIR / PARTY\_* /
-       AURACAST\_* (speakers)
+     - SPEAKER_ADD / STEREO_PAIR / PARTY\_* / AURACAST\_* (speakers)
      - :doc:`multipoint.md <multipoint>`
    * - VOICE_GUIDANCE (2)
      - ``41`` (C500), ``42`` (XM5)
@@ -1241,10 +1191,9 @@ list.
    * - PARTY (2): DJ, illumination, karaoke, live karaoke, Auracast receiver
      - —
      - ``70`` (3, 5), ``71`` (5)
-     - DJ / illumination / karaoke (``70``–``75``, ``xn0``): speakers; Auracast receiver (``76``,
-       ``77``, ``aj0``): products Sony documents as Auracast receivers (WH-1000XM6, 1000X THE
-       COLLEXION, HG); ``AuracastAssistDisableReason`` DURING_PARTY_CHAIN / DURING_STEREO_PAIR
-       (speakers)
+     - DJ / illumination / karaoke (``70``–``75``): speakers; Auracast receiver (``76``, ``77``):
+       products Sony documents as Auracast receivers (WH-1000XM6, 1000X THE COLLEXION, HG);
+       DURING_PARTY_CHAIN / DURING_STEREO_PAIR (speakers)
      - :ref:`other-groups.md <other-groups-party-v2-table-2-speakers>`
    * - SYSTEM (2): wearing, tap, quick access, auto volume, Sony VA, link auto switch, mic,
        function change, USB browser, lighting
@@ -1270,17 +1219,17 @@ v1 groups (WH-1000XM2/3/4, WF-1000X/XM3, WF-SP700N/SP800N, WF-H800, WI-SP600N)
      - all
      - :doc:`models.md <models>`, :doc:`power-and-common.md <power-and-common>`
    * - VPT, SOUND_POSITION (``41``, ``42``)
-     - WH-1000XM2/3, WI-SP600N (GB ``SurroundMode``, ``SoundPosition``)
+     - WH-1000XM2/3, WI-SP600N (GB)
      - :doc:`playback-and-audio.md <playback-and-audio>`
    * - EQEBB (``51``–``53``)
      - all GB v1 models
      - :doc:`equalizer.md <equalizer>`
    * - NCASM, SENSE (``61``–``63``, ``71``)
-     - WH-1000XM4 ``62``, ``71`` (PF); GB ``AmbientSoundControl`` on WH-1000XM2/3, WF-1000XM3,
+     - WH-1000XM4 ``62``, ``71`` (PF); GB ambient sound control on WH-1000XM2/3, WF-1000XM3,
        WF-SP800N, WI-SP600N
      - :doc:`adaptive-sound-control.md <adaptive-sound-control>`
    * - OPT (``81``)
-     - WH-1000XM2/3/4 (GB ``AncOptimizer``)
+     - WH-1000XM2/3/4 (GB)
      - :doc:`playback-and-audio.md <playback-and-audio>`
    * - ALERT, PLAY, SPORTS (``92``, ``A1``, ``B1``)
      - WH-1000XM4 ``A1`` (PF); ``92``, ``B1`` in no capture (HV-3)
@@ -1335,26 +1284,24 @@ and ``03``.
    * - GET firmware version
      - 1
      - ``04`` | ``02``
-     - ``tm0.b``; v1 ``em0.k``
+     -
    * - RET firmware version
      - 1
      - ``05`` | ``02`` | n (1, ≤ ``80``) | ASCII (n)
-     - v2 ``tm0.g`` (validator ``v2.table1.e.b``: length = n + 1, n ≤ 128); v1 ``em0.y1``
+     - length = n + 1, n ≤ 128
    * - GET instruction guide
      - 1
      - ``04`` | ``04``
      - same
    * - RET instruction guide
      - 1
-     - ``05`` | ``04`` | n (1) | n × GuidanceCategory (1); length = 3 + n
-     - v2 ``tm0.h``; v1 ``em0.y1`` (inner class, same layout); bytes outside the enum are dropped
-       (``OUT_OF_RANGE``)
+     - ``05`` | ``04`` | n (1) | n × guidance category (1); length = 3 + n
+     - bytes outside the enum are dropped (``OUT_OF_RANGE``)
 
 Captures: ULT FIELD 5 ``05 02 04 35 36 30 30`` ("5600"); WF-C500 ``05 02 05 31 2e 30 2e 34``
 ("1.0.4"); WH-1000XM4 ``05 04 04 30 50 40 60`` (PF).
 
-**GuidanceCategory** (v2 ``v2/table1/connect/param/GuidanceCategory``; v1 has the entries marked
-v1):
+**Guidance categories** (v1 has the entries marked v1):
 
 .. list-table::
    :header-rows: 1
@@ -1369,7 +1316,7 @@ v1):
      - CHANGE_EARPIECE_WITH_EARPIECE_ASSISTANT
      -
    * - ``10``
-     - WEAR_EARPHONE (``BSON.NUMBER_INT``)
+     - WEAR_EARPHONE
      - yes
    * - ``20``
      - PLAY_BUTTON_OPERATION
@@ -1405,10 +1352,8 @@ v1):
      - AUTO_NC_OPTIMIZER
      -
 
-When the app asks: v1 at protocol ≥ ``5000`` (``fv.d``); v2 when ``hv.d0.d(version)``: version ≥
-``03001004`` and not ``03002013`` / ``03002014``. The list feeds
-``j2objc/tandem/features/instructionguide``
-(``GuidanceCategory.fromGuidanceCategoriesOfTableSet2``, builder argument of ``tableset2.p``).
+When the app requests the guide: v1 at protocol ≥ ``5000``; v2 when protocol version ≥
+``03001004`` and not ``03002013`` / ``03002014``.
 
 .. _supported-models-u2-support-functions-with-no-message-presence-flags:
 
@@ -1425,12 +1370,11 @@ U2. Support functions with no message (presence flags)
    * - ``15`` TUTORIAL_CONTENTS_SELECT_ON_CONCIERGE
      - 1
      - absent and protocol > ``03002014`` → app runs the old tutorial sequence
-     - ``hv.d0.e``
+     -
    * - ``21`` CHARGE_IN_USE
      - 2
-     - shows the "charge in use" tips card (``TipsInfoType.CHARGE_IN_USE``,
-       ``charge_in_use_appeal_of_feature``)
-     - ``tableset2.p`` line 714, ``mj.a``
+     - shows the "charge in use" tips card (``CHARGE_IN_USE``)
+     -
    * - ``1B`` DISPLAY_FW_VERSION, ``18`` DEVICE_SPECIAL_MODE, ``14`` BLE_SETUP, ``10``
        CONCIERGE_DATA
      - 1
@@ -1552,8 +1496,7 @@ U4. Gaming assignable values (INZONE)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Key-assignment values only gaming models use; the layouts are in
-:doc:`nc-amb-button.md <nc-amb-button>` (``reference/commands.json``, KMP
-``ProtocolAssignableFunction`` / ``ProtocolAssignablePreset``):
+:doc:`nc-amb-button.md <nc-amb-button>` (``reference/commands.json``):
 
 .. list-table::
    :header-rows: 1
@@ -1609,20 +1552,20 @@ Non-MDR tables
      - Evidence
    * - ``MC_NO1`` (``02``, ``12``)
      - Music Center: GATT ``TANDEM_V1_MC_SERVICE`` ``5b833e23``, ``TANDEM_V2_MC_SERVICE``
-       ``5b833e21``; UPDT FunctionType ``38`` FW_UPDATE_USING_MC_APP hands updates to the Music
-       Center app
+       ``5b833e21``; UPDT function ``38`` FW_UPDATE_USING_MC_APP hands updates to the Music Center
+       app
      - none
-     - not in the parsers' switch (``zl0.f``, ``zl0.g``): default branch, ACK if required, drop
+     - not handled: default branch, ACK if required, drop
    * - ``SSH`` (``07``, ``27``)
      - home theatre: GATT ``TANDEM_SSH_SERVICE`` ``5b833e25`` and the ``SSH_*`` setup
        characteristics (HDMI/ARC, TV power, ACS)
      - none
-     - not in the switch; ``SSH_*`` characteristics have no caller in the MDR code
+     - not handled; ``SSH_*`` characteristics are unused
        (:doc:`ble-and-other-transports.md <ble-and-other-transports>`)
    * - ``ICD`` (``09``, ``19``)
      - IC recorders (name only)
      - none
-     - default branch of ``zl0.f.x``: logged, ACKed, dropped
+     - default branch: logged, ACKed, dropped
    * - ``EV`` (``0A``, ``1A``)
      - none (name only)
      - none
@@ -1630,24 +1573,23 @@ Non-MDR tables
    * - ``COMMON`` (``0D``, ``1D``, ``2D``)
      - shared Tandem family table; ``FW_UPDATE_TANDEM_TRANSFER_USING_COMMON_TABLE`` (``37``) names
        it
-     - none: function ``37`` is not in ``DeviceCapabilityTableset2Builder.d`` (no library chosen
-       for it)
+     - none: function ``37`` chooses no update library
      - same
    * - ``DJ`` (table ``8``)
-     - DJ / party speakers (``TandemfamilyTableNumber`` only, no ``DataType``)
+     - DJ / party speakers (a table number only, no data type)
      - none; party speakers' DJ control goes over MDR table 2 ``PARTY`` type ``00``/``03``
-     - no ``DataType`` constant exists
+     - no data-type constant exists
    * - ``LED_BULB`` (table ``B``)
-     - LED bulb speakers; ad ``ModelId`` ``03`` PAS_LSPX, ad prefix ``SONY_LIGHTING`` ``0A 00``
+     - LED bulb speakers; ad model ID ``03`` PAS_LSPX, ad prefix ``SONY_LIGHTING`` ``0A 00``
      - none
-     - no ``DataType`` constant exists
+     - no data-type constant exists
    * - ``TANDEM_NO1`` / ``DATA`` (``00``, ``10``)
      - original Tandem
      - none
      - ACK, drop
 
 No product on US/UK sends these to Sound Connect: the app sends only ``DATA_MDR``,
-``DATA_MDR_NO2``, ``LARGE_DATA_MDR`` and ACKs (``TandemMdrTransportImpl.n``), and the speakers on
+``DATA_MDR_NO2``, ``LARGE_DATA_MDR`` and ACKs, and the speakers on
 the list are driven through MDR (PF ULT FIELD 3/5: table set 2 over ``956C7B26``). The app gives no
 further product link for these tables: it only ACKs and drops their frames
 (:doc:`models.md <models>`,
@@ -1672,8 +1614,8 @@ Cells no code, capture or Sony document fixes. Frames per :doc:`transport.md <tr
 
 - **HV-2 (Version)**, rows 1, 3–5, 7–12, 15, 17–21, 23–24, 30, 32–43, 45–50, 53–56. Send:
   ``3E 0C 00 00 00 00 02 00 00 0E 3C`` (``CONNECT_GET_PROTOCOL_INFO`` ``00 00``). Read: v1:
-  ``01 00 hi lo`` (version ``hilo``, must be in ``fv.d.f58217b``); v2: ``01 00 v3 v2 v1 v0 t1 t2``
-  (version must be in ``hv.d0.f63879b``; ``t1``/``t2`` ``00`` = table enabled). Any other value:
+  ``01 00 hi lo`` (version ``hilo``, must be in the v1 list); v2: ``01 00 v3 v2 v1 v0 t1 t2``
+  (version must be in the v2 list; ``t1``/``t2`` ``00`` = table enabled). Any other value:
   Sound Connect 13.4.0 stops with ``UNAVAILABLE_PROTOCOL_VERSION``.
 
 - **HV-3 (FW)**, rows 1–10, 12–13, 15, 17–20, 22–50, 53–56. Send: v2:
@@ -1698,7 +1640,7 @@ Cells no code, capture or Sony document fixes. Frames per :doc:`transport.md <tr
   device's service list confirms it. On 45, ``956C7B26-…`` in the classic SDP record → RFCOMM too.
 
 - **HV-6 (Instruction guide)**, any v2 ≥ ``03001004``. Send: ``3E 0C 00 00 00 00 02 04 04 16 3C``.
-  Read: ``05 04 n`` + n GuidanceCategory bytes (U1).
+  Read: ``05 04 n`` + n guidance category bytes (U1).
 
 Why these are here: the app has no product table (it reads all of this from the device), Sony's
 documents do not state protocol, chip or update library, and no external capture exists for these

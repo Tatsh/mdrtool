@@ -11,17 +11,13 @@ to use. The headphones never pick the setting themselves. How the setting is sen
 protocol generation:
 
 - **v2**: the setting goes inside a ``SENSE`` session, as ``SENSE_SET_PARAM`` (``0x78``). It is
-  **not** sent as ``NCASM_SET_PARAM`` (``v30/c``, controller
-  ``j2objc.application.adaptivesoundcontrol.o``).
+  **not** sent as ``NCASM_SET_PARAM``.
 
 - **v1**: the setting is sent as an ordinary ``NCASM_SET_PARAM`` (``0x68``). When the notification
-  sound is enabled, ``SENSE_SET_STATUS`` goes first (``u30/a``, controller
-  ``…adaptivesoundcontrol.j``).
+  sound is enabled, ``SENSE_SET_STATUS`` goes first.
 
-``…adaptivesoundcontrol.g`` picks the controller from the device's SENSE sender (``v30.c`` or
-``u30.a``). For v2, ``a60/l1`` uses ``ADAPTIVE_CONTROL_WITH_PARAMETER_NOTIFICATION`` when the
-device supports it (support flag ``c2()``). Otherwise it uses ``ADAPTIVE_CONTROL``. Without SENSE
-support it uses no sender (``t30/b``), and ``g`` throws.
+For v2 the device uses ``ADAPTIVE_CONTROL_WITH_PARAMETER_NOTIFICATION`` when it supports it,
+otherwise ``ADAPTIVE_CONTROL``. Without SENSE support there is no sender.
 
 A local client has to reproduce the policy itself.
 
@@ -30,59 +26,53 @@ A local client has to reproduce the policy itself.
 The app's policy
 ----------------
 
-``com.sony.songpal.mdr.application.adaptivesoundcontrol`` (Android) and
-``com.sony.songpal.mdr.j2objc.application.adaptivesoundcontrol`` (shared logic, base class ``c``).
-
 .. list-table::
    :header-rows: 1
 
    * - Input
      - Values
      - Source
-   * - Activity (``IshinAct``)
+   * - Activity
      - ``Stay``, ``LStay`` (long stay), ``Walk``, ``Run``, ``Vehicle``, ``None``
-     - Sony motion-activity engines (``com.sony.sai.motionactivityphone`` /
-       ``…motionactivityheadset``, wired in ``kg/b``), not Google ActivityRecognition
+     - Sony motion-activity engines, not Google ActivityRecognition
    * - Activity presets in UI
      - ``LongStay``, ``Walking``, ``Running``, ``Vehicle``
-     - ``ActivityRecognitionUiTab``
-   * - Place (``PlaceType``)
+     -
+   * - Place
      - ``Unknown``, ``Other``, ``Home``, ``Work``, ``Station``
-     - ``com.sony.songpal.contextlib`` (geofence / SCF engine)
-   * - Place icon (``PlaceDisplayType``)
+     - geofence / SCF engine
+   * - Place icon
      - Home, Office, School, TrainStation, BusStation, Gym, Other
      -
-   * - Place switching (``PlaceSwitchingType``)
+   * - Place switching
      - ``Auto``, ``Manual``
-     - ``AndroidManualPlaceSwitchingNotificationProxy`` for manual
+     -
 
-How a change is applied (base class ``c``):
+How a change is applied:
 
-- **Activity change** (``c.b0`` → ``c.M``): the preset for that activity is applied, but only while
-  no place is active (``!W()``). Activity presets carry only NC/ASM, with no EQ or Speak-to-Chat.
+- **Activity change**: the preset for that activity is applied, but only while no place is active.
+  Activity presets carry only NC/ASM, with no EQ or Speak-to-Chat.
 
-- **Entering a place** (``c.a0`` → ``c.K``): the current setting is saved first (``m0``). The place
-  preset (``cq.f``) can carry NC/ASM, an EQ preset and Speak-to-Chat on/off.
+- **Entering a place**: the current setting is saved first. The place preset can carry NC/ASM, an
+  EQ preset and Speak-to-Chat on/off.
 
-- **Leaving a place** (``c.c0`` → ``c.L``): the current activity's preset is applied, or the
-  setting saved on entry if there is none.
+- **Leaving a place**: the current activity's preset is applied, or the setting saved on entry if
+  there is none.
 
 - **Optimization**: with ``ASC_IsOptimizationEnabled`` set, a learned setting can replace the
-  preset (``ChangedCause.OPTIMIZATION``; ``c.K``/``L``/``M``).
+  preset.
 
-- **What is sent** (``c.J``): NC/ASM only if ASC's NC/ASM part is enabled (``F()``). EQ only if EQ
-  is available (``E()``). Speak-to-Chat only if it is enabled (``H()``). All three also require
-  ``c.d.a()`` (below).
+- **What is sent**: NC/ASM only if ASC's NC/ASM part is enabled. EQ only if EQ is available.
+  Speak-to-Chat only if it is enabled. All three also require the apply condition (below).
 
-- **``c.d.a()``** is "ApplyConditionCheckProxy" (``service/g.h``): true only when no CSR or MTK
-  update (firmware, voice guidance, voice assistant) is blocking other functions (``csr.a.f()``,
-  ``cm/k.A()``). While an update runs, ASC sends nothing.
+- **Apply condition**: true only when no CSR or MTK update (firmware, voice guidance, voice
+  assistant) is blocking other functions. While an update runs, ASC sends nothing.
 
 - **The notify flag** is set when four things hold: the change came from ASC,
-  ``ASC_IsNotificationSoundEnabled`` is set (``application.adaptivesoundcontrol.b.H``), there is
-  something to send (``c.A0``), and ``c.d.a()`` passes (``c.G``).
+  ``ASC_IsNotificationSoundEnabled`` is set, there is something to send, and the apply condition
+  passes.
 
-- ``NcAsmConfigurationType`` (the device's NC/ASM model) selects which body is sent.
+- The device's NC/ASM model selects which body is sent.
 
 .. _adaptive-sound-control-sense-group-command-table-1-datamdr:
 
@@ -121,70 +111,56 @@ SENSE group (command table 1, ``DATA_MDR``)
      - ``0x7B``
      - SENSE_RET_EXT_INFO
 
-v1 has only ``0x70``, ``0x71`` and ``0x74``. The KMP layer also has heart-rate SENSE types, which
-are outside this document.
+v1 has only ``0x70``, ``0x71`` and ``0x74``. Heart-rate SENSE types also exist but are outside this
+document.
 
-.. _adaptive-sound-control-v2-messages-ln0-nn0:
+.. _adaptive-sound-control-v2-messages:
 
-v2 messages (``ln0``, ``nn0``)
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+v2 messages
+~~~~~~~~~~~
 
-**type** (``SenseInquiredType``): ``00`` ADAPTIVE_CONTROL, ``01``
-ADAPTIVE_CONTROL_WITH_PARAMETER_NOTIFICATION.
+**type**: ``00`` ADAPTIVE_CONTROL, ``01`` ADAPTIVE_CONTROL_WITH_PARAMETER_NOTIFICATION.
 
 .. list-table::
    :header-rows: 1
 
    * - Message
      - Bytes
-     - Class
    * - Get capability
      - ``70 | type``
-     - ``ln0/b``
    * - Capability
      - ``71 | type | n (≥1) | SenseApplicableFunction × n`` (length n+3)
-     - ``ln0/k``
    * - Start/end session
      - ``74 | type | control``
-     - ``ln0/r``
    * - Status notify
-     - ``75 | type | control``
-     - ``ln0/i`` (parsed; no app consumer found)
+     - ``75 | type | control`` (parsed; no app consumer found)
    * - Set parameters
      - ``78 | type | notify | n (1–FF) | entry × n``
-     - ``ln0/p``
    * - Result (ADAPTIVE_CONTROL)
      - ``79 | 00 | RequestResult``
-     - ``ln0/f``
    * - Result with parameters
      - ``79 | 01 | n | (RequestResult | entry) × n``
-     - ``ln0/g``, ``nn0/v``
    * - Get EQ ext info
      - ``7A | type | 10``
-     - ``ln0/d``
    * - EQ ext info
      - ``7B | type | 10 | EqPresetId | n | u8 × n`` (length n+5)
-     - ``ln0/n``, ``vm0/c``
 
-- **control** (``SenseSettingControl``): ``00`` START_SETTING, ``01`` END_SETTING.
+- **control**: ``00`` START_SETTING, ``01`` END_SETTING.
 
 - **notify** (``OnOffSettingValue``, inverted): ``00`` on (play the ASC notification), ``01`` off.
 
 - **RequestResult**: ``00`` ACCEPTED, ``01`` DECLINED.
 
-- **EQ ext info**: ``n`` u8 values per EQ preset. The app reads them as the preset's band steps
-  (``a60/k1.L1``, ``v30/c.d`` "getEqBandStep", used by ``cq/e.j``). ``EqPresetId`` ``UNSPECIFIED``
-  is rejected.
+- **EQ ext info**: ``n`` u8 values per EQ preset. The app reads them as the preset's band steps.
+  The ``UNSPECIFIED`` EQ preset is rejected.
 
-- ``0x72``/``0x73``/``0x76``/``0x77`` have no Java SENSE class. The parser (``v2/table1/c``) falls
-  back to the generic ``v2/table1/d`` (any payload of length > 1). The only serializers for these
-  opcodes are the KMP heart-rate SENSE types (``vi0/k``, ``q0``, …), so the app defines no
-  ADAPTIVE_CONTROL layout for them (see
+- ``0x72``/``0x73``/``0x76``/``0x77`` have no ADAPTIVE_CONTROL layout; the app accepts any
+  payload of length > 1 (see
   :ref:`Hardware verification <adaptive-sound-control-hardware-verification>`).
 
-**entry** = ``SenseApplicableFunction | body`` (``nn0/u``). For ``00``–``08`` the code is the
-matching NcAsmInquiredType minus ``0x11``, and the body is that type's ``NCASM_SET_PARAM`` fields
-from ValueChangeStatus on (see below), with one exception, ``08``:
+**entry** = ``SenseApplicableFunction | body``. For ``00``–``08`` the code is the matching
+NcAsmInquiredType minus ``0x11``, and the body is that type's ``NCASM_SET_PARAM`` fields from
+ValueChangeStatus on (see below), with one exception, ``08``:
 
 .. list-table::
    :header-rows: 1
@@ -192,153 +168,128 @@ from ValueChangeStatus on (see below), with one exception, ``08``:
    * - AF
      - Name
      - Body (bytes)
-     - Class
    * - ``00``
      - NC_ON_OFF_AND_ASM_ON_OFF
      - VCS, effect, NC on/off, ASM mode, ASM on/off (5)
-     - ``nn0/q``
    * - ``01``
      - NC_MODE_SWITCH_AND_ASM_ON_OFF
      - VCS, effect, NcValue, ASM mode, ASM on/off (5)
-     - ``nn0/o``
    * - ``02``
      - NC_ON_OFF_AND_ASM_SEAMLESS
      - VCS, effect, NC on/off, ASM mode, level (5)
-     - ``nn0/r``
    * - ``03``
      - NC_MODE_SWITCH_AND_ASM_SEAMLESS
      - VCS, effect, NcValue, ASM mode, level (5)
-     - ``nn0/p``
    * - ``04``
      - MODE_NC_ASM_AUTO\_…
      - VCS, effect, NcAsmMode, NcValue, ASM mode, level (6)
-     - ``nn0/e``
    * - ``05``
      - MODE_NC_ASM_DUAL_SINGLE\_…
      - VCS, effect, NcAsmMode, NcValue, ASM mode, level (6)
-     - ``nn0/d``
    * - ``06``
      - MODE_NC_ASM_DUAL\_…
      - VCS, effect, NcAsmMode, ASM mode, level (5)
-     - ``nn0/b``
    * - ``07``
      - MODE_NC_NCSS_ASM_DUAL\_…
      - VCS, effect, NcNcssAsmMode, ASM mode, level (5)
-     - ``nn0/f``
    * - ``08``
      - MODE_NC_ASM_DUAL\_…_NA
      - VCS, effect, NcAsmMode, ASM mode, level, **NoiseAdaptiveMode**, NoiseAdaptiveSensitivity (7)
-     - ``nn0/c``
    * - ``10``
      - EQ_PRESET_ID
      - EqPresetId (1)
-     - ``nn0/a``
    * - ``20``
      - SMART_TALKING_MODE
      - OnOffSettingValue (1, ``00`` = on)
-     - ``nn0/s``
 
 ``08`` differs from NCASM type ``19``: noise-adaptive is a **NoiseAdaptiveMode** (``00`` ON, ``01``
 OFF, ``02`` PAUSED) here, but an NcAsmOnOffValue (``00`` OFF, ``01`` ON) in NCASM. This is by
-design, not a decoding slip: the app keeps two separate app-level enums, each bound to its own wire
-enum. ``ncasm.NoiseAdaptiveOnOffValue`` maps to ``NcAsmOnOffValue`` and is used for ``19``
-(``s20/d``). ``ncasm.NoiseAdaptiveMode`` maps to the SENSE ``NoiseAdaptiveMode`` and is used for
-``08`` (``v30/c``). PAUSED exists only in the SENSE enum because only ASC pauses noise-adaptive
-(step 2 below).
+design, not a decoding slip. PAUSED exists only in the SENSE enum because only ASC pauses
+noise-adaptive (step 2 below).
 
 .. _adaptive-sound-control-what-the-app-sends-v2:
 
 What the app sends (v2)
 ~~~~~~~~~~~~~~~~~~~~~~~
 
-Main controller (``adaptivesoundcontrol/o``, sender ``v30/c``):
+The app sends:
 
-1. **ASC switched on** (``c.Z`` → ``o.k0``): ``74 | type | 00``.
+1. **ASC switched on**: ``74 | type | 00``.
 
-2. **Each activity/place change** (``c.J`` → ``o.w0`` → ``v30/c.g``):
-   ``78 | type | notify | n | entries``.
+2. **Each activity/place change**: ``78 | type | notify | n | entries``.
 
-   - The entries are at most one NC/ASM entry for the device's ``NcAsmConfigurationType``, one
-     ``10`` EQ entry and one ``20`` Speak-to-Chat entry (``v30/c.b``).
+   - The entries are at most one NC/ASM entry for the device's NC/ASM model, one ``10`` EQ entry
+     and one ``20`` Speak-to-Chat entry.
 
-   - The NC/ASM entry always has VCS ``00`` UNDER_CHANGING. Its effect byte comes from
-     ``NcAsmSendStatus`` (``v30/c.c``).
+   - The NC/ASM entry always has VCS ``00`` UNDER_CHANGING. Its effect byte comes from the NC/ASM
+     send status.
 
-   - NcValue AUTO_SINGLE/AUTO_DUAL is sent as ``03`` AUTO (``o.w0``).
+   - NcValue AUTO_SINGLE/AUTO_DUAL is sent as ``03`` AUTO.
 
-   - For ``08``, OFF is sent as ``02`` PAUSED when any activity preset has noise-adaptive ON
-     (``c.P``).
+   - For ``08``, OFF is sent as ``02`` PAUSED when any activity preset has noise-adaptive ON.
 
-3. **ASC switched off** (``c.d0`` → ``o.n0``): ``74 | type | 01`` (``o.I0``). The app then re-reads
-   EQ and Speak-to-Chat (``o.J0``) so its UI shows what the headphones now use:
+3. **ASC switched off**: ``74 | type | 01``. The app then re-reads EQ and Speak-to-Chat so its UI
+   shows what the headphones now use:
 
-   - EQ (``k10/e.a`` → ``I(false)``): ``52 | t`` and ``56 | t`` for the device's EQ type
-     (``a60/k1.H0``/``I0``, ``M0``/``N0``; see :doc:`equalizer.md <equalizer>`).
+   - EQ: ``52 | t`` and ``56 | t`` for the device's EQ type (see :doc:`equalizer.md <equalizer>`).
 
-   - Speak-to-Chat (``b40/a.a``): ``F2 | 0C``, ``F6 | 0C``, ``FA | 0C`` (``a60/k1.R1``, ``Q1``,
-     ``P1``; see :doc:`speak-to-chat.md <speak-to-chat>`).
+   - Speak-to-Chat: ``F2 | 0C``, ``F6 | 0C``, ``FA | 0C`` (see :doc:`speak-to-chat.md
+     <speak-to-chat>`).
 
-The preset editor follows the same pattern: ``application.adaptivesoundcontrol.t`` sends
-START_SETTING in ``onResume`` and END_SETTING in ``onPause``. In between it previews edits as
-``78`` with notify ``01`` (``cq/e``, built by ``cq/b``; also ``j4``).
+The preset editor follows the same pattern: it sends START_SETTING when opened and END_SETTING when
+closed. In between it previews edits as ``78`` with notify ``01``.
 
 Replies:
 
-- **ADAPTIVE_CONTROL**: ``79 | 00 | result`` only refreshes a timestamp in the NC/ASM state holder
-  (``s20/i``, ``s20/q``, ``s20/u``). The app treats what it sent as applied.
+- **ADAPTIVE_CONTROL**: ``79 | 00 | result`` only refreshes a timestamp in the NC/ASM state holder.
+  The app treats what it sent as applied.
 
-- **WITH_PARAMETER_NOTIFICATION**: the app stores what it requested (``c.b.j``) and waits for
-  ``79 | 01 | …``. For each of NC/ASM, EQ and Speak-to-Chat: ACCEPTED means the requested value is
-  in effect. DECLINED means the value in the returned entry is in effect, and the app shows that
-  value (``c.b.h``, ``c.b.f``, ``v30/a.l``).
+- **WITH_PARAMETER_NOTIFICATION**: the app stores what it requested and waits for ``79 | 01 | …``.
+  For each of NC/ASM, EQ and Speak-to-Chat: ACCEPTED means the requested value is in effect.
+  DECLINED means the value in the returned entry is in effect, and the app shows that value.
 
-.. _adaptive-sound-control-v1-messages-em0-u30a:
+.. _adaptive-sound-control-v1-messages:
 
-v1 messages (``em0``, ``u30/a``)
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+v1 messages
+~~~~~~~~~~~
 
 .. list-table::
    :header-rows: 1
 
    * - Message
      - Bytes
-     - Class
    * - Get capability
      - ``70 | 01``
-     - ``em0/z`` (constructor stripped by R8)
    * - Capability
      - ``71 | 01 | SenseTableType`` (``01``–``03`` TYPE1–3)
-     - ``em0/n2``
    * - Start
      - ``74 | 01 | 00 | 01``
-     - ``em0/n3``
 
-- ``01`` is ``AUTO_NC_ASM``. The third byte is ``CommonStatus`` (``00`` ENABLE). The fourth is
-  ``SenseSettingControl`` (``00`` NO_USE, ``01`` START). There is no END.
+- ``01`` is ``AUTO_NC_ASM``. The third byte is the common status (``00`` ENABLE). The fourth is the
+  setting control (``00`` NO_USE, ``01`` START). There is no END.
 
-- **Use** (controller ``j.G0``, on each change): if notify is set, send ``74 01 00 01``.
+- **Use** (on each change): if notify is set, send ``74 01 00 01``.
 
-- Then send NC/ASM as ``68`` (``t30/a.i`` → ``r20/*``), with effect ``10`` unless the preset is
-  OFF. Then send EQ and Speak-to-Chat through their own features.
+- Then send NC/ASM as ``68``, with effect ``10`` unless the preset is OFF. Then send EQ and
+  Speak-to-Chat through their own features.
 
-- **ASC switched off** (``j.n0``): if NC/ASM was managed, NC is set back on (slider 0) with effect
-  ``11`` (``t30/a.k``).
+- **ASC switched off**: if NC/ASM was managed, NC is set back on (slider 0) with effect ``11``.
 
 .. _adaptive-sound-control-ncasm-group-command-table-1:
 
 NCASM group (command table 1)
 -----------------------------
 
-.. _adaptive-sound-control-v2-dn0-layouts-in-fn0:
+.. _adaptive-sound-control-v2-layouts:
 
-v2 (``dn0``, layouts in ``fn0``)
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+v2
+~~
 
-GET: ``60`` / ``62`` / ``66 | type`` (``dn0/a``, ``c``, ``b``). STATUS: ``63`` /
-``65 | type | EnableDisable`` (``00`` = enabled; ``dn0/w0``, ``r``).
+GET: ``60`` / ``62`` / ``66 | type``. STATUS: ``63`` / ``65 | type | EnableDisable``
+(``00`` = enabled).
 
-PARAM (``66`` get, ``67`` RET, ``68`` SET, ``69`` NTFY) all use the same layout (``fn0/*`` serve
-``z0``/``i0``/``d`` and their subclasses). Lengths include the opcode:
+PARAM (``66`` get, ``67`` RET, ``68`` SET, ``69`` NTFY) all use the same layout. Lengths include
+the opcode:
 
 ::
 
@@ -351,115 +302,94 @@ PARAM (``66`` get, ``67`` RET, ``68`` SET, ``69`` NTFY) all use the same layout 
      - Name
      - Fields after ``effect``
      - Len
-     - Layout
    * - ``01``
      - NC_ON_OFF
      - NC on/off
      - 5
-     - ``fn0/n``
    * - ``11``
      - NC_ON_OFF_AND_ASM_ON_OFF
      - NC on/off, ASM mode, ASM on/off
      - 7
-     - ``fn0/o``
    * - ``12``
      - NC_MODE_SWITCH_AND_ASM_ON_OFF
      - NcValue, ASM mode, ASM on/off
      - 7
-     - ``fn0/k``
    * - ``13``
      - NC_ON_OFF_AND_ASM_SEAMLESS
      - NC on/off, ASM mode, level
      - 7
-     - ``fn0/p``
    * - ``14``
      - NC_MODE_SWITCH_AND_ASM_SEAMLESS
      - NcValue, ASM mode, level
      - 7
-     - ``fn0/l``
    * - ``15``
      - MODE_NC_ASM_AUTO_NC_MODE_SWITCH_AND_ASM_SEAMLESS
      - NcAsmMode, NcValue, ASM mode, level
      - 8
-     - ``fn0/i``
    * - ``16``
      - MODE_NC_ASM_DUAL_SINGLE\_…
      - NcAsmMode, NcValue, ASM mode, level
      - 8
-     - ``fn0/h``
    * - ``17``
      - MODE_NC_ASM_DUAL\_…
      - NcAsmMode, ASM mode, level
      - 7
-     - ``fn0/f``
    * - ``18``
      - MODE_NC_NCSS_ASM_DUAL\_…
      - NcNcssAsmMode, ASM mode, level
      - 7
-     - ``fn0/m``
    * - ``19``
      - MODE_NC_ASM_DUAL\_…_NA
      - NcAsmMode, ASM mode, level, noise-adaptive on/off, NoiseAdaptiveSensitivity
      - 9
-     - ``fn0/g``
    * - ``21``
      - ASM_ON_OFF
      - ASM mode, ASM on/off
      - 6
-     - ``fn0/d``
    * - ``22``
      - ASM_SEAMLESS
      - ASM mode, level
      - 6
-     - ``fn0/e``
    * - ``30``
      - NC_AMB_TOGGLE
      - ``68 | 30 | Function`` (no VCS or effect)
      - 3
-     - ``fn0/j``
 
-- **``11`` and ``21``** have SET builders (``dn0/l1``, ``a1``). The app's PARAM parsers (``z0``,
-  ``i0``, ``d``) do not dispatch them, and their RET/NTFY classes are stubs (``u0``, ``j0``, ``e``,
-  ``p``). The app therefore never accepts a ``67``/``69`` of these types.
+- **``11`` and ``21``** have SET builders, but the app never accepts a ``67``/``69`` (RET/NTFY) of
+  these types.
 
-- **``19``**: its validator checks byte 4 against ``NcNcssAsmMode``, but the getter reads it as
-  ``NcAsmMode`` (``fn0/g.c``). A ``02`` there passes validation and then reads as OUT_OF_RANGE; the
-  app's own ``19`` messages only carry ``00``/``01`` (``fn0/g.g``).
+- **``19``**: byte 4 is checked against NcNcssAsmMode, but read back as
+  NcAsmMode. A ``02`` there passes validation and then reads as OUT_OF_RANGE; the app's own ``19``
+  messages only carry ``00``/``01``.
 
 - **``40`` NC_TEST_MODE** is a STATUS type, not a PARAM type:
 
-  - SET: ``64 | 40 | NcTestModeOperation`` (``00`` start, ``01`` finish; ``dn0/o1``).
+  - SET: ``64 | 40 | NcTestModeOperation`` (``00`` start, ``01`` finish).
 
-  - RET/NTFY: ``63``/``65 | 40 | NcTestModeStatus`` (``00`` in test mode, ``01`` out; ``dn0/y0``,
-    ``t``).
+  - RET/NTFY: ``63``/``65 | 40 | NcTestModeStatus`` (``00`` in test mode, ``01`` out).
 
-- **level** is a u8. The validators do not range-check it. The range comes from the capability
+- **level** is a u8. It is not range-checked. The range comes from the capability
   below.
 
-Capability ``61`` (``dn0/u`` dispatch):
+Capability ``61``:
 
 .. list-table::
    :header-rows: 1
 
    * - Types
      - Bytes
-     - Layout
    * - ``01``
      - ``61 | 01``
-     - ``dn0/f0``
    * - ``12``
      - ``61 | 12 | n | ASM mode × n``
-     - ``fn0/a``
    * - ``13``–``19``, ``22``
-     - ``61 | type | n | (ASM mode | min | max | step) × n``
-     - ``fn0/b``, ``nm0/b`` (min 0–FE, max 1–FF, step 1–FF)
+     - ``61 | type | n | (ASM mode | min | max | step) × n`` (min 0–FE, max 1–FF, step 1–FF)
    * - ``30``
-     - ``61 | 30 | Key`` (``system.param.Key``)
-     - ``fn0/c``
+     - ``61 | 30 | Key``
 
-``11`` and ``21`` have no capability class.
+``11`` and ``21`` have no capability message.
 
-Enums (``v2/table1/ncasm/param``). None of them is inverted:
+Enums. None of them is inverted:
 
 .. list-table::
    :header-rows: 1
@@ -484,35 +414,30 @@ Enums (``v2/table1/ncasm/param``). None of them is inverted:
    * - Function (``30``)
      - ``01`` NC_ASM_OFF, ``02`` NC_ASM, ``03`` NC_OFF, ``04`` ASM_OFF
 
-How the app's ``NcAsmSendStatus`` maps to (VCS, effect): UNDER_CHANGE = (``00``, ``01``), CHANGED =
+How the app's send status maps to (VCS, effect): UNDER_CHANGE = (``00``, ``01``), CHANGED =
 (``01``, ``01``), ON = (``01``, ``01``), OFF = (``01``, ``00``). In v1 the same statuses map to
 NcAsmEffect ``10``, ``11``, ``01``, ``00``.
 
-No v2 NCASM layout has a wind-reduction field, and no enum value for one exists in this package.
+No v2 NCASM layout has a wind-reduction field, and no enum value for one exists.
 
-.. _adaptive-sound-control-v1-em0-bodies-in-gm0:
+.. _adaptive-sound-control-v1-bodies:
 
-v1 (``em0``, bodies in ``gm0``)
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+v1
+~~
 
-``68`` SET (``em0/i3``), ``67`` RET (``e2``) and ``69`` NTFY (``y0``) share a layout. The app does
-no length checks:
+``68`` SET, ``67`` RET and ``69`` NTFY share a layout. The app does no length checks:
 
 .. list-table::
    :header-rows: 1
 
    * - Type
      - Bytes
-     - Body
    * - ``01`` NOISE_CANCELLING
      - ``68 | 01 | NcSettingType | NcSettingValue``
-     - ``gm0/b0``
    * - ``02`` NOISE_CANCELLING_AND_AMBIENT_SOUND_MODE
      - ``68 | 02 | NcAsmEffect | NcAsmSettingType | NC value | AsmSettingType | AsmId | ASM value``
-     - ``gm0/z``
    * - ``03`` AMBIENT_SOUND_MODE
      - ``68 | 03 | NcAsmEffect | AsmSettingType | AsmId | ASM value``
-     - ``gm0/c``
 
 - **NC value** depends on NcAsmSettingType:
 
@@ -525,21 +450,20 @@ no length checks:
 - **ASM value** depends on AsmSettingType: ``00`` ON_OFF gives AsmOnOffValue (``00``/``01``);
   ``01`` LEVEL_ADJUSTMENT gives the level.
 
-- **One slider** in the app drives both values (``r20/c.E``, ``r20/e.E``):
+- **One slider** in the app drives both values:
 
-  - Position 0 is NC on (NC dual for the dual/single type) with the ASM value set to 0 (``r20/c``,
-    ``r20/e``).
+  - Position 0 is NC on (NC dual for the dual/single type) with the ASM value set to 0.
 
   - For the dual/single type, position 1 is NC single.
 
-  - Higher positions turn NC off and set the ASM level to the position (``r20/e``), or position − 1
-    for the dual/single type (``r20/c``).
+  - Higher positions turn NC off and set the ASM level to the position, or position − 1 for the
+    dual/single type.
 
 - **NcAsmEffect**: ``00`` OFF, ``01`` ON, ``10`` ADJUSTMENT_IN_PROGRESS, ``11``
   ADJUSTMENT_COMPLETION. **AsmId**: ``00`` NORMAL, ``01`` VOICE. **NcSettingValue**: ``00`` OFF,
   ``01`` ON.
 
-Capability ``61`` (``em0/d2``):
+Capability ``61``:
 
 .. list-table::
    :header-rows: 1
@@ -554,31 +478,24 @@ Capability ``61`` (``em0/d2``):
      - ``61 | 03 | AsmSettingType | n | (AsmId | steps) × n``
 
 For LEVEL_ADJUSTMENT the app drops entries where ``steps`` is 0. The u8 in type ``02`` is **NC
-step**, the number of NC level steps: ``fv/a.m`` stores it with
-``DeviceCapabilityTableset1Builder.E``, which rejects it with "NC step is out of range" when
-missing or outside 0–255, and ``devicecapability/tableset1/g.toString`` prints it as "NC step".
-``g`` has no getter for it, so the app never uses the value beyond that check.
+step**, the number of NC level steps; it is rejected as out of range when missing or outside 0–255,
+and the app never uses the value beyond that check.
 
 Type ``02`` layout, named:
 ``61 | 02 | NcAsmSettingType | NC step | AsmSettingType | n | (AsmId | steps) × n``.
 
-STATUS: ``63`` / ``65 | type | CommonStatus`` (``00`` enable; ``em0/f2``, ``z0``).
+STATUS: ``63`` / ``65 | type | CommonStatus`` (``00`` enable).
 
 .. _adaptive-sound-control-ncss:
 
 NCSS
 ----
 
-``NcNcssAsmMode`` ``02`` NcSS is a third mode next to NC and ASM, used by NCASM type ``18`` / SENSE
-``07`` (``FunctionType.MODE_NC_NCSS_ASM_…_WITH_TEST_MODE``, function byte ``0x6C``). The app shows
-it as a mode button with the literal text "NCSS" and the accessibility label "Noise Canceling"
-(``ASM_Param_NC_Lb``;
-``res/layout/nc_mode_nc_ncss_asm_layout_ambient_sound_control_mode_buttons.xml``), with the NC icon
-in the shortcut view (``NcAsmShortcutView.NC_SS_LAYOUT``). App-level values:
-``NoiseCancellingAsmMode`` ``NcSS_NC`` / ``NcSS_NcSS`` / ``NcSS_ASM`` (persistent IDs 2/3/4). The
-NC/AMB toggle can include it (``NcAmbToggleMode.NCSS``, ``ncambtoggle/b``). The acronym is not
-expanded anywhere in the app (code, ``strings.xml``, dex strings), and Sony's help guides do not
-use it, so this document uses the protocol name.
+NcNcssAsmMode ``02`` NcSS is a third mode next to NC and ASM, used by NCASM type ``18`` / SENSE
+``07`` (``MODE_NC_NCSS_ASM_…_WITH_TEST_MODE``, function byte ``0x6C``). The app shows it as a mode
+button with the literal text "NCSS" and the accessibility label "Noise Canceling", with the NC icon
+in the shortcut view. The NC/AMB toggle can include it. The acronym is not expanded anywhere in the
+app, and Sony's help guides do not use it, so this document uses the protocol name.
 
 .. _adaptive-sound-control-hardware-verification:
 
