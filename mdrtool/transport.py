@@ -10,11 +10,13 @@ library ``socket`` module compiled with ``AF_BLUETOOTH`` support, available on L
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 import asyncio
 import logging
 import socket
 
+from jeepney import DBusAddress, new_method_call  # type: ignore[import-untyped]
+from jeepney.io.blocking import open_dbus_connection  # type: ignore[import-untyped]
 from typing_extensions import override
 
 from .constants import SERVICE_UUIDS
@@ -29,7 +31,25 @@ __all__ = ('RFCOMMTransport', 'Transport', 'UnknownBackendError', 'UnsupportedPl
 log = logging.getLogger(__name__)
 _SDP_PSM = 1
 _SDP_RESPONSE_MAX = 4096
+_BLUEZ_OBJECT_MANAGER = DBusAddress('/',
+                                    bus_name='org.bluez',
+                                    interface='org.freedesktop.DBus.ObjectManager')
 _BACKENDS: dict[str, type[Transport]] = {}
+
+
+def _compatible_addresses(objects: dict[str, Any]) -> tuple[str, ...]:
+    mdr = {uuid.lower() for uuid, _ in SERVICE_UUIDS}
+    addresses = []
+    for interfaces in objects.values():
+        device = interfaces.get('org.bluez.Device1')
+        if device is None:
+            continue
+        connected = device.get('Connected', (None, False))[1]
+        uuids = device.get('UUIDs', (None, ()))[1]
+        address = device.get('Address', (None, ''))[1]
+        if connected and address and mdr.intersection(entry.lower() for entry in uuids):
+            addresses.append(address)
+    return tuple(addresses)
 
 
 class UnknownBackendError(KeyError):
@@ -111,6 +131,18 @@ class Transport(ABC):
             When the backend does not support service discovery.
         """
         raise NotImplementedError
+
+    @classmethod
+    def connected_addresses(cls) -> tuple[str, ...]:
+        """
+        List the addresses of connected devices this backend can drive.
+
+        Returns
+        -------
+        tuple[str, ...]
+            Bluetooth addresses, empty when the backend cannot enumerate devices.
+        """
+        return ()
 
     @classmethod
     @abstractmethod
@@ -208,6 +240,20 @@ class RFCOMMTransport(Transport):
     @override
     def is_available(cls) -> bool:
         return hasattr(socket, 'AF_BLUETOOTH') and hasattr(socket, 'BTPROTO_RFCOMM')
+
+    @classmethod
+    @override
+    def connected_addresses(cls) -> tuple[str, ...]:
+        try:
+            connection = open_dbus_connection(bus='SYSTEM')
+        except OSError:
+            return ()
+        try:
+            reply = connection.send_and_get_reply(
+                new_method_call(_BLUEZ_OBJECT_MANAGER, 'GetManagedObjects'))
+        finally:
+            connection.close()
+        return _compatible_addresses(reply.body[0])
 
     @override
     async def close(self) -> None:

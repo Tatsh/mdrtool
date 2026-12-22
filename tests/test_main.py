@@ -51,6 +51,40 @@ def test_backends_none_available(runner: CliRunner, mocker: MockerFixture) -> No
     assert 'No Bluetooth backend is available.' in result.output
 
 
+def test_autodetect_single_device(
+        runner: CliRunner, mocker: MockerFixture,
+        make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+    transport = make_transport(
+        [encode(ACK, 1, b''),
+         encode(DATA_TYPE[1], 0, b'\x01\x00\x03\x00\x20\x02\x00\x00'), b''])
+    backend = mocker.Mock()
+    backend.connected_addresses.return_value = ('AA:BB:CC:DD:EE:FF',)
+    backend.discover_channel = mocker.AsyncMock(return_value=(3, 2))
+    backend.connect = mocker.AsyncMock(return_value=transport)
+    mocker.patch('mdrtool.main.default_backend', return_value=backend)
+    result = runner.invoke(main, ['info'])
+    assert result.exit_code == 0
+    backend.connected_addresses.assert_called_once_with()
+
+
+def test_autodetect_no_device(runner: CliRunner, mocker: MockerFixture) -> None:
+    backend = mocker.Mock()
+    backend.connected_addresses.return_value = ()
+    mocker.patch('mdrtool.main.default_backend', return_value=backend)
+    result = runner.invoke(main, ['info'])
+    assert result.exit_code == 2
+    assert 'No compatible device' in result.output
+
+
+def test_autodetect_multiple_devices(runner: CliRunner, mocker: MockerFixture) -> None:
+    backend = mocker.Mock()
+    backend.connected_addresses.return_value = ('AA:BB:CC:DD:EE:FF', '11:22:33:44:55:66')
+    mocker.patch('mdrtool.main.default_backend', return_value=backend)
+    result = runner.invoke(main, ['info'])
+    assert result.exit_code == 2
+    assert 'Multiple compatible devices' in result.output
+
+
 @pytest.mark.parametrize('args', [
     ['-d', 'codec', '-n'],
     ['codec', '-n', '-d'],
@@ -116,11 +150,6 @@ def test_dry_run(runner: CliRunner, args: list[str], fragment: str) -> None:
     result = runner.invoke(main, args)
     assert result.exit_code == 0
     assert fragment in result.output
-
-
-def test_device_command_without_address(runner: CliRunner) -> None:
-    result = runner.invoke(main, ['codec'])
-    assert result.exit_code != 0
 
 
 def test_firmware_header(runner: CliRunner, tmp_path: Path) -> None:

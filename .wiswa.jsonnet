@@ -46,6 +46,7 @@ local utils = import 'utils.libjsonnet';
       poetry+: {
         dependencies+: {
           defusedxml: utils.latestPypiPackageVersionCaret('defusedxml'),
+          jeepney: utils.latestPypiPackageVersionCaret('jeepney'),
           niquests: utils.latestPypiPackageVersionCaret('niquests'),
           'niquests-cache': utils.latestPypiPackageVersionCaret('niquests-cache'),
           platformdirs: utils.latestPypiPackageVersionCaret('platformdirs'),

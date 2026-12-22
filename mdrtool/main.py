@@ -289,11 +289,22 @@ def _current_locale() -> str:
     return 'C'
 
 
+def _autodetect_address(backend: str | None) -> str:
+    addresses = _select_backend(backend).connected_addresses()
+    if len(addresses) == 1:
+        return addresses[0]
+    if not addresses:
+        msg = 'No compatible device is connected. Pass -a/--address.'
+        raise click.UsageError(msg)
+    listed = ', '.join(addresses)
+    msg = f'Multiple compatible devices are connected; pass -a/--address ({listed}).'
+    raise click.UsageError(msg)
+
+
 def _connection_from(address: str | None, backend: str | None, channel: int | None, *,
                      dry_run: bool, v1: bool, wait: float) -> Connection:
     if address is None and not dry_run:
-        msg = 'An address is required unless --dry-run is given.'
-        raise click.UsageError(msg)
+        address = _autodetect_address(backend)
     return Connection(address=address or '00:00:00:00:00:00',
                       backend=backend,
                       channel=channel,

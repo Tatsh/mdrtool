@@ -45,20 +45,21 @@ the standard library `AF_BLUETOOTH` socket that a Python built with `USE=bluetoo
 and connect the headphones with BlueZ first. Add `-d` for debug logs, and `-n` to any command to
 print the frames instead of sending them.
 
-Most commands accept `-a/--address` (the headphones Bluetooth address), `--channel` (skip SDP
-discovery), `--backend` (the Bluetooth backend, default the first available), and `--v1` (force
-protocol v1).
+Options follow the command name. Each command accepts `-a/--address` (the headphones Bluetooth
+address); when exactly one compatible device is connected, its address is detected automatically and
+`-a` can be omitted. Commands also accept `--channel` (skip SDP discovery), `--backend` (the
+Bluetooth backend, default the first available), and `--v1` (force protocol v1).
 
 ```shell
 mdrtool backends                               # list available Bluetooth backends
-mdrtool -a AA:BB:CC:DD:EE:FF info              # protocol info
-mdrtool -a AA:BB:CC:DD:EE:FF battery lr        # battery levels
-mdrtool -a AA:BB:CC:DD:EE:FF ncasm nc          # noise cancelling on
-mdrtool -a AA:BB:CC:DD:EE:FF ncasm ambient --level 10
-mdrtool -a AA:BB:CC:DD:EE:FF eq preset rock
-mdrtool -a AA:BB:CC:DD:EE:FF speak-to-chat on
-mdrtool -a AA:BB:CC:DD:EE:FF multipoint list
-mdrtool -a AA:BB:CC:DD:EE:FF raw 1 f6 0c       # send any payload
+mdrtool info                                   # protocol info (address auto-detected)
+mdrtool battery                                # battery level
+mdrtool ncasm nc                               # noise cancelling on
+mdrtool ncasm ambient --level 10
+mdrtool eq preset rock
+mdrtool multipoint pairing on
+mdrtool raw 1 f6 0c                             # send any payload
+mdrtool battery -a AA:BB:CC:DD:EE:FF           # target a specific device
 ```
 
 Run `mdrtool --help`, or `mdrtool <group> --help`, for the full command surface (multipoint, speak
@@ -90,10 +91,10 @@ with a key you supply, and flash firmware.
 
 ```shell
 mdrtool firmware header firmware.bin           # dump the plaintext container header
-mdrtool -a AA:BB:CC:DD:EE:FF firmware params   # print seg1/seg2 and the info.xml URL
-mdrtool -a AA:BB:CC:DD:EE:FF firmware fetch-info --decrypt --key <hex>
-mdrtool -a AA:BB:CC:DD:EE:FF firmware update --force --key <hex>   # fetch and flash
-mdrtool -a AA:BB:CC:DD:EE:FF firmware update firmware.bin --force --fw-version 1.2.3
+mdrtool firmware params                        # print seg1/seg2 and the info.xml URL
+mdrtool firmware fetch-info --decrypt --key <hex>
+mdrtool firmware update --force --key <hex>    # fetch and flash
+mdrtool firmware update firmware.bin --force --fw-version 1.2.3
 ```
 
 The `info.xml` body is AES or 3DES encrypted. The key is not included; supply it with `-K/--key` as

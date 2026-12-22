@@ -12,6 +12,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - Command-line control of Sony MDR ("Tandem") Bluetooth headphones over RFCOMM, Linux only.
+- Automatic address selection: when exactly one compatible device is connected, its address is
+  found over the BlueZ D-Bus interface, so `-a/--address` can be omitted.
 - An async-first design with a synchronous sans-I/O protocol core (`encode`, `decode`,
   `FrameBuffer`, `Connection`) and an asynchronous with-I/O bridge (`Link`). The command-line layer
   runs the async work with `asyncio.run`.

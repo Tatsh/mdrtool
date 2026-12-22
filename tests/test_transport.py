@@ -138,3 +138,48 @@ async def test_rfcomm_recv_timeout() -> None:
     finally:
         await transport.close()
         remote.close()
+
+
+_MANAGED_OBJECTS = {
+    '/org/bluez/hci0': {
+        'org.bluez.Adapter1': {}
+    },
+    '/org/bluez/hci0/dev_ult': {
+        'org.bluez.Device1': {
+            'Connected': ('b', True),
+            'Address': ('s', 'A8:E6:E8:67:72:56'),
+            'UUIDs': ('as', [_MDR_UUID]),
+        },
+    },
+    '/org/bluez/hci0/dev_mouse': {
+        'org.bluez.Device1': {
+            'Connected': ('b', True),
+            'Address': ('s', 'D5:26:FC:FB:5A:C7'),
+            'UUIDs': ('as', ['00001812-0000-1000-8000-00805f9b34fb']),
+        },
+    },
+    '/org/bluez/hci0/dev_off': {
+        'org.bluez.Device1': {
+            'Connected': ('b', False),
+            'Address': ('s', 'AC:80:0A:1B:5A:09'),
+            'UUIDs': ('as', [_MDR_UUID]),
+        },
+    },
+}
+
+
+def test_connected_addresses(mocker: MockerFixture) -> None:
+    connection = mocker.Mock()
+    connection.send_and_get_reply.return_value = mocker.Mock(body=[_MANAGED_OBJECTS])
+    mocker.patch('mdrtool.transport.open_dbus_connection', return_value=connection)
+    assert RFCOMMTransport.connected_addresses() == ('A8:E6:E8:67:72:56',)
+    connection.close.assert_called_once_with()
+
+
+def test_connected_addresses_dbus_unavailable(mocker: MockerFixture) -> None:
+    mocker.patch('mdrtool.transport.open_dbus_connection', side_effect=OSError)
+    assert RFCOMMTransport.connected_addresses() == ()
+
+
+def test_connected_addresses_base() -> None:
+    assert Transport.connected_addresses() == ()

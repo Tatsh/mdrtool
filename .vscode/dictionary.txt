@@ -33,6 +33,7 @@ backuprestore
 bascom
 bisto
 bluetoothctl
+bluez
 bondable
 bravia
 brir
@@ -70,6 +71,7 @@ datamdr
 datamdrno
 datatable
 datatables
+dbus
 debugpy
 defusedxml
 delocate
@@ -143,6 +145,7 @@ ishinlib
 isort
 issc
 itertools
+jeepney
 jinja
 jsonnet
 jsonschema
