@@ -161,12 +161,15 @@ export class SerialTransport implements Transport {
       // The baud rate is required by the API and has no effect on RFCOMM.
       await this.port.open({ baudRate: 115200 });
     } catch (e) {
-      // Only one program can hold an RFCOMM channel at a time.
-      throw new Error(
-        'The headphones are in use by another tab or program (another mdrtool page, the ' +
-          'mdrtool CLI, or a phone app). Close it and try again.',
-        { cause: e },
-      );
+      // InvalidStateError: this page already holds the port (a hot reload, for example).
+      // NetworkError: the channel could not be opened, and Chrome does not report why.
+      const reason =
+        e instanceof DOMException && e.name === 'InvalidStateError'
+          ? 'This page already has the connection open. Reload the page and try again.'
+          : 'Could not open the connection. Check that the headphones are on, in range, and ' +
+            'connected in the system Bluetooth settings, and that no other program (another ' +
+            'mdrtool page, the mdrtool CLI, or a phone app) is using them.';
+      throw new Error(`${reason} (${e instanceof Error ? e.message : String(e)})`, { cause: e });
     }
     if (!this.port.readable) {
       throw new Error('The port is not readable.');
