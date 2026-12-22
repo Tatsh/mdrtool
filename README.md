@@ -32,6 +32,18 @@
 
 Control Sony MDR ("Tandem") Bluetooth headphones from the command line.
 
+## Browser app
+
+**[Open mdrtool in the browser](https://tatsh.github.io/mdrtool/webbt/)** to control the headphones
+without installing anything. Use a Chromium-based browser (version 117 or later), and pair and
+connect the headphones in the system settings first. Classic Bluetooth headphones connect over
+RFCOMM through Web Serial, and headphones paired as LE Audio connect over GATT through Web
+Bluetooth. The app supports protocol v2 only. It detects the features each device announces and
+shows only those. Several devices can be connected at once.
+
+The source is in `webbt/`. Run `yarn install` and then `yarn dev` in that directory to start a
+local server.
+
 ## Installation
 
 ```shell
@@ -65,16 +77,6 @@ mdrtool battery -a AA:BB:CC:DD:EE:FF           # target a specific device
 Run `mdrtool --help`, or `mdrtool <group> --help`, for the full command surface (multipoint, speak
 to chat, adaptive sound control, equaliser, voice guidance, the NC/AMB button, auto power off, the
 settings toggles, backup and restore, and more).
-
-### Browser app
-
-[mdrtool in the browser](https://tatsh.github.io/mdrtool/webbt/) controls the headphones from a
-Chromium-based browser (version 117 or later). Classic Bluetooth headphones connect over RFCOMM
-through Web Serial, and headphones paired as LE Audio connect over GATT through Web Bluetooth. Pair
-and connect the headphones in the system settings first. The app supports protocol v2 only. It
-detects the features each device announces and shows only those. Several devices can be connected
-at once. The source is in `webbt/`. Run `yarn install` and then `yarn dev` in that directory to
-start a local server.
 
 ### Library design
 
