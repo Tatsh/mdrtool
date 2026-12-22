@@ -21,7 +21,7 @@ jobs:
           cd webbt
           corepack enable
           yarn install --immutable
-          yarn test
+          yarn qa
           yarn build
           cp -r dist ../_site/webbt
       - uses: 'actions/upload-pages-artifact@v5.0.0'

@@ -1,0 +1,38 @@
+concurrency:
+  cancel-in-progress: true
+  group: '${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}'
+jobs:
+  qa:
+    name: 'Type check, lint, and test'
+    runs-on: 'ubuntu-latest'
+    steps:
+      - uses: 'actions/checkout@v7.0.1'
+        with:
+          persist-credentials: false
+      - uses: 'actions/setup-node@v7.2.0'
+        with:
+          node-version: '24'
+      - name: 'Install dependencies (Yarn)'
+        run: |
+          corepack enable
+          yarn install --immutable
+        working-directory: 'webbt'
+      - name: 'Type check, lint, and test'
+        run: 'yarn qa'
+        working-directory: 'webbt'
+name: 'Browser app'
+'on':
+  pull_request:
+    branches:
+      - 'master'
+    paths:
+      - '.github/workflows/webbt.yml'
+      - 'webbt/**'
+  push:
+    branches:
+      - 'master'
+    paths:
+      - '.github/workflows/webbt.yml'
+      - 'webbt/**'
+permissions:
+  contents: 'read'

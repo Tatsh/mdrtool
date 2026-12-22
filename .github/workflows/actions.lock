@@ -71,6 +71,9 @@ workflows:
         - 'astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951'
         - 'coverallsapp/github-action@8d6379e14d29928660c4ba802d8e85393440b329'
         - 'pavelzw/pytest-action@510c5e90c360a185039bea56ce8b3e7e51a16507'
+    '.github/workflows/webbt.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'actions/setup-node@v7.2.0'
 dependencies:
     'actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6':
         ref: 'v4.2.2'
