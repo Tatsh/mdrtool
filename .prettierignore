@@ -42,6 +42,7 @@
 /HANDOFF.md
 /build/
 /dist/
+/webbt/dist/
 /docs/_build/
 /man/_static/
 /mypy-report*/

@@ -45,6 +45,7 @@ caplog
 capsense
 cccd
 cdrommsf
+characteristicvaluechanged
 cipherbytes
 codesign
 collab
@@ -117,6 +118,7 @@ gadgetbridge
 gaiae
 gaialinkcb
 gatt
+gattserverdisconnected
 generalsetting
 genindex
 geofence
@@ -329,6 +331,7 @@ wearingdeviceinformation
 wearingpositionjudgmentbysensor
 wearingstatuschecker
 wearingstatusdetector
+webbt
 welvi
 wifi
 winget

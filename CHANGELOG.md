@@ -34,6 +34,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   update command flashes a local `.bin`, or downloads the firmware identified in the decrypted
   `info.xml` when no file is provided.
 - Selection of the update notice for the current POSIX locale.
+- A browser app in `webbt/` for Chromium-based browsers (version 117 or later), published to GitHub
+  Pages at <https://tatsh.github.io/mdrtool/webbt/>. The app supports protocol v2 only and does not
+  update firmware.
+  - Classic Bluetooth headphones connect over RFCOMM through Web Serial. Headphones paired as LE
+    Audio connect over the MDR over GATT service through Web Bluetooth.
+  - Only features matching the support functions a device announces are shown: battery, codec, DSEE
+    status, noise cancelling and ambient sound (mode, level, voice focus, and noise adaptation),
+    equaliser (presets, ULT mode, bands, and bass level), speak to chat, button functions, voice
+    guidance, paired devices (multipoint connect and disconnect, and pairing mode), on/off settings,
+    auto power off, and power off.
+  - Live updates from device notifications.
+  - Several devices connected at once, with a device selector. Known devices can be reconnected or
+    forgotten.
 
 ## [0.0.1] - 2026-00-00
 
