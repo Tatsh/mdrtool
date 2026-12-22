@@ -50,6 +50,7 @@ esbonio
 excinfo
 extractall
 filevers
+flathub
 fota
 foxundermoon
 functools

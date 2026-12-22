@@ -78,6 +78,7 @@ version_files = [
   "man/mdrtool.1",
   "mdrtool/__init__.py",
   "package.json",
+  "sh.tat.mdrtool.yml",
   "snapcraft.yaml"
 ]
 version_provider = "pep621"
