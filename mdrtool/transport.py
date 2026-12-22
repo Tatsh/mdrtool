@@ -4,7 +4,7 @@ Bluetooth transport abstraction and backends.
 A :py:class:`Transport` is one byte-stream connection to a pair of headphones. Its I/O is
 asynchronous. The protocol and feature layers depend only on this interface. A new Bluetooth stack
 becomes available by subclassing :py:class:`Transport` and registering it with
-:py:func:`register_backend`. The default backend, :py:class:`RfcommTransport`, uses the standard
+:py:func:`register_backend`. The default backend, :py:class:`RFCOMMTransport`, uses the standard
 library ``socket`` module compiled with ``AF_BLUETOOTH`` support, available on Linux only.
 """
 from __future__ import annotations
@@ -25,7 +25,7 @@ from .constants import SERVICE_UUIDS
 if TYPE_CHECKING:
     from typing import Self
 
-__all__ = ('RfcommTransport', 'Transport', 'UnknownBackendError', 'UnsupportedPlatform',
+__all__ = ('RFCOMMTransport', 'Transport', 'UnknownBackendError', 'UnsupportedPlatform',
            'available_backends', 'default_backend', 'get_backend', 'register_backend')
 
 log = logging.getLogger(__name__)
@@ -159,7 +159,7 @@ class Transport(ABC):
         """
 
 
-class RfcommTransport(Transport):
+class RFCOMMTransport(Transport):
     """
     Asynchronous RFCOMM transport over the standard library ``socket`` module.
 
@@ -299,4 +299,4 @@ def default_backend() -> type[Transport]:
     raise UnsupportedPlatform(msg)
 
 
-register_backend(RfcommTransport)
+register_backend(RFCOMMTransport)
