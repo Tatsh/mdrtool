@@ -9,7 +9,6 @@ dev = [
   "mypy>=2.4.1",
   "ruff==0.17.7",
   "ty>=1.4.0",
-  "types-requests>=2.33.0.20261030",
   "yapf>=0.43.0"
 ]
 docs = [
@@ -26,10 +25,11 @@ docs = [
 tests = [
   "coveralls>=4.1.0",
   "mock>=5.2.0",
+  "niquests-mock>=0.5.1",
+  "pytest-asyncio>=1.5.0",
   "pytest-cov>=7.1.0",
   "pytest-mock>=3.17.0",
-  "pytest>=9.2.0",
-  "requests-mock>=1.12.1"
+  "pytest>=9.2.0"
 ]
 
 [project]
@@ -43,7 +43,13 @@ classifiers = [
   "Programming Language :: Python :: 3.14",
   "Typing :: Typed"
 ]
-dependencies = ["bascom>=0.2.0", "click>=8.5.1", "requests>=2.34.2", "typing-extensions>=4.16.0"]
+dependencies = [
+  "bascom>=0.2.0",
+  "click>=8.5.1",
+  "niquests-cache>=0.2.4",
+  "niquests>=3.21.5",
+  "typing-extensions>=4.16.0"
+]
 description = "Control Sony MDR (\"Tandem\") Bluetooth headphones from the command line."
 keywords = ["bluetooth", "command line", "headphones", "mdr", "sony"]
 license = "MIT"
@@ -129,6 +135,8 @@ venv = ".venv"
 venvPath = "."
 
 [tool.pytest.ini_options]
+asyncio_default_fixture_loop_scope = "function"
+asyncio_mode = "strict"
 mock_use_standalone_module = true
 norecursedirs = ["node_modules"]
 python_files = ["tests.py", "test_*.py", "*_tests.py"]
@@ -190,12 +198,22 @@ extend-ignore-names = ["test_*"]
 
 [tool.ruff.lint.per-file-ignores]
 "mdrtool/features.py" = ["magic-value-comparison"]
-"mdrtool/firmware.py" = ["magic-value-comparison"]
+"mdrtool/firmware.py" = ["async-function-with-timeout", "magic-value-comparison"]
 "mdrtool/main.py" = ["too-many-parameters"]
-"mdrtool/protocol.py" = ["magic-value-comparison"]
-"mdrtool/transport.py" = ["start-process-with-partial-path"]
-"tests/conftest.py" = ["unused-class-method-parameter", "unused-self"]
+"mdrtool/protocol.py" = ["async-function-with-timeout", "magic-value-comparison"]
+"mdrtool/transport.py" = [
+  "async-function-with-timeout",
+  "boolean-positional-value-in-call",
+  "start-process-with-partial-path"
+]
+"tests/conftest.py" = [
+  "boolean-positional-value-in-call",
+  "unused-class-method-parameter",
+  "unused-self"
+]
+"tests/test_features.py" = ["unused-async"]
 "tests/test_protocol.py" = ["unused-class-method-parameter", "unused-self"]
+"tests/test_transport.py" = ["boolean-positional-value-in-call"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "numpy"

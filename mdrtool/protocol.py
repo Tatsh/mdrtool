@@ -5,7 +5,7 @@ The layering follows the sans-I/O pattern. :py:func:`encode`, :py:func:`decode`,
 :py:class:`FrameBuffer`, and :py:class:`Connection` are pure: they move bytes in and bytes out and
 perform no I/O, so they can be driven over any transport or tested on their own. :py:class:`Link` is
 the with-I/O bridge: it owns a :py:class:`~mdrtool.transport.Transport`, feeds its bytes to a
-:py:class:`Connection`, and implements the stop-and-wait acknowledgement handshake.
+:py:class:`Connection`, and implements the stop-and-wait acknowledgement handshake asynchronously.
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ import logging
 from .constants import ACK, DATA_TYPE, END, ESC, START, TABLE_OF
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import AsyncIterator
 
     from .transport import Transport
 
@@ -245,11 +245,11 @@ class Link:
         self._transport = transport
         self._connection = Connection()
 
-    def close(self) -> None:
+    async def close(self) -> None:
         """Close the underlying transport."""
-        self._transport.close()
+        await self._transport.close()
 
-    def receive(self, timeout: float = 2.0) -> Iterator[tuple[int, bytes]]:
+    async def receive(self, timeout: float = 2.0) -> AsyncIterator[tuple[int, bytes]]:
         """
         Yield each data frame received within ``timeout`` of the previous one.
 
@@ -263,13 +263,13 @@ class Link:
         tuple[int, bytes]
             The command table number and payload of each data frame.
         """
-        for event in self._events(timeout):
+        async for event in self._events(timeout):
             if isinstance(event, DataReceived):
-                self._transport.send(event.ack)
+                await self._transport.send(event.ack)
                 if not event.duplicate:
                     yield event.table, event.payload
 
-    def request(self, table: int, payload: bytes, timeout: float = 2.0) -> bytes:
+    async def request(self, table: int, payload: bytes, timeout: float = 2.0) -> bytes:
         """
         Send a GET and return the matching reply.
 
@@ -301,22 +301,22 @@ class Link:
         def matches(table_rx: int, rx: bytes) -> bool:
             return table_rx == table and rx[:1] == want and rx[1:2] == want_type
 
-        for table_rx, rx in self.send(table, payload):
+        for table_rx, rx in await self.send(table, payload):
             if matches(table_rx, rx):
                 return rx
-        for table_rx, rx in self.receive(timeout):
+        async for table_rx, rx in self.receive(timeout):
             if matches(table_rx, rx):
                 return rx
         msg = f'No reply to {payload.hex(" ")}.'
         raise TimeoutError(msg)
 
-    def send(self,
-             table: int,
-             payload: bytes,
-             retries: int = 3,
-             *,
-             ack_timeout: float = 1.0,
-             data_type: int | None = None) -> list[tuple[int, bytes]]:
+    async def send(self,
+                   table: int,
+                   payload: bytes,
+                   retries: int = 3,
+                   *,
+                   ack_timeout: float = 1.0,
+                   data_type: int | None = None) -> list[tuple[int, bytes]]:
         """
         Send one payload, wait for its acknowledgement, and return frames seen meanwhile.
 
@@ -347,21 +347,21 @@ class Link:
         frame = self._connection.frame(table, payload, data_type=data_type)
         received: list[tuple[int, bytes]] = []
         for _ in range(retries):
-            self._transport.send(frame)
-            for event in self._events(ack_timeout):
+            await self._transport.send(frame)
+            async for event in self._events(ack_timeout):
                 if isinstance(event, AckReceived):
                     return received
-                self._transport.send(event.ack)
+                await self._transport.send(event.ack)
                 if not event.duplicate:
                     received.append((event.table, event.payload))
         msg = 'No acknowledgement from the headphones.'
         raise TimeoutError(msg)
 
-    def _events(self, timeout: float) -> Iterator[AckReceived | DataReceived]:
+    async def _events(self, timeout: float) -> AsyncIterator[AckReceived | DataReceived]:
         while True:
             while (event := self._connection.next_event()) is not None:
                 yield event
-            chunk = self._transport.recv(4096, timeout)
+            chunk = await self._transport.recv(4096, timeout)
             if not chunk:
                 return
             self._connection.receive_data(chunk)

@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Literal, NamedTuple
 import hashlib
 import logging
 
-import requests
+import niquests
 
 from .constants import LARGE_DATA_MDR
 
@@ -231,7 +231,7 @@ def parse_update_params(rx: bytes) -> UpdateParams:
     return {'category_id': strings[0], 'service_id': strings[1]}
 
 
-def read_update_params(link: Link, inquired_type: int = 0x10) -> UpdateParams:
+async def read_update_params(link: Link, inquired_type: int = 0x10) -> UpdateParams:
     """
     Query the headphones for the firmware-update parameters.
 
@@ -247,16 +247,16 @@ def read_update_params(link: Link, inquired_type: int = 0x10) -> UpdateParams:
     UpdateParams
         The category and service identifiers.
     """
-    return parse_update_params(link.request(1, bytes((0x36, inquired_type))))
+    return parse_update_params(await link.request(1, bytes((0x36, inquired_type))))
 
 
-def tandem_fota_update(link: Link,
-                       data: bytes,
-                       *,
-                       fw_version: str,
-                       file_name: str,
-                       mac_type: Literal['none', 'md5', 'sha1'] = 'md5',
-                       progress: Callable[[int, int], None] | None = None) -> int:
+async def tandem_fota_update(link: Link,
+                             data: bytes,
+                             *,
+                             fw_version: str,
+                             file_name: str,
+                             mac_type: Literal['none', 'md5', 'sha1'] = 'md5',
+                             progress: Callable[[int, int], None] | None = None) -> int:
     """
     Transfer and install a firmware image over the MDR link using Tandem FOTA.
 
@@ -293,11 +293,11 @@ def tandem_fota_update(link: Link,
     mac_type_byte, mac_len = _MAC_TYPES[mac_type]
     mac = _fota_mac(data, mac_type)
     fw, name = _fota_string(fw_version), _fota_string(file_name)
-    link.request(1, b'\x32\x10')
-    _require_result(link.request(1, b'\x38\x11\x01', timeout=20.0), command=0x01)
+    await link.request(1, b'\x32\x10')
+    _require_result(await link.request(1, b'\x38\x11\x01', timeout=20.0), command=0x01)
     start_cmd = (bytes((0x38, 0x12, 0x03)) + fw + bytes((0x00, 0x01)) + name + bytes(
         (mac_type_byte, mac_len)) + mac)
-    reply = link.request(1, start_cmd, timeout=150.0)
+    reply = await link.request(1, start_cmd, timeout=150.0)
     if reply[2] != 0x03:
         msg = 'No START_TRANSFER reply from the headphones.'
         raise TandemFotaError(msg)
@@ -305,10 +305,10 @@ def tandem_fota_update(link: Link,
         raise TandemFotaError(_TANDEM_RESULTS.get(reply[3], f'result {reply[3]:#04x}'))
     if reply[3] != _RESULT_FILE_PRESENT:
         max_packet = int.from_bytes(reply[4:8], 'big')
-        _transfer(link, data, int.from_bytes(reply[8:12], 'big'), max_packet, progress)
-    _require_result(link.request(1, b'\x38\x11\x04', timeout=20.0), command=0x04)
+        await _transfer(link, data, int.from_bytes(reply[8:12], 'big'), max_packet, progress)
+    _require_result(await link.request(1, b'\x38\x11\x04', timeout=20.0), command=0x04)
     execute = bytes((0x38, 0x13, 0x06)) + fw + bytes((0x01,)) + name
-    reply = link.request(1, execute, timeout=20.0)
+    reply = await link.request(1, execute, timeout=20.0)
     if reply[3] != 0x00:
         msg = 'EXECUTE_FW_UPDATE was not accepted.'
         raise TandemFotaError(msg)
@@ -341,8 +341,8 @@ def _require_result(reply: bytes, *, command: int) -> None:
         raise TandemFotaError(_TANDEM_RESULTS.get(reply[3], f'result {reply[3]:#04x}'))
 
 
-def _transfer(link: Link, data: bytes, offset: int, max_packet: int,
-              progress: Callable[[int, int], None] | None) -> None:
+async def _transfer(link: Link, data: bytes, offset: int, max_packet: int,
+                    progress: Callable[[int, int], None] | None) -> None:
     if max_packet <= 0:
         msg = 'The headphones reported a zero maximum packet size.'
         raise TandemFotaError(msg)
@@ -351,13 +351,13 @@ def _transfer(link: Link, data: bytes, offset: int, max_packet: int,
         chunk = data[offset:offset + max_packet]
         payload = bytes((0x3E, 0x12)) + offset.to_bytes(4, 'big') + len(chunk).to_bytes(4, 'big') \
             + chunk
-        link.send(1, payload, retries=3, ack_timeout=5.0, data_type=LARGE_DATA_MDR)
+        await link.send(1, payload, retries=3, ack_timeout=5.0, data_type=LARGE_DATA_MDR)
         offset += len(chunk)
         if progress is not None:
             progress(offset, total)
 
 
-def fetch_info_file(url: str, *, timeout: float = 30.0) -> InfoFile:
+async def fetch_info_file(url: str, *, timeout: float = 30.0) -> InfoFile:
     """
     Download an ``info.xml`` file and split it into its header and body.
 
@@ -375,10 +375,11 @@ def fetch_info_file(url: str, *, timeout: float = 30.0) -> InfoFile:
     InfoFile
         The parsed header and the undecrypted body.
     """
-    response = requests.get(url, timeout=timeout)
+    async with niquests.AsyncSession() as session:
+        response = await session.get(url, timeout=timeout)
     response.raise_for_status()
-    head, _, body = response.content.partition(b'\r\n\r\n' if b'\r\n\r\n' in
-                                               response.content else b'\n\n')
+    content = response.content or b''
+    head, _, body = content.partition(b'\r\n\r\n' if b'\r\n\r\n' in content else b'\n\n')
     header = {}
     for line in head.decode('utf-8', 'replace').splitlines():
         key, sep, value = line.partition(':')

@@ -37,7 +37,7 @@ from .constants import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
+    from collections.abc import Awaitable, Callable, Mapping
 
     from .typing import Message, Query, ToggleSpec, ValueSpec
 
@@ -441,7 +441,8 @@ def decode_functions(rx: bytes) -> str:
     return ' '.join(f'{b:02x}' for b in (body[::2] if len(body) == 2 * n else body)[:n])
 
 
-def fill_clear_bass(request_fn: Callable[[int, bytes], bytes], req: Request) -> Request:
+async def fill_clear_bass(request_fn: Callable[[int, bytes], Awaitable[bytes]],
+                          req: Request) -> Request:
     """
     Resolve the band levels, index, steps, preset, and ULT mode for ``eq clear-bass``.
 
@@ -450,7 +451,7 @@ def fill_clear_bass(request_fn: Callable[[int, bytes], bytes], req: Request) -> 
 
     Parameters
     ----------
-    request_fn : Callable[[int, bytes], bytes]
+    request_fn : Callable[[int, bytes], Awaitable[bytes]]
         Issues a GET on a command table and returns the matching reply payload.
     req : Request
         The ``eq clear-bass`` request to complete.
@@ -466,9 +467,9 @@ def fill_clear_bass(request_fn: Callable[[int, bytes], bytes], req: Request) -> 
         When the headphones report no Clear Bass band.
     """
     t = _typ(req, 0x00, 0x01)
-    steps = request_fn(1, bytes((0x50, t, req.language)))[3]
-    preset, ult, levels = _parse_eq_param(request_fn(1, bytes((0x56, t))), v1=req.v1)
-    info = _parse_eq_ext(request_fn(1, bytes((0x5A, t))))
+    steps = (await request_fn(1, bytes((0x50, t, req.language))))[3]
+    preset, ult, levels = _parse_eq_param(await request_fn(1, bytes((0x56, t))), v1=req.v1)
+    info = _parse_eq_ext(await request_fn(1, bytes((0x5A, t))))
     if (0x10, 0x01) not in info:
         msg = 'The headphones report no Clear Bass band (extended info 10 00 01).'
         raise CommandError(msg)

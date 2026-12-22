@@ -34,7 +34,8 @@ def _race_frame(race_id: int, payload: bytes) -> bytes:
         (0x05, 0x5B)) + length.to_bytes(2, 'little') + race_id.to_bytes(2, 'little') + payload)
 
 
-def test_gaia_vm_upgrade_transfers(
+@pytest.mark.asyncio
+async def test_gaia_vm_upgrade_transfers(
         make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
     transport = make_transport([
         _gaia_event(0x14),
@@ -42,17 +43,19 @@ def test_gaia_vm_upgrade_transfers(
         _gaia_event(0x03, (4).to_bytes(4, 'big') + (0).to_bytes(4, 'big')),
         _gaia_event(0x12),
     ])
-    gaia_vm_upgrade(transport, b'ABCD')
+    await gaia_vm_upgrade(transport, b'ABCD')
     vmu_opcodes = [
         f[8] for f in transport.sent if f[0] == 0xFF and f[6:8] == (0x0642).to_bytes(2, 'big')
     ]
     assert 0x04 in vmu_opcodes
 
 
-def test_gaia_vm_upgrade_error(make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+@pytest.mark.asyncio
+async def test_gaia_vm_upgrade_error(
+        make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
     transport = make_transport([_gaia_event(0x14), _gaia_event(0x02), _gaia_event(0x11, b'\x05')])
     with pytest.raises(GaiaError):
-        gaia_vm_upgrade(transport, b'ABCD')
+        await gaia_vm_upgrade(transport, b'ABCD')
 
 
 def test_fota_checksum_matches_reference() -> None:
@@ -60,7 +63,9 @@ def test_fota_checksum_matches_reference() -> None:
     assert fota_checksum(b'\x00') == 0x00
 
 
-def test_race_fota_transfers(make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+@pytest.mark.asyncio
+async def test_race_fota_transfers(
+        make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
     info = b'\x00\x00\x00' + (0x1000).to_bytes(4, 'little') + (0x200).to_bytes(4, 'little')
     transport = make_transport([
         _race_frame(0x1C00, info),
@@ -69,7 +74,7 @@ def test_race_fota_transfers(make_transport: Callable[[list[bytes]], ScriptedTra
         _race_frame(0x1C01, b'\x00'),
         _race_frame(0x1C02, b'\x00'),
     ])
-    race_fota_update(transport, b'\x11' * 0x100)
+    await race_fota_update(transport, b'\x11' * 0x100)
     page_writes = [
         f for f in transport.sent if f[0] == 0x15 and f[4:6] == (0x0402).to_bytes(2, 'little')
     ]
@@ -78,7 +83,9 @@ def test_race_fota_transfers(make_transport: Callable[[list[bytes]], ScriptedTra
     assert page_writes[0][9:13] == (0x1000).to_bytes(4, 'little')
 
 
-def test_race_status_error(make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
+@pytest.mark.asyncio
+async def test_race_status_error(
+        make_transport: Callable[[list[bytes]], ScriptedTransport]) -> None:
     transport = make_transport([_race_frame(0x1C00, b'\x01')])
     with pytest.raises(RaceFotaError):
-        race_fota_update(transport, b'ABCD')
+        await race_fota_update(transport, b'ABCD')

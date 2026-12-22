@@ -1,16 +1,17 @@
 """
 Bluetooth transport abstraction and backends.
 
-A :py:class:`Transport` is one byte-stream connection to a pair of headphones. The protocol and
-feature layers depend only on this interface. A new Bluetooth stack becomes available by subclassing
-:py:class:`Transport` and registering it with :py:func:`register_backend`. The default backend,
-:py:class:`RfcommTransport`, uses the standard library ``socket`` module compiled with
-``AF_BLUETOOTH`` support, available on Linux only.
+A :py:class:`Transport` is one byte-stream connection to a pair of headphones. Its I/O is
+asynchronous. The protocol and feature layers depend only on this interface. A new Bluetooth stack
+becomes available by subclassing :py:class:`Transport` and registering it with
+:py:func:`register_backend`. The default backend, :py:class:`RfcommTransport`, uses the standard
+library ``socket`` module compiled with ``AF_BLUETOOTH`` support, available on Linux only.
 """
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, ClassVar
+import asyncio
 import logging
 import re
 import shutil
@@ -42,7 +43,7 @@ class UnsupportedPlatform(NotImplementedError):
 
 class Transport(ABC):
     """
-    One Bluetooth connection to a device.
+    One asynchronous Bluetooth connection to a device.
 
     A backend subclass connects through its own stack and moves bytes across the link. The protocol
     layer frames and acknowledges those bytes and never touches the stack directly.
@@ -51,7 +52,7 @@ class Transport(ABC):
     """Short backend identifier used with :py:func:`get_backend`."""
     @classmethod
     @abstractmethod
-    def connect(cls, address: str, channel: int) -> Self:
+    async def connect(cls, address: str, channel: int) -> Self:
         """
         Open a connection to a device.
 
@@ -70,7 +71,7 @@ class Transport(ABC):
 
     @classmethod
     @abstractmethod
-    def discover_channel(cls, address: str) -> tuple[int, int] | None:
+    async def discover_channel(cls, address: str) -> tuple[int, int] | None:
         """
         Find the MDR service channel and protocol generation for a device.
 
@@ -86,7 +87,7 @@ class Transport(ABC):
         """
 
     @classmethod
-    def discover_service_channel(cls, address: str, uuid: str) -> int | None:
+    async def discover_service_channel(cls, address: str, uuid: str) -> int | None:
         """
         Find the RFCOMM channel of an arbitrary service UUID.
 
@@ -125,11 +126,11 @@ class Transport(ABC):
         """
 
     @abstractmethod
-    def close(self) -> None:
+    async def close(self) -> None:
         """Close the connection."""
 
     @abstractmethod
-    def recv(self, size: int, timeout: float | None = None) -> bytes:
+    async def recv(self, size: int, timeout: float | None = None) -> bytes:
         """
         Read up to ``size`` bytes, waiting at most ``timeout`` seconds.
 
@@ -147,7 +148,7 @@ class Transport(ABC):
         """
 
     @abstractmethod
-    def send(self, data: bytes) -> None:
+    async def send(self, data: bytes) -> None:
         """
         Write all of ``data`` to the connection.
 
@@ -160,7 +161,7 @@ class Transport(ABC):
 
 class RfcommTransport(Transport):
     """
-    RFCOMM transport over the standard library ``socket`` module.
+    Asynchronous RFCOMM transport over the standard library ``socket`` module.
 
     This backend needs a Python built with ``AF_BLUETOOTH`` support, available on Linux only.
     Channel discovery shells out to ``sdptool`` from BlueZ.
@@ -172,133 +173,58 @@ class RfcommTransport(Transport):
 
     @classmethod
     @override
-    def connect(cls, address: str, channel: int) -> Self:
-        """
-        Open an RFCOMM connection.
-
-        Parameters
-        ----------
-        address : str
-            Device Bluetooth address.
-        channel : int
-            RFCOMM channel number.
-
-        Returns
-        -------
-        Self
-            A connected transport.
-        """
+    async def connect(cls, address: str, channel: int) -> Self:
         sock = socket.socket(socket.AF_BLUETOOTH, socket.SOCK_STREAM, socket.BTPROTO_RFCOMM)
-        sock.connect((address, channel))
+        sock.setblocking(False)
+        await asyncio.get_running_loop().sock_connect(sock, (address, channel))
         return cls(sock)
 
     @classmethod
     @override
-    def discover_channel(cls, address: str) -> tuple[int, int] | None:
-        """
-        Find the MDR service channel using ``sdptool``.
-
-        Parameters
-        ----------
-        address : str
-            Device Bluetooth address.
-
-        Returns
-        -------
-        tuple[int, int] | None
-            The RFCOMM channel and protocol version, or ``None`` when no MDR service responds.
-        """
+    async def discover_channel(cls, address: str) -> tuple[int, int] | None:
         for uuid, version in SERVICE_UUIDS:
-            channel = cls.discover_service_channel(address, uuid)
+            channel = await cls.discover_service_channel(address, uuid)
             if channel is not None:
                 return channel, version
         return None
 
     @classmethod
     @override
-    def discover_service_channel(cls, address: str, uuid: str) -> int | None:
-        """
-        Find the RFCOMM channel of an arbitrary service UUID using ``sdptool``.
-
-        Parameters
-        ----------
-        address : str
-            Device Bluetooth address.
-        uuid : str
-            Service UUID to search for.
-
-        Returns
-        -------
-        int | None
-            The RFCOMM channel, or ``None`` when the service is absent.
-
-        Raises
-        ------
-        FileNotFoundError
-            When ``sdptool`` is not on the path.
-        """
+    async def discover_service_channel(cls, address: str, uuid: str) -> int | None:
         if not shutil.which('sdptool'):
             msg = 'sdptool was not found. Install BlueZ, or pass the channel explicitly.'
             raise FileNotFoundError(msg)
-        out = sp.run(('sdptool', 'search', '--bdaddr', address, uuid),
-                     capture_output=True,
-                     check=False,
-                     text=True).stdout
-        match = _CHANNEL_RE.search(out)
+        process = await asyncio.create_subprocess_exec('sdptool',
+                                                       'search',
+                                                       '--bdaddr',
+                                                       address,
+                                                       uuid,
+                                                       stdout=sp.PIPE,
+                                                       stderr=sp.DEVNULL)
+        out, _ = await process.communicate()
+        match = _CHANNEL_RE.search(out.decode())
         return int(match.group(1)) if match else None
 
     @classmethod
     @override
     def is_available(cls) -> bool:
-        """
-        Report whether the standard library has ``AF_BLUETOOTH`` support.
-
-        Returns
-        -------
-        bool
-            ``True`` on a Linux build with Bluetooth sockets.
-        """
         return hasattr(socket, 'AF_BLUETOOTH') and hasattr(socket, 'BTPROTO_RFCOMM')
 
     @override
-    def close(self) -> None:
-        """Close the socket."""
+    async def close(self) -> None:
         self._sock.close()
 
     @override
-    def recv(self, size: int, timeout: float | None = None) -> bytes:
-        """
-        Read up to ``size`` bytes from the socket.
-
-        Parameters
-        ----------
-        size : int
-            Maximum number of bytes to read.
-        timeout : float | None
-            Seconds to wait for data.
-
-        Returns
-        -------
-        bytes
-            The bytes read, or an empty value on timeout.
-        """
-        self._sock.settimeout(timeout)
+    async def recv(self, size: int, timeout: float | None = None) -> bytes:
+        loop = asyncio.get_running_loop()
         try:
-            return self._sock.recv(size)
+            return await asyncio.wait_for(loop.sock_recv(self._sock, size), timeout)
         except TimeoutError:
             return b''
 
     @override
-    def send(self, data: bytes) -> None:
-        """
-        Write all of ``data`` to the socket.
-
-        Parameters
-        ----------
-        data : bytes
-            Bytes to write.
-        """
-        self._sock.sendall(data)
+    async def send(self, data: bytes) -> None:
+        await asyncio.get_running_loop().sock_sendall(self._sock, data)
 
 
 def register_backend(backend: type[Transport]) -> None:

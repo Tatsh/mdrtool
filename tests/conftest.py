@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import TYPE_CHECKING, NoReturn, Self
+import asyncio
 import os
 
 from click.testing import CliRunner
@@ -60,12 +61,12 @@ class ScriptedTransport(Transport):
 
     @classmethod
     @override
-    def connect(cls, address: str, channel: int) -> Self:
+    async def connect(cls, address: str, channel: int) -> Self:
         raise NotImplementedError
 
     @classmethod
     @override
-    def discover_channel(cls, address: str) -> tuple[int, int] | None:
+    async def discover_channel(cls, address: str) -> tuple[int, int] | None:
         raise NotImplementedError
 
     @classmethod
@@ -74,15 +75,15 @@ class ScriptedTransport(Transport):
         return True
 
     @override
-    def close(self) -> None:
+    async def close(self) -> None:
         return
 
     @override
-    def recv(self, size: int, timeout: float | None = None) -> bytes:
+    async def recv(self, size: int, timeout: float | None = None) -> bytes:
         return self._chunks.pop(0) if self._chunks else b''
 
     @override
-    def send(self, data: bytes) -> None:
+    async def send(self, data: bytes) -> None:
         self.sent.append(data)
 
 
@@ -109,15 +110,16 @@ class LoopbackTransport(Transport):
 
     def __init__(self, sock: socket.socket) -> None:
         self._sock = sock
+        self._sock.setblocking(False)
 
     @classmethod
     @override
-    def connect(cls, address: str, channel: int) -> Self:
+    async def connect(cls, address: str, channel: int) -> Self:
         raise NotImplementedError
 
     @classmethod
     @override
-    def discover_channel(cls, address: str) -> tuple[int, int] | None:
+    async def discover_channel(cls, address: str) -> tuple[int, int] | None:
         raise NotImplementedError
 
     @classmethod
@@ -126,20 +128,20 @@ class LoopbackTransport(Transport):
         return True
 
     @override
-    def close(self) -> None:
+    async def close(self) -> None:
         self._sock.close()
 
     @override
-    def recv(self, size: int, timeout: float | None = None) -> bytes:
-        self._sock.settimeout(timeout)
+    async def recv(self, size: int, timeout: float | None = None) -> bytes:
+        loop = asyncio.get_running_loop()
         try:
-            return self._sock.recv(size)
+            return await asyncio.wait_for(loop.sock_recv(self._sock, size), timeout)
         except TimeoutError:
             return b''
 
     @override
-    def send(self, data: bytes) -> None:
-        self._sock.sendall(data)
+    async def send(self, data: bytes) -> None:
+        await asyncio.get_running_loop().sock_sendall(self._sock, data)
 
 
 @pytest.fixture

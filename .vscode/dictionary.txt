@@ -21,6 +21,7 @@ collab
 colorlog
 commitizen
 conftest
+coro
 coveragerc
 coverallsapp
 cpython
@@ -90,6 +91,7 @@ mypyc
 namedtuples
 ncasm
 ncss
+niquests
 noone
 noqa
 norecursedirs

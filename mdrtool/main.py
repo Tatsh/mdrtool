@@ -3,14 +3,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
+import asyncio
 import json
 import re
 
 from bascom import setup_logging
 from typing_extensions import override
 import click
-import requests
+import niquests
 
 from .constants import (
     APO,
@@ -56,7 +57,7 @@ from .transport import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
+    from collections.abc import Callable, Coroutine, Mapping
 
     from .transport import Transport
     from .typing import UpdateParams
@@ -171,23 +172,23 @@ def _select_backend(name: str | None) -> type[Transport]:
         raise click.ClickException(str(e)) from e
 
 
-def _connect(conn: Connection) -> tuple[Link, int]:
+async def _connect(conn: Connection) -> tuple[Link, int]:
     backend = _select_backend(conn.backend)
     channel, version = conn.channel, 2
     if channel is None:
-        found = backend.discover_channel(conn.address)
+        found = await backend.discover_channel(conn.address)
         if found is None:
             msg = f'No MDR service found on {conn.address}. Pass --channel.'
             raise click.ClickException(msg)
         channel, version = found
-    return Link(backend.connect(conn.address, channel)), version
+    return Link(await backend.connect(conn.address, channel)), version
 
 
-def _execute(conn: Connection, req: Request) -> None:
+async def _execute(conn: Connection, req: Request) -> None:
     if conn.dry_run:
         _print_dry_run(req)
         return
-    link, version = _connect(conn)
+    link, version = await _connect(conn)
     if version == 1 and not req.v1 and not conn.explicit_v1:
         click.echo('Headphones advertise only the v1 service: using v1 message forms.', err=True)
         req = replace(req, v1=True)
@@ -195,15 +196,18 @@ def _execute(conn: Connection, req: Request) -> None:
         if queries := query(req):
             for table, payload, decoder in queries:
                 try:
-                    click.echo(decoder(link.request(table, payload)))
+                    click.echo(decoder(await link.request(table, payload)))
                 except (CommandError, TimeoutError) as exc:
                     click.echo(str(exc), err=True)
             return
         for table, payload in build(req):
-            for t, rx in [*link.send(table, payload), *link.receive(conn.wait)]:
+            received = await link.send(table, payload)
+            async for frame in link.receive(conn.wait):
+                received.append(frame)
+            for t, rx in received:
                 click.echo(f'table {t}: {rx.hex(" ")}')
     finally:
-        link.close()
+        await link.close()
 
 
 def _print_dry_run(req: Request) -> None:
@@ -213,12 +217,16 @@ def _print_dry_run(req: Request) -> None:
         click.echo(f'table {table}: {payload.hex(" ")}  frame {frame}')
 
 
-def _run(conn: Connection, req: Request) -> None:
+def _run_async(coro: Coroutine[Any, Any, None]) -> None:
     try:
-        _execute(conn, req)
-    except (CommandError, MalformedContainerError, UnknownBackendError, UnsupportedPlatform,
-            FileNotFoundError) as e:
+        asyncio.run(coro)
+    except (CommandError, MalformedContainerError, TandemFotaError, GaiaError, RaceFotaError,
+            UnknownBackendError, UnsupportedPlatform, FileNotFoundError, TimeoutError) as e:
         raise click.ClickException(str(e)) from e
+
+
+def _run(conn: Connection, req: Request) -> None:
+    _run_async(_execute(conn, req))
 
 
 _connection_options = (
@@ -276,11 +284,15 @@ def info(address: str | None, backend: str | None, channel: int | None, *, dry_r
     if conn.dry_run:
         click.echo('table 1: 00 00')
         return
-    link, _ = _connect(conn)
-    try:
-        click.echo(decode_protocol(link.request(1, b'\x00\x00')))
-    finally:
-        link.close()
+
+    async def run() -> None:
+        link, _ = await _connect(conn)
+        try:
+            click.echo(decode_protocol(await link.request(1, b'\x00\x00')))
+        finally:
+            await link.close()
+
+    _run_async(run())
 
 
 @main.command()
@@ -743,24 +755,23 @@ def eq_clear_bass(level: int, address: str | None, backend: str | None, channel:
 
 
 def _run_clear_bass(conn: Connection, req: Request) -> None:
-    try:
-        link, version = _connect(conn)
-    except (CommandError, TimeoutError) as e:
-        raise click.ClickException(str(e)) from e
+    _run_async(_clear_bass(conn, req))
+
+
+async def _clear_bass(conn: Connection, req: Request) -> None:
+    link, version = await _connect(conn)
     if version == 1 and not req.v1 and not conn.explicit_v1:
         req = replace(req, v1=True)
     try:
-        filled = fill_clear_bass(link.request, req)
-        messages = build(filled)
-    except (CommandError, TimeoutError) as e:
-        link.close()
-        raise click.ClickException(str(e)) from e
-    try:
-        for table, payload in messages:
-            for t, rx in [*link.send(table, payload), *link.receive(conn.wait)]:
+        filled = await fill_clear_bass(link.request, req)
+        for table, payload in build(filled):
+            received = await link.send(table, payload)
+            async for frame in link.receive(conn.wait):
+                received.append(frame)
+            for t, rx in received:
                 click.echo(f'table {t}: {rx.hex(" ")}')
     finally:
-        link.close()
+        await link.close()
 
 
 @eq.command(name='get')
@@ -796,20 +807,26 @@ def backup(file: Path, address: str | None, backend: str | None, channel: int | 
            dry_run: bool, v1: bool, wait: float) -> None:
     """Save supported settings to a JSON file (local, no cloud)."""
     conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
-    link, _ = _connect(conn)
-    saved: dict[str, dict[str, object]] = {}
-    try:
-        for item, (table, get, type_) in BACKUP_ITEMS.items():
-            try:
-                reply = link.request(table, bytes((get, type_)))
-            except TimeoutError as exc:
-                click.echo(f'{item}: skipped ({exc})', err=True)
-                continue
-            saved[item] = {'table': table, 'ret': reply.hex()}
-    finally:
-        link.close()
-    file.write_text(json.dumps(saved, indent=2, sort_keys=True) + '\n', encoding='utf-8')
-    click.echo(f'Saved {", ".join(saved) or "nothing"} to {file}.')
+
+    async def run() -> None:
+        link, _ = await _connect(conn)
+        saved: dict[str, dict[str, object]] = {}
+        try:
+            for item, (table, get, type_) in BACKUP_ITEMS.items():
+                try:
+                    reply = await link.request(table, bytes((get, type_)))
+                except TimeoutError as exc:
+                    click.echo(f'{item}: skipped ({exc})', err=True)
+                    continue
+                saved[item] = {'table': table, 'ret': reply.hex()}
+        finally:
+            await link.close()
+        await asyncio.to_thread(file.write_text,
+                                json.dumps(saved, indent=2, sort_keys=True) + '\n',
+                                encoding='utf-8')
+        click.echo(f'Saved {", ".join(saved) or "nothing"} to {file}.')
+
+    _run_async(run())
 
 
 @main.command()
@@ -820,14 +837,18 @@ def restore(file: Path, address: str | None, backend: str | None, channel: int |
     """Restore settings from a JSON file produced by backup."""
     conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
     entries: Mapping[str, Mapping[str, object]] = json.loads(file.read_text(encoding='utf-8'))
-    link, _ = _connect(conn)
-    try:
-        for item, entry in entries.items():
-            reply = bytes.fromhex(str(entry['ret']))
-            link.send(int(str(entry['table'])), bytes((reply[0] + 1,)) + reply[1:])
-            click.echo(f'{item}: restored.')
-    finally:
-        link.close()
+
+    async def run() -> None:
+        link, _ = await _connect(conn)
+        try:
+            for item, entry in entries.items():
+                reply = bytes.fromhex(str(entry['ret']))
+                await link.send(int(str(entry['table'])), bytes((reply[0] + 1,)) + reply[1:])
+                click.echo(f'{item}: restored.')
+        finally:
+            await link.close()
+
+    _run_async(run())
 
 
 def _make_toggle_command(feature: str, doc: str) -> click.Command:
@@ -887,14 +908,18 @@ def firmware_params(inquired_type: int, address: str | None, backend: str | None
     if conn.dry_run:
         click.echo(f'table 1: 36 {inquired_type:02x}')
         return
-    link, _ = _connect(conn)
-    try:
-        params = read_update_params(link, inquired_type)
-    finally:
-        link.close()
-    click.echo(f'category_id (seg1): {params["category_id"]}')
-    click.echo(f'service_id (seg2): {params["service_id"]}')
-    click.echo(f'info.xml URL: {info_xml_url(params)}')
+
+    async def run() -> None:
+        link, _ = await _connect(conn)
+        try:
+            params = await read_update_params(link, inquired_type)
+        finally:
+            await link.close()
+        click.echo(f'category_id (seg1): {params["category_id"]}')
+        click.echo(f'service_id (seg2): {params["service_id"]}')
+        click.echo(f'info.xml URL: {info_xml_url(params)}')
+
+    _run_async(run())
 
 
 @firmware.command(name='fetch-info')
@@ -909,42 +934,36 @@ def firmware_params(inquired_type: int, address: str | None, backend: str | None
 def firmware_fetch_info(category_id: str | None, service_id: str | None, inquired_type: int,
                         address: str | None, backend: str | None, channel: int | None, *,
                         decrypt: bool, dry_run: bool, v1: bool, wait: float) -> None:
-    """
-    Fetch info.xml and print its header. Decryption of the body is not implemented.
+    """Fetch info.xml and print its header. Decryption of the body is not implemented."""
+    async def run() -> None:
+        params: UpdateParams
+        if category_id is not None and service_id is not None:
+            params = {'category_id': category_id, 'service_id': service_id}
+        else:
+            conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
+            link, _ = await _connect(conn)
+            try:
+                params = await read_update_params(link, inquired_type)
+            finally:
+                await link.close()
+        url = info_xml_url(params)
+        click.echo(f'info.xml URL: {url}')
+        try:
+            info = await fetch_info_file(url)
+        except niquests.RequestException as e:
+            msg = f'Failed to fetch info.xml: {e}'
+            raise click.ClickException(msg) from e
+        click.echo(f'encryption: {info.encryption}, digest: {info.digest_algorithm}')
+        for key, value in sorted(info.header.items()):
+            click.echo(f'  {key}: {value}')
+        if decrypt:
+            try:
+                decrypt_info_xml(info)
+            except NotImplementedError as e:
+                click.echo(str(e), err=True)
+                raise click.exceptions.Exit(2) from e
 
-    Raises
-    ------
-    click.ClickException
-        When the request for info.xml fails.
-    click.exceptions.Exit
-        With code 2 when --decrypt is given, because decryption is not implemented.
-    """
-    params: UpdateParams
-    if category_id is not None and service_id is not None:
-        params = {'category_id': category_id, 'service_id': service_id}
-    else:
-        conn = _connection_from(address, backend, channel, dry_run=dry_run, v1=v1, wait=wait)
-        link, _ = _connect(conn)
-        try:
-            params = read_update_params(link, inquired_type)
-        finally:
-            link.close()
-    url = info_xml_url(params)
-    click.echo(f'info.xml URL: {url}')
-    try:
-        info = fetch_info_file(url)
-    except requests.RequestException as e:
-        msg = f'Failed to fetch info.xml: {e}'
-        raise click.ClickException(msg) from e
-    click.echo(f'encryption: {info.encryption}, digest: {info.digest_algorithm}')
-    for key, value in sorted(info.header.items()):
-        click.echo(f'  {key}: {value}')
-    if decrypt:
-        try:
-            decrypt_info_xml(info)
-        except NotImplementedError as e:
-            click.echo(str(e), err=True)
-            raise click.exceptions.Exit(2) from e
+    _run_async(run())
 
 
 @firmware.command(name='update')
@@ -993,61 +1012,57 @@ def firmware_update(path: Path, method: str, fw_version: str | None, file_name: 
     if conn.dry_run:
         click.echo(f'Would transfer {len(data)} bytes via {method} ({len(data)} byte image).')
         return
-    if method == 'tandem':
-        _update_tandem(conn, data, fw_version, file_name or path.name, mac_type)
-    else:
-        _update_service(conn, data, method)
-
-
-def _update_tandem(conn: Connection, data: bytes, fw_version: str | None, file_name: str,
-                   mac_type: str) -> None:
-    if fw_version is None:
+    if method == 'tandem' and fw_version is None:
         msg = 'The tandem method needs --fw-version.'
         raise click.UsageError(msg)
+    if method == 'tandem':
+        _run_async(_update_tandem(conn, data, fw_version, file_name or path.name, mac_type))
+    else:
+        _run_async(_update_service(conn, data, method))
+
+
+async def _update_tandem(conn: Connection, data: bytes, fw_version: str | None, file_name: str,
+                         mac_type: str) -> None:
     cast_mac_type = cast('Literal["none", "md5", "sha1"]', mac_type)
-    link, _ = _connect(conn)
+    link, _ = await _connect(conn)
     try:
-        required = tandem_fota_update(link,
-                                      data,
-                                      file_name=file_name,
-                                      fw_version=fw_version,
-                                      mac_type=cast_mac_type,
-                                      progress=_transfer_progress)
-    except (CommandError, TandemFotaError, TimeoutError) as e:
-        raise click.ClickException(str(e)) from e
+        required = await tandem_fota_update(link,
+                                            data,
+                                            file_name=file_name,
+                                            fw_version=fw_version or '',
+                                            mac_type=cast_mac_type,
+                                            progress=_transfer_progress)
     finally:
-        link.close()
+        await link.close()
     click.echo(f'\nTransfer complete. The device reports about {required} seconds to install.')
 
 
-def _update_service(conn: Connection, data: bytes, method: str) -> None:
+async def _update_service(conn: Connection, data: bytes, method: str) -> None:
     uuid = GAIA_SERVICE_UUID if method == 'csr' else RACE_SERVICE_UUID
-    transport = _connect_service(conn, uuid)
+    transport = await _connect_service(conn, uuid)
     try:
         if method == 'csr':
-            gaia_vm_upgrade(transport, data, _transfer_progress)
+            await gaia_vm_upgrade(transport, data, _transfer_progress)
         else:
-            race_fota_update(transport, data, _transfer_progress)
+            await race_fota_update(transport, data, _transfer_progress)
         click.echo('\nTransfer complete.')
-    except (GaiaError, RaceFotaError, TimeoutError) as e:
-        raise click.ClickException(str(e)) from e
     finally:
-        transport.close()
+        await transport.close()
 
 
-def _connect_service(conn: Connection, uuid: str) -> Transport:
+async def _connect_service(conn: Connection, uuid: str) -> Transport:
     chosen = _select_backend(conn.backend)
     channel = conn.channel
     if channel is None:
         try:
-            channel = chosen.discover_service_channel(conn.address, uuid)
+            channel = await chosen.discover_service_channel(conn.address, uuid)
         except NotImplementedError as e:
             msg = f'The {chosen.name} backend cannot discover services. Pass --channel.'
             raise click.ClickException(msg) from e
     if channel is None:
         msg = f'Service {uuid} was not found on {conn.address}. Pass --channel.'
         raise click.ClickException(msg)
-    return chosen.connect(conn.address, channel)
+    return await chosen.connect(conn.address, channel)
 
 
 def _transfer_progress(sent: int, total: int) -> None:

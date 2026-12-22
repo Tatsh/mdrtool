@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import niquests_mock
 import pytest
 
 from mdrtool.constants import ACK, DATA_TYPE, LARGE_DATA_MDR
@@ -20,8 +21,6 @@ from mdrtool.protocol import decode, encode
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-
-    from requests_mock import Mocker
 
     from mdrtool.protocol import Link
 
@@ -79,24 +78,30 @@ def _info_content(header_lines: tuple[bytes, ...], body: bytes) -> bytes:
     return b'\r\n'.join(header_lines) + b'\r\n\r\n' + body
 
 
-def test_fetch_info_file_splits_header_and_body(requests_mock: Mocker) -> None:
+@pytest.mark.asyncio
+async def test_fetch_info_file_splits_header_and_body() -> None:
     url = info_xml_url({'category_id': 'cat', 'service_id': 'svc'})
-    requests_mock.get(url,
-                      content=_info_content((b'eaid:ENC0003', b'daid:HAS0002'), b'cipherbytes'))
-    info = fetch_info_file(url)
+    with niquests_mock.mock() as mock:
+        mock.get(url).respond(
+            content=_info_content((b'eaid:ENC0003', b'daid:HAS0002'), b'cipherbytes'))
+        info = await fetch_info_file(url)
     assert info.encryption == 'AES'
     assert info.digest_algorithm == 'MD5'
     assert info.body == b'cipherbytes'
 
 
-def test_decrypt_info_xml_not_implemented(requests_mock: Mocker) -> None:
+@pytest.mark.asyncio
+async def test_decrypt_info_xml_not_implemented() -> None:
     url = info_xml_url({'category_id': 'cat', 'service_id': 'svc'})
-    requests_mock.get(url, content=_info_content((b'eaid:ENC0003',), b'cipherbytes'))
+    with niquests_mock.mock() as mock:
+        mock.get(url).respond(content=_info_content((b'eaid:ENC0003',), b'cipherbytes'))
+        info = await fetch_info_file(url)
     with pytest.raises(InfoXMLDecryptionError):
-        decrypt_info_xml(fetch_info_file(url))
+        decrypt_info_xml(info)
 
 
-def test_tandem_fota_update_transfers(
+@pytest.mark.asyncio
+async def test_tandem_fota_update_transfers(
         make_link: Callable[[list[bytes]], tuple[Link, ScriptedTransport]]) -> None:
     start = b'\x39\x12\x03\x00' + (4).to_bytes(4, 'big') + (0).to_bytes(4, 'big')
     execute = b'\x39\x13\x06\x00' + (30).to_bytes(2, 'big')
@@ -114,11 +119,11 @@ def test_tandem_fota_update_transfers(
         _ack(),
         _data_frame(execute, 0),
     ])
-    required = tandem_fota_update(link,
-                                  b'ABCDEFG',
-                                  fw_version='2.5.1',
-                                  file_name='fw.bin',
-                                  mac_type='none')
+    required = await tandem_fota_update(link,
+                                        b'ABCDEFG',
+                                        fw_version='2.5.1',
+                                        file_name='fw.bin',
+                                        mac_type='none')
     assert required == 30
     transfers = [p for dt, _seq, p in (decode(f) for f in transport.sent) if dt == LARGE_DATA_MDR]
     assert len(transfers) == 2
@@ -126,7 +131,8 @@ def test_tandem_fota_update_transfers(
     assert transfers[1][:10] == b'\x3e\x12' + (4).to_bytes(4, 'big') + (3).to_bytes(4, 'big')
 
 
-def test_tandem_fota_update_enter_error(
+@pytest.mark.asyncio
+async def test_tandem_fota_update_enter_error(
         make_link: Callable[[list[bytes]], tuple[Link, ScriptedTransport]]) -> None:
     link, _ = make_link([
         _ack(),
@@ -137,8 +143,8 @@ def test_tandem_fota_update_enter_error(
         b'',
     ])
     with pytest.raises(TandemFotaError):
-        tandem_fota_update(link,
-                           b'ABCDEFG',
-                           fw_version='2.5.1',
-                           file_name='fw.bin',
-                           mac_type='none')
+        await tandem_fota_update(link,
+                                 b'ABCDEFG',
+                                 fw_version='2.5.1',
+                                 file_name='fw.bin',
+                                 mac_type='none')

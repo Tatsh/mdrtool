@@ -4,6 +4,8 @@ from typing import TYPE_CHECKING
 import socket
 import threading
 
+import pytest
+
 from mdrtool.constants import ACK, DATA_TYPE, END, START
 from mdrtool.firmware import tandem_fota_update
 from mdrtool.protocol import FrameError, Link, decode, encode
@@ -62,7 +64,8 @@ def _device_reply(payload: bytes, received: bytearray) -> bytes | None:
     return None
 
 
-def test_tandem_fota_end_to_end_over_a_real_socket(
+@pytest.mark.asyncio
+async def test_tandem_fota_end_to_end_over_a_real_socket(
         loopback_transport: type[LoopbackTransport]) -> None:
     driver_sock, device_sock = socket.socketpair()
     received = bytearray()
@@ -70,11 +73,11 @@ def test_tandem_fota_end_to_end_over_a_real_socket(
     thread.start()
     image = bytes(range(256)) + bytes(range(9))
     try:
-        required = tandem_fota_update(Link(loopback_transport(driver_sock)),
-                                      image,
-                                      fw_version='2.5.1',
-                                      file_name='fw.bin',
-                                      mac_type='none')
+        required = await tandem_fota_update(Link(loopback_transport(driver_sock)),
+                                            image,
+                                            fw_version='2.5.1',
+                                            file_name='fw.bin',
+                                            mac_type='none')
     finally:
         driver_sock.close()
         thread.join(timeout=10.0)

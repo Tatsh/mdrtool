@@ -1259,15 +1259,6 @@ mdrtool firmware [OPTIONS] COMMAND [ARGS]...
 .SS fetch\-info
 .sp
 Fetch info.xml and print its header. Decryption of the body is not implemented.
-.SS Raises
-.INDENT 0.0
-.TP
-.B click.ClickException
-When the request for info.xml fails.
-.TP
-.B click.exceptions.Exit
-With code 2 when \-\-decrypt is given, because decryption is not implemented.
-.UNINDENT
 .sp
 Usage
 .INDENT 0.0

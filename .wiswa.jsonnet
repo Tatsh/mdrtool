@@ -12,33 +12,41 @@ local utils = import 'utils.libjsonnet';
   security_policy_supported_versions: { '0.0.x': ':white_check_mark:' },
   pyproject+: {
     tool+: {
+      pytest+: {
+        ini_options+: {
+          asyncio_default_fixture_loop_scope: 'function',
+          asyncio_mode: 'strict',
+        },
+      },
       ruff+: {
         lint+: {
           ignore+: ['unused-function-parameter', 'unused-method-parameter',
                     'unused-static-method-parameter'],
           'per-file-ignores'+: {
             'mdrtool/features.py': ['magic-value-comparison'],
-            'mdrtool/firmware.py': ['magic-value-comparison'],
-            'mdrtool/protocol.py': ['magic-value-comparison'],
-            'mdrtool/transport.py': ['start-process-with-partial-path'],
-            'tests/conftest.py': ['unused-class-method-parameter', 'unused-self'],
+            'mdrtool/firmware.py': ['async-function-with-timeout', 'magic-value-comparison'],
+            'mdrtool/protocol.py': ['async-function-with-timeout', 'magic-value-comparison'],
+            'mdrtool/transport.py': ['async-function-with-timeout',
+                                     'boolean-positional-value-in-call',
+                                     'start-process-with-partial-path'],
+            'tests/conftest.py': ['boolean-positional-value-in-call',
+                                  'unused-class-method-parameter', 'unused-self'],
+            'tests/test_features.py': ['unused-async'],
             'tests/test_protocol.py': ['unused-class-method-parameter', 'unused-self'],
+            'tests/test_transport.py': ['boolean-positional-value-in-call'],
           },
         },
       },
       poetry+: {
         dependencies+: {
-          requests: utils.latestPypiPackageVersionCaret('requests'),
+          niquests: utils.latestPypiPackageVersionCaret('niquests'),
+          'niquests-cache': utils.latestPypiPackageVersionCaret('niquests-cache'),
         },
         group+: {
-          dev+: {
-            dependencies+: {
-              'types-requests': utils.latestPypiPackageVersionCaret('types-requests'),
-            },
-          },
           tests+: {
             dependencies+: {
-              'requests-mock': utils.latestPypiPackageVersionCaret('requests-mock'),
+              'niquests-mock': utils.latestPypiPackageVersionCaret('niquests-mock'),
+              'pytest-asyncio': utils.latestPypiPackageVersionCaret('pytest-asyncio'),
             },
           },
         },

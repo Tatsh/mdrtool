@@ -31,12 +31,12 @@ class _FakeTransport(Transport):
 
     @classmethod
     @override
-    def connect(cls, address: str, channel: int) -> Self:
+    async def connect(cls, address: str, channel: int) -> Self:
         return cls([])
 
     @classmethod
     @override
-    def discover_channel(cls, address: str) -> tuple[int, int] | None:
+    async def discover_channel(cls, address: str) -> tuple[int, int] | None:
         return 1, 2
 
     @classmethod
@@ -45,15 +45,15 @@ class _FakeTransport(Transport):
         return True
 
     @override
-    def close(self) -> None:
+    async def close(self) -> None:
         return
 
     @override
-    def recv(self, size: int, timeout: float | None = None) -> bytes:
+    async def recv(self, size: int, timeout: float | None = None) -> bytes:
         return self._chunks.pop(0) if self._chunks else b''
 
     @override
-    def send(self, data: bytes) -> None:
+    async def send(self, data: bytes) -> None:
         self.sent.append(data)
 
 
@@ -75,22 +75,25 @@ def test_decode_bad_checksum() -> None:
         decode(bytes(frame))
 
 
-def test_link_send_returns_on_ack() -> None:
+@pytest.mark.asyncio
+async def test_link_send_returns_on_ack() -> None:
     transport = _FakeTransport([encode(ACK, 1, b'')])
-    received = Link(transport).send(1, b'\x12\x02')
+    received = await Link(transport).send(1, b'\x12\x02')
     assert received == []
     assert transport.sent[0] == encode(DATA_TYPE[1], 0, b'\x12\x02')
 
 
-def test_link_request_matches_reply() -> None:
+@pytest.mark.asyncio
+async def test_link_request_matches_reply() -> None:
     transport = _FakeTransport([encode(ACK, 1, b''), encode(DATA_TYPE[1], 0, b'\x13\x02\x02')])
-    assert Link(transport).request(1, b'\x12\x02') == b'\x13\x02\x02'
+    assert await Link(transport).request(1, b'\x12\x02') == b'\x13\x02\x02'
 
 
-def test_link_request_times_out() -> None:
+@pytest.mark.asyncio
+async def test_link_request_times_out() -> None:
     transport = _FakeTransport([encode(ACK, 1, b'')])
     with pytest.raises(TimeoutError):
-        Link(transport).request(1, b'\x12\x02')
+        await Link(transport).request(1, b'\x12\x02')
 
 
 def test_frame_buffer_reassembles_split_frame() -> None:

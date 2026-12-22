@@ -12,8 +12,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - Command-line control of Sony MDR ("Tandem") Bluetooth headphones over RFCOMM, Linux only.
-- A pluggable Bluetooth transport: a `Transport` abstract base class with a backend registry, and a
-  default `rfcomm` backend built on the standard library socket.
+- An async-first design with a synchronous sans-I/O protocol core (`encode`, `decode`,
+  `FrameBuffer`, `Connection`) and an asynchronous with-I/O bridge (`Link`). The command-line layer
+  runs the async work with `asyncio.run`.
+- A pluggable asynchronous Bluetooth transport: a `Transport` abstract base class with a backend
+  registry, and a default `rfcomm` backend built on the standard library socket. `default_backend`
+  auto-detects the backend for the platform and raises `UnsupportedPlatform` when none is available.
 - Commands for multipoint, speak to chat, adaptive sound control, noise cancelling and ambient
   sound, the equaliser, voice guidance, the NC/AMB button, auto power off, battery, codec, device
   info, the settings toggles, backup and restore, and a raw sender.

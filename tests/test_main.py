@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import niquests_mock
 import pytest
 
 from mdrtool.constants import ACK, DATA_TYPE
@@ -14,16 +15,15 @@ if TYPE_CHECKING:
 
     from click.testing import CliRunner
     from pytest_mock import MockerFixture
-    from requests_mock import Mocker
 
     from .conftest import ScriptedTransport
 
 
 def _mock_backend(mocker: MockerFixture, transport: ScriptedTransport) -> None:
     backend = mocker.Mock()
-    backend.discover_channel.return_value = (3, 2)
-    backend.discover_service_channel.return_value = 3
-    backend.connect.return_value = transport
+    backend.discover_channel = mocker.AsyncMock(return_value=(3, 2))
+    backend.discover_service_channel = mocker.AsyncMock(return_value=3)
+    backend.connect = mocker.AsyncMock(return_value=transport)
     mocker.patch('mdrtool.main.default_backend', return_value=backend)
 
 
@@ -120,11 +120,12 @@ def test_firmware_update_dry_run(runner: CliRunner, tmp_path: Path) -> None:
     assert 'Would transfer' in result.output
 
 
-def test_firmware_fetch_info_with_ids(runner: CliRunner, requests_mock: Mocker) -> None:
-    requests_mock.get('https://info.update.sony.net/cat/svc/info/info.xml',
-                      content=b'eaid:ENC0003' + b'\r\n\r\n' + b'cipherbytes')
-    result = runner.invoke(
-        main, ['firmware', 'fetch-info', '--category-id', 'cat', '--service-id', 'svc'])
+def test_firmware_fetch_info_with_ids(runner: CliRunner) -> None:
+    with niquests_mock.mock() as mock:
+        mock.get('https://info.update.sony.net/cat/svc/info/info.xml').respond(
+            content=b'eaid:ENC0003' + b'\r\n\r\n' + b'cipherbytes')
+        result = runner.invoke(
+            main, ['firmware', 'fetch-info', '--category-id', 'cat', '--service-id', 'svc'])
     assert result.exit_code == 0
     assert 'encryption: AES' in result.output
 

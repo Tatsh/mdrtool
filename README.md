@@ -67,12 +67,14 @@ settings toggles, backup and restore, and more).
 
 ### Library design
 
-The protocol is split into a sans-I/O core and a with-I/O bridge. `mdrtool.protocol` provides
-`encode`, `decode`, `FrameBuffer`, and `Connection`, which are pure: you feed them bytes with
-`Connection.receive_data`, pull events with `Connection.next_event`, and transmit the bytes from
-`Connection.frame` and each event's acknowledgement yourself. No sockets are involved, so the core
-runs over any transport or in tests. `Link` is the with-I/O bridge that drives a
-`mdrtool.transport.Transport` and implements the stop-and-wait handshake.
+The library is async first. The protocol is split into a sans-I/O core and a with-I/O bridge.
+`mdrtool.protocol` provides `encode`, `decode`, `FrameBuffer`, and `Connection`, which are pure and
+synchronous: you feed them bytes with `Connection.receive_data`, pull events with
+`Connection.next_event`, and transmit the bytes from `Connection.frame` and each event's
+acknowledgement yourself. No sockets are involved, so the core runs over any transport or in tests.
+`Link` is the async with-I/O bridge that drives a `mdrtool.transport.Transport` and implements the
+stop-and-wait handshake. The transport, the firmware and FOTA drivers, and the `info.xml` fetch
+(over `niquests`) are all `async`; the command-line layer runs them with `asyncio.run`.
 
 The Bluetooth transport is pluggable. A backend is a subclass of `mdrtool.transport.Transport`
 registered with `register_backend`; the default `rfcomm` backend uses the standard library socket.
