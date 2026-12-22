@@ -31,6 +31,9 @@ jobs:
       url: '${{ steps.deployment.outputs.page_url }}'
     name: 'Deploy'
     needs: 'build'
+    permissions:
+      id-token: 'write'
+      pages: 'write'
     runs-on: 'ubuntu-latest'
     steps:
       - id: 'deployment'
@@ -43,5 +46,3 @@ name: 'GitHub Pages'
   workflow_dispatch:
 permissions:
   contents: 'read'
-  id-token: 'write'
-  pages: 'write'
