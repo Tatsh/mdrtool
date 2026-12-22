@@ -463,7 +463,8 @@ async def fetch_firmware_binary(uri: str, *, timeout: float = 120.0) -> bytes:
     return response.content or b''
 
 
-def decrypt_info_xml(info: InfoFile, key: bytes | None, params: UpdateParams) -> bytes:
+def decrypt_info_xml(info: InfoFile, keys: Mapping[str, bytes | None],
+                     params: UpdateParams) -> bytes:
     """
     Decrypt the body of an ``info.xml`` file and verify its digest.
 
@@ -475,8 +476,9 @@ def decrypt_info_xml(info: InfoFile, key: bytes | None, params: UpdateParams) ->
     ----------
     info : InfoFile
         A fetched ``info.xml`` file.
-    key : bytes | None
-        The decryption key. Required for AES and 3DES, ignored for plaintext bodies.
+    keys : Mapping[str, bytes | None]
+        The decryption key for each ``eaid``, with the AES key under ``ENC0003`` and the 3DES key
+        under ``ENC0002``. The cipher's key is required for AES and 3DES, ignored for plaintext.
     params : UpdateParams
         The category and service identifiers, part of the digest input.
 
@@ -494,10 +496,11 @@ def decrypt_info_xml(info: InfoFile, key: bytes | None, params: UpdateParams) ->
     eaid = info.header.get('eaid', 'ENC0001')
     match eaid:
         case 'ENC0003':
-            body = AES.new(_require_key(key, info), AES.MODE_ECB).decrypt(info.body).rstrip(b'\x00')
+            aes_key = _require_key(keys.get('ENC0003'), info)
+            body = AES.new(aes_key, AES.MODE_ECB).decrypt(info.body).rstrip(b'\x00')
         case 'ENC0002':
-            body = DES3.new(_require_key(key, info),
-                            DES3.MODE_ECB).decrypt(info.body).rstrip(b'\x00')
+            des3_key = _require_key(keys.get('ENC0002'), info)
+            body = DES3.new(des3_key, DES3.MODE_ECB).decrypt(info.body).rstrip(b'\x00')
         case 'ENC0001':
             body = info.body
         case _:

@@ -222,7 +222,7 @@ def test_localized_description(locale: str, expected: str) -> None:
 def test_decrypt_info_xml_roundtrip() -> None:
     key = bytes(range(16))
     info = _encrypt_info(_INFO_XML, key)
-    assert decrypt_info_xml(info, key, {
+    assert decrypt_info_xml(info, {'ENC0003': key}, {
         'category_id': 'HP002',
         'service_id': 'MDRID295400'
     }) == _INFO_XML
@@ -231,18 +231,21 @@ def test_decrypt_info_xml_roundtrip() -> None:
 def test_decrypt_info_xml_wrong_key_fails_digest() -> None:
     info = _encrypt_info(_INFO_XML, bytes(range(16)))
     with pytest.raises(InfoXMLDecryptionError):
-        decrypt_info_xml(info, bytes(16), {'category_id': 'HP002', 'service_id': 'MDRID295400'})
+        decrypt_info_xml(info, {'ENC0003': bytes(16)}, {
+            'category_id': 'HP002',
+            'service_id': 'MDRID295400'
+        })
 
 
 def test_decrypt_info_xml_requires_key() -> None:
     info = _encrypt_info(_INFO_XML, bytes(range(16)))
     with pytest.raises(InfoXMLDecryptionError):
-        decrypt_info_xml(info, None, {'category_id': 'HP002', 'service_id': 'MDRID295400'})
+        decrypt_info_xml(info, {}, {'category_id': 'HP002', 'service_id': 'MDRID295400'})
 
 
 def test_decrypt_info_xml_plaintext() -> None:
     info = InfoFile({'eaid': 'ENC0001'}, b'<xml/>')
-    assert decrypt_info_xml(info, None, {'category_id': 'c', 'service_id': 's'}) == b'<xml/>'
+    assert decrypt_info_xml(info, {}, {'category_id': 'c', 'service_id': 's'}) == b'<xml/>'
 
 
 def test_decrypt_info_xml_3des_roundtrip() -> None:
@@ -256,7 +259,7 @@ def test_decrypt_info_xml_3des_roundtrip() -> None:
         'digest': digest
     },
                     DES3.new(key, DES3.MODE_ECB).encrypt(padded))
-    assert decrypt_info_xml(info, key, {
+    assert decrypt_info_xml(info, {'ENC0002': key}, {
         'category_id': 'HP002',
         'service_id': 'MDRID295400'
     }) == _INFO_XML
@@ -265,7 +268,7 @@ def test_decrypt_info_xml_3des_roundtrip() -> None:
 def test_decrypt_info_xml_unsupported_encryption() -> None:
     info = InfoFile({'eaid': 'ENC9999'}, b'body')
     with pytest.raises(InfoXMLDecryptionError, match='Unsupported'):
-        decrypt_info_xml(info, b'key', {'category_id': 'c', 'service_id': 's'})
+        decrypt_info_xml(info, {}, {'category_id': 'c', 'service_id': 's'})
 
 
 @pytest.mark.asyncio

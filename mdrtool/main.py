@@ -14,7 +14,7 @@ from typing_extensions import override
 import click
 import niquests
 
-from .config import config_path, load_update_params, resolve_key
+from .config import config_path, load_update_params, resolve_keys
 from .constants import (
     APO,
     DATA_TYPE,
@@ -67,6 +67,7 @@ from .transport import (
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Coroutine, Mapping
 
+    from .firmware import InfoFile
     from .transport import Transport
     from .typing import UpdateParams
 
@@ -268,10 +269,11 @@ _connection_options = (
                  help='Seconds to collect replies after a command.'),
 )
 
-_key_option = click.option('-K',
-                           '--key',
-                           'key_hex',
-                           help='Decryption key as a hex string. Overrides the config file.')
+_aes_key_option = click.option('--aes-key',
+                               'aes_hex',
+                               help='AES (ENC0003) key as a hex string. Overrides the config file.')
+_des3_key_option = click.option(
+    '--des3-key', 'des3_hex', help='3DES (ENC0002) key as a hex string. Overrides the config file.')
 
 
 def _with_connection(func: Callable[..., None]) -> Callable[..., None]:
@@ -280,11 +282,21 @@ def _with_connection(func: Callable[..., None]) -> Callable[..., None]:
     return func
 
 
-def _resolve_key(key_hex: str | None) -> bytes | None:
+def _resolve_keys(aes_hex: str | None, des3_hex: str | None) -> dict[str, bytes | None]:
     try:
-        return resolve_key(key_hex)
+        return resolve_keys(aes_hex, des3_hex)
     except ValueError as e:
         raise click.ClickException(str(e)) from e
+
+
+def _check_info_key(info: InfoFile, keys: Mapping[str, bytes | None]) -> None:
+    eaid = info.header.get('eaid', 'ENC0001')
+    if eaid not in {'ENC0002', 'ENC0003'} or keys.get(eaid) is not None:
+        return
+    option, setting = ('--des3-key', 'des3-key') if eaid == 'ENC0002' else ('--aes-key', 'aes-key')
+    msg = (f'A key is required to decrypt this {info.encryption} info.xml body. Pass {option}, or '
+           f'set {setting} in {config_path()}.')
+    raise click.ClickException(msg)
 
 
 def _current_locale() -> str:
@@ -1001,14 +1013,15 @@ def firmware_params(inquired_type: int, address: str | None, backend: str | None
 @click.option('--decrypt',
               is_flag=True,
               help='Decrypt the body with the key and print the firmware distribution.')
-@_key_option
+@_aes_key_option
+@_des3_key_option
 @_with_connection
 def firmware_fetch_info(category_id: str | None, service_id: str | None, inquired_type: int,
-                        key_hex: str | None, address: str | None, backend: str | None,
-                        channel: int | None, *, decrypt: bool, dry_run: bool, v1: bool,
-                        wait: float) -> None:
+                        aes_hex: str | None, des3_hex: str | None, address: str | None,
+                        backend: str | None, channel: int | None, *, decrypt: bool, dry_run: bool,
+                        v1: bool, wait: float) -> None:
     """Fetch info.xml and print its header, and with --decrypt the firmware distribution."""
-    key = _resolve_key(key_hex) if decrypt else None
+    keys = _resolve_keys(aes_hex, des3_hex) if decrypt else {}
 
     async def run() -> None:
         params: UpdateParams
@@ -1035,11 +1048,8 @@ def firmware_fetch_info(category_id: str | None, service_id: str | None, inquire
         for name, value in sorted(info.header.items()):
             click.echo(f'  {name}: {value}')
         if decrypt:
-            if key is None and info.header.get('eaid', 'ENC0001') != 'ENC0001':
-                msg = (f'A key is required to decrypt this info.xml body. Pass --key, or set a key '
-                       f'in {config_path()}.')
-                raise click.ClickException(msg)
-            parsed = parse_info_xml(decrypt_info_xml(info, key, params))
+            _check_info_key(info, keys)
+            parsed = parse_info_xml(decrypt_info_xml(info, keys, params))
             distribution = firmware_distribution(parsed)
             click.echo(f'firmware {distribution.version}: {distribution.uri} '
                        f'({distribution.size} bytes)')
@@ -1072,19 +1082,20 @@ def firmware_fetch_info(category_id: str | None, service_id: str | None, inquire
     default=0x10,
     type=_INT,
     help='UpdtInquiredType to request when fetching info.xml (default 0x10, Tandem FOTA).')
-@_key_option
+@_aes_key_option
+@_des3_key_option
 @_with_connection
 def firmware_update(path: Path | None, method: str, fw_version: str | None, file_name: str | None,
-                    mac_type: str, inquired_type: int, key_hex: str | None, address: str | None,
-                    backend: str | None, channel: int | None, *, force: bool, dry_run: bool,
-                    v1: bool, wait: float) -> None:
+                    mac_type: str, inquired_type: int, aes_hex: str | None, des3_hex: str | None,
+                    address: str | None, backend: str | None, channel: int | None, *, force: bool,
+                    dry_run: bool, v1: bool, wait: float) -> None:
     """
     Flash firmware. Requires --force. Give a local .bin, or omit it to fetch over info.xml.
 
     With a PATH, the local .bin is flashed. Without one, the firmware URL is read from the decrypted
-    info.xml. Decryption needs a key (--key or the config file), and the .bin is downloaded. Three
-    transfer stacks are supported, matching the app: tandem (over the MDR link), csr (CSR GAIA VM
-    upgrade), and mtk (Airoha RACE). Flashing may permanently damage the device.
+    info.xml. Decryption needs a key (--aes-key or --des3-key, or the config file), and the .bin is
+    downloaded. Three transfer stacks are supported, matching the app: tandem (over the MDR link),
+    csr (CSR GAIA VM upgrade), and mtk (Airoha RACE). Flashing may permanently damage the device.
 
     Raises
     ------
@@ -1103,10 +1114,10 @@ def firmware_update(path: Path | None, method: str, fw_version: str | None, file
     if method == 'tandem' and path is not None and fw_version is None:
         msg = 'The tandem method needs --fw-version with a local file.'
         raise click.UsageError(msg)
-    key = _resolve_key(key_hex) if path is None else None
+    keys = _resolve_keys(aes_hex, des3_hex) if path is None else {}
 
     async def run() -> None:
-        data, version, name = await _resolve_firmware(conn, path, key, inquired_type)
+        data, version, name = await _resolve_firmware(conn, path, keys, inquired_type)
         parse_container(data)
         if method == 'tandem':
             effective_version = fw_version or version
@@ -1120,7 +1131,7 @@ def firmware_update(path: Path | None, method: str, fw_version: str | None, file
     _run_async(run())
 
 
-async def _resolve_firmware(conn: Connection, path: Path | None, key: bytes | None,
+async def _resolve_firmware(conn: Connection, path: Path | None, keys: Mapping[str, bytes | None],
                             inquired_type: int) -> tuple[bytes, str | None, str]:
     if path is not None:
         return await asyncio.to_thread(path.read_bytes), None, path.name
@@ -1132,11 +1143,8 @@ async def _resolve_firmware(conn: Connection, path: Path | None, key: bytes | No
         finally:
             await link.close()
     info = await fetch_info_file(info_xml_url(params))
-    if key is None and info.header.get('eaid', 'ENC0001') != 'ENC0001':
-        msg = (f'A key is required to decrypt info.xml. Pass --key, or set a key in '
-               f'{config_path()}.')
-        raise click.ClickException(msg)
-    parsed = parse_info_xml(decrypt_info_xml(info, key, params))
+    _check_info_key(info, keys)
+    parsed = parse_info_xml(decrypt_info_xml(info, keys, params))
     distribution = firmware_distribution(parsed)
     if notice := localized_description(parsed, _current_locale()):
         click.echo(notice)

@@ -10,7 +10,7 @@ from platformdirs import user_config_dir
 if TYPE_CHECKING:
     from .typing import UpdateParams
 
-__all__ = ('config_path', 'load_update_params', 'resolve_key')
+__all__ = ('config_path', 'load_update_params', 'resolve_keys')
 
 _APP_NAME = 'mdrtool'
 
@@ -27,43 +27,49 @@ def config_path() -> Path:
     return Path(user_config_dir(_APP_NAME)) / 'config.toml'
 
 
-def resolve_key(key_hex: str | None) -> bytes | None:
-    """
-    Resolve the decryption key from the option or the configuration file.
+def _coerce_key(value: object) -> bytes | None:
+    match value:
+        case None:
+            return None
+        case str(text):
+            return bytes.fromhex(text)
+        case int(number):
+            return bytes((number,))
+        case list(numbers):
+            return bytes(numbers)
+        case _:
+            msg = 'A key must be a single byte value, an array of byte values, or a hex string.'
+            raise ValueError(msg)
 
-    The ``--key`` option takes precedence. The configuration file key is a ``key`` entry, either an
-    array of byte values (``key = [0x01, 0x02]``) or a hex string.
+
+def resolve_keys(aes_hex: str | None, des3_hex: str | None) -> dict[str, bytes | None]:
+    """
+    Resolve the ``info.xml`` decryption keys from the options or the configuration file.
+
+    The body cipher is chosen by the ``eaid`` header: ``ENC0003`` is AES and ``ENC0002`` is 3DES.
+    Each key comes from its ``--aes-key`` or ``--des3-key`` option, or from the ``aes-key`` or
+    ``des3-key`` entry in the configuration file when the option is absent. A configuration entry is
+    a single byte value, an array of byte values, or a hex string. A command-line key is a hex
+    string.
 
     Parameters
     ----------
-    key_hex : str | None
-        The key as a hex string from the command line, or ``None``.
+    aes_hex : str | None
+        The AES key as a hex string from the command line, or ``None``.
+    des3_hex : str | None
+        The 3DES key as a hex string from the command line, or ``None``.
 
     Returns
     -------
-    bytes | None
-        The key bytes, or ``None`` when neither source provides one.
-
-    Raises
-    ------
-    ValueError
-        When the configuration file key is not an array of byte values or a hex string.
+    dict[str, bytes | None]
+        The key bytes for each ``eaid``, with ``None`` where neither source provides one.
     """
-    if key_hex:
-        return bytes.fromhex(key_hex)
     path = config_path()
-    if not path.is_file():
-        return None
-    match tomllib.loads(path.read_text()).get('key'):
-        case None:
-            return None
-        case str(value):
-            return bytes.fromhex(value)
-        case list(value):
-            return bytes(value)
-        case _:
-            msg = 'The config.toml key must be an array of byte values or a hex string.'
-            raise ValueError(msg)
+    config = tomllib.loads(path.read_text()) if path.is_file() else {}
+    return {
+        'ENC0003': _coerce_key(aes_hex) if aes_hex else _coerce_key(config.get('aes-key')),
+        'ENC0002': _coerce_key(des3_hex) if des3_hex else _coerce_key(config.get('des3-key')),
+    }
 
 
 def load_update_params() -> UpdateParams | None:

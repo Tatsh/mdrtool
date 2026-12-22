@@ -212,7 +212,7 @@ def test_firmware_fetch_info_decrypt(runner: CliRunner) -> None:
         mock.get(_INFO_URL).respond(content=_encrypted_info_body(_FW_INFO_XML, key))
         result = runner.invoke(main, [
             'firmware', 'fetch-info', '--category-id', 'HP002', '--service-id', 'MDRID295400',
-            '--decrypt', '--key',
+            '--decrypt', '--aes-key',
             key.hex()
         ])
     assert result.exit_code == 0
@@ -224,7 +224,8 @@ def test_firmware_fetch_info_decrypt_ids_and_key_from_config(
         runner: CliRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     key = bytes(range(16))
     config = tmp_path / 'config.toml'
-    config.write_text(f'key = "{key.hex()}"\ncategory-id = "HP002"\nservice-id = "MDRID295400"\n')
+    config.write_text(
+        f'aes-key = "{key.hex()}"\ncategory-id = "HP002"\nservice-id = "MDRID295400"\n')
     monkeypatch.setattr('mdrtool.config.config_path', lambda: config)
     with niquests_mock.mock() as mock:
         mock.get(_INFO_URL).respond(content=_encrypted_info_body(_FW_INFO_XML, key))
@@ -245,6 +246,20 @@ def test_firmware_fetch_info_decrypt_without_key(runner: CliRunner, tmp_path: Pa
         ])
     assert result.exit_code != 0
     assert 'key is required' in result.output
+
+
+def test_firmware_fetch_info_decrypt_without_des3_key(runner: CliRunner, tmp_path: Path,
+                                                      monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr('mdrtool.config.config_path', lambda: tmp_path / 'missing.toml')
+    with niquests_mock.mock() as mock:
+        mock.get('https://info.update.sony.net/HP002/MDRID295400/info/info.xml').respond(
+            content=b'eaid:ENC0002\r\n\r\ncipher')
+        result = runner.invoke(main, [
+            'firmware', 'fetch-info', '--category-id', 'HP002', '--service-id', 'MDRID295400',
+            '--decrypt'
+        ])
+    assert result.exit_code != 0
+    assert '--des3-key' in result.output
 
 
 def test_firmware_fetch_info_dry_run_with_ids(runner: CliRunner) -> None:
@@ -348,7 +363,8 @@ def test_firmware_update_auto_fetch(
            f'{len(container)}" URI="{fw_url}" Version="2.5.1"/></Distributions>'
            '</ApplyCondition></ApplyConditions></InformationFile>').encode()
     config = tmp_path / 'config.toml'
-    config.write_text(f'key = "{key.hex()}"\ncategory-id = "HP002"\nservice-id = "MDRID295400"\n')
+    config.write_text(
+        f'aes-key = "{key.hex()}"\ncategory-id = "HP002"\nservice-id = "MDRID295400"\n')
     monkeypatch.setattr('mdrtool.config.config_path', lambda: config)
     _mock_backend(mocker, make_transport(_tandem_script()))
     with niquests_mock.mock() as mock:
@@ -466,8 +482,8 @@ def test_run_async_wraps_error(runner: CliRunner, mocker: MockerFixture) -> None
 
 def test_resolve_key_invalid(runner: CliRunner) -> None:
     result = runner.invoke(main, [
-        'firmware', 'fetch-info', '--category-id', 'x', '--service-id', 'y', '--decrypt', '--key',
-        'zz'
+        'firmware', 'fetch-info', '--category-id', 'x', '--service-id', 'y', '--decrypt',
+        '--aes-key', 'zz'
     ])
     assert result.exit_code == 1
 
@@ -705,7 +721,7 @@ def test_firmware_fetch_info_decrypt_notice(runner: CliRunner,
         mock.get(_INFO_URL).respond(content=_encrypted_info_body(xml, key))
         result = runner.invoke(main, [
             'firmware', 'fetch-info', '--category-id', 'HP002', '--service-id', 'MDRID295400',
-            '--decrypt', '--key',
+            '--decrypt', '--aes-key',
             key.hex()
         ])
     assert result.exit_code == 0
@@ -721,7 +737,8 @@ def test_firmware_update_auto_requires_key(
         mock.get(_INFO_URL).respond(content=b'eaid:ENC0003\r\n\r\ncipher')
         result = runner.invoke(main, ['firmware', 'update', '-a', 'AA:BB:CC:DD:EE:FF', '--force'])
     assert result.exit_code == 1
-    assert 'key is required to decrypt info.xml' in result.stderr
+    assert 'key is required to decrypt this AES info.xml body' in result.stderr
+    assert '--aes-key' in result.stderr
 
 
 def test_firmware_update_csr_auto_fetch(
@@ -744,7 +761,8 @@ def test_firmware_update_csr_auto_fetch(
         mock.get(_INFO_URL).respond(content=_encrypted_info_body(xml, key))
         mock.get(fw_url).respond(content=container)
         result = runner.invoke(main, [
-            'firmware', 'update', '-a', 'AA:BB:CC:DD:EE:FF', '--force', '--method', 'csr', '--key',
+            'firmware', 'update', '-a', 'AA:BB:CC:DD:EE:FF', '--force', '--method', 'csr',
+            '--aes-key',
             key.hex()
         ])
     assert result.exit_code == 0
