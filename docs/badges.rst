@@ -16,8 +16,8 @@
       :target: https://github.com/Tatsh/mdrtool/blob/master/LICENSE.txt
       :alt: License
 
-   .. image:: https://img.shields.io/github/commits-since/Tatsh/mdrtool/v0.0.0/master
-      :target: https://github.com/Tatsh/mdrtool/compare/v0.0.0...master
+   .. image:: https://img.shields.io/github/commits-since/Tatsh/mdrtool/v0.0.1/master
+      :target: https://github.com/Tatsh/mdrtool/compare/v0.0.1...master
       :alt: GitHub commits since latest release (by SemVer including pre-releases)
 
    .. image:: https://github.com/Tatsh/mdrtool/actions/workflows/codeql.yml/badge.svg

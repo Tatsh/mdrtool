@@ -9,11 +9,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [unreleased]
 
+## [0.0.1] - 2026-12-22
+
 ### Added
 
 - Command-line control of Sony MDR ("Tandem") Bluetooth headphones over RFCOMM, Linux only.
-- Automatic address selection: when exactly one compatible device is connected, its address is
-  found over the BlueZ D-Bus interface, so `-a/--address` can be omitted.
+- Automatic address selection. When exactly one compatible device is connected, its address is
+  found over the BlueZ D-Bus interface, and `-a/--address` can be omitted.
 - An async-first design with a synchronous sans-I/O protocol core (`encode`, `decode`,
   `FrameBuffer`, `Connection`) and an asynchronous with-I/O bridge (`Link`). The command-line layer
   runs the async work with `asyncio.run`.
@@ -25,11 +27,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   info, the settings toggles, backup and restore, and a raw sender.
 - Firmware container header parsing and the update lookup, including the category and service
   identifiers and the `info.xml` URL.
-- Decryption of the `info.xml` body (AES and 3DES) with a user-supplied key, digest verification,
-  and parsing with `defusedxml` to read the firmware distribution and the localised update notices.
-  The key comes from `-K/--key` as a hex string or from `config.toml` in the user configuration
-  directory. The configuration file also provides default `category-id` and `service-id` values that
-  stand in for the device read.
+- Decryption of the `info.xml` body (AES for `ENC0003`, 3DES for `ENC0002`) with user-supplied keys,
+  digest verification, and parsing with `defusedxml` to read the firmware distribution and the
+  localised update notices. The cipher's key comes from `--aes-key` or `--des3-key` as a hex string,
+  or from the `aes-key` or `des3-key` entry in `config.toml` (a single byte value, an array of byte
+  values, or a hex string). `firmware fetch-info --show-xml` prints the full decrypted body. The
+  configuration file also provides default `category-id` and `service-id` values that stand in for
+  the device read.
 - Firmware flashing behind `--force` over three stacks: Tandem FOTA, CSR GAIA, and Airoha RACE. The
   update command flashes a local `.bin`, or downloads the firmware identified in the decrypted
   `info.xml` when no file is provided.
@@ -47,14 +51,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   - Live updates from device notifications.
   - Several devices connected at once, with a device selector. Known devices connect on page load
     and can be forgotten.
-  - A link for each device (`#/device/...`), so a refresh or a bookmark opens the same device.
+  - A link for each device (`#/device/...`). A refresh or a bookmark opens the same device.
   - The last known settings show at once when switching devices and refresh in the background.
-  - Installable as an app, and usable offline after the first visit.
+  - Installable as an app and usable offline after the first visit.
   - Only one window connects devices at a time; other windows wait and take over when it closes.
 
-## [0.0.1] - 2026-00-00
-
-First version.
-
-[unreleased]: https://github.com/Tatsh/mdrtool/compare/v0.0.0...HEAD
-[0.0.1]: https://github.com/Tatsh/mdrtool/releases/tag/v0.0.0
+[unreleased]: https://github.com/Tatsh/mdrtool/compare/v0.0.1...HEAD
+[0.0.1]: https://github.com/Tatsh/mdrtool/releases/tag/v0.0.1

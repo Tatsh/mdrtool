@@ -15,7 +15,7 @@ modules:
     buildsystem: 'simple'
     name: 'mdrtool'
     sources:
-      - tag: 'v0.0.0'
+      - tag: 'v0.0.1'
         type: 'git'
         url: 'https://github.com/Tatsh/mdrtool'
 runtime: 'org.freedesktop.Platform'

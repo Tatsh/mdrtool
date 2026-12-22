@@ -40,7 +40,7 @@
     "typecheck": "tsc6 --noEmit"
   },
   "type": "module",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "prettier": {
     "endOfLine": "lf",
     "printWidth": 100,

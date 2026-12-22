@@ -6,7 +6,7 @@
 [![PyPI - Version](https://img.shields.io/pypi/v/mdrtool)](https://pypi.org/project/mdrtool/)
 [![GitHub tag (with filter)](https://img.shields.io/github/v/tag/Tatsh/mdrtool)](https://github.com/Tatsh/mdrtool/tags)
 [![License](https://img.shields.io/github/license/Tatsh/mdrtool)](https://github.com/Tatsh/mdrtool/blob/master/LICENSE.txt)
-[![GitHub commits since latest release (by SemVer including pre-releases)](https://img.shields.io/github/commits-since/Tatsh/mdrtool/v0.0.0/master)](https://github.com/Tatsh/mdrtool/compare/v0.0.0...master)
+[![GitHub commits since latest release (by SemVer including pre-releases)](https://img.shields.io/github/commits-since/Tatsh/mdrtool/v0.0.1/master)](https://github.com/Tatsh/mdrtool/compare/v0.0.1...master)
 [![CodeQL](https://github.com/Tatsh/mdrtool/actions/workflows/codeql.yml/badge.svg)](https://github.com/Tatsh/mdrtool/actions/workflows/codeql.yml)
 [![QA](https://github.com/Tatsh/mdrtool/actions/workflows/qa.yml/badge.svg)](https://github.com/Tatsh/mdrtool/actions/workflows/qa.yml)
 [![Tests](https://github.com/Tatsh/mdrtool/actions/workflows/tests.yml/badge.svg)](https://github.com/Tatsh/mdrtool/actions/workflows/tests.yml)

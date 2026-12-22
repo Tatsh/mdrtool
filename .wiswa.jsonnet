@@ -5,7 +5,7 @@ local utils = import 'utils.libjsonnet';
   description: 'Control Sony headphones from CLI and the web browser.',
   keywords: ['bluetooth', 'command line', 'headphones', 'mdr', 'sony'],
   project_name: 'mdrtool',
-  version: '0.0.0',
+  version: '0.0.1',
   want_main: true,
   want_flatpak: true,
   publishing+: { flathub: 'sh.tat.mdrtool' },
@@ -14,6 +14,9 @@ local utils = import 'utils.libjsonnet';
   prettierignore: std.set(super.prettierignore + ['/webbt/dist/']),
   pyproject+: {
     tool+: {
+      commitizen+: {
+        version_files+: ['webbt/package.json'],
+      },
       coverage+: {
         report+: {
           fail_under: 100,

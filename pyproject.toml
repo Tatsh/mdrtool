@@ -61,7 +61,7 @@ license = "MIT"
 name = "mdrtool"
 readme = "README.md"
 requires-python = ">=3.11.5,<4.0"
-version = "0.0.0"
+version = "0.0.1"
 
 [[project.authors]]
 email = "audvare@gmail.com"
@@ -90,7 +90,8 @@ version_files = [
   "mdrtool/__init__.py",
   "package.json",
   "sh.tat.mdrtool.yml",
-  "snapcraft.yaml"
+  "snapcraft.yaml",
+  "webbt/package.json"
 ]
 version_provider = "pep621"
 
