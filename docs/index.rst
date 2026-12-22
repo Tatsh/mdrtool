@@ -40,6 +40,5 @@ Commands
 
    .. toctree::
       :maxdepth: 1
-      :caption: API
 
       api
