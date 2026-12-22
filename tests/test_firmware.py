@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 import hashlib
 
-from Crypto.Cipher import AES
+from Crypto.Cipher import AES, DES3
 import niquests_mock
 import pytest
 
@@ -16,6 +16,7 @@ from mdrtool.firmware import (
     MalformedContainerError,
     TandemFotaError,
     decrypt_info_xml,
+    fetch_firmware_binary,
     fetch_info_file,
     firmware_distribution,
     info_xml_url,
@@ -160,6 +161,7 @@ _INFO_XML = (
     b'</Distributions><Descriptions DefaultLang="English">'
     b'<Description Lang="English" Title="GB"><![CDATA[Do not insert cables.]]></Description>'
     b'<Description Lang="French" Title="FR"><![CDATA[Ne pas inserer.]]></Description>'
+    b'<Description Lang="Brazilian"><![CDATA[Brazilian notice.]]></Description>'
     b'<Description Lang="Chinese(Traditional)" Title="CT"><![CDATA[trad]]></Description>'
     b'</Descriptions></ApplyCondition></ApplyConditions></InformationFile>')
 
@@ -204,7 +206,9 @@ def test_firmware_distribution_missing() -> None:
     ('en_US.UTF-8', 'Do not insert cables.'),
     ('fr_FR.UTF-8', 'Ne pas inserer.'),
     ('zh_TW', 'trad'),
+    ('zh_Hant', 'trad'),
     ('zh_CN', 'Do not insert cables.'),
+    ('pt_BR.UTF-8', 'Brazilian notice.'),
     ('xx_YY', 'Do not insert cables.'),
 ])
 def test_localized_description(locale: str, expected: str) -> None:
@@ -235,3 +239,34 @@ def test_decrypt_info_xml_requires_key() -> None:
 def test_decrypt_info_xml_plaintext() -> None:
     info = InfoFile({'eaid': 'ENC0001'}, b'<xml/>')
     assert decrypt_info_xml(info, None, {'category_id': 'c', 'service_id': 's'}) == b'<xml/>'
+
+
+def test_decrypt_info_xml_3des_roundtrip() -> None:
+    key = bytes(range(24))
+    padded = _INFO_XML + b'\x00' * (-len(_INFO_XML) % DES3.block_size)
+    inner = hashlib.sha1(_INFO_XML, usedforsecurity=False).hexdigest().encode('ascii')
+    digest = hashlib.sha1(inner + b'MDRID295400' + b'HP002', usedforsecurity=False).hexdigest()
+    info = InfoFile({
+        'eaid': 'ENC0002',
+        'daid': 'HAS0003',
+        'digest': digest
+    },
+                    DES3.new(key, DES3.MODE_ECB).encrypt(padded))
+    assert decrypt_info_xml(info, key, {
+        'category_id': 'HP002',
+        'service_id': 'MDRID295400'
+    }) == _INFO_XML
+
+
+def test_decrypt_info_xml_unsupported_encryption() -> None:
+    info = InfoFile({'eaid': 'ENC9999'}, b'body')
+    with pytest.raises(InfoXMLDecryptionError, match='Unsupported'):
+        decrypt_info_xml(info, b'key', {'category_id': 'c', 'service_id': 's'})
+
+
+@pytest.mark.asyncio
+async def test_fetch_firmware_binary() -> None:
+    url = 'https://info.update.sony.net/HP002/MDRID295400/contents/fw.bin'
+    with niquests_mock.mock() as mock:
+        mock.get(url).respond(content=b'\x00\x01firmware')
+        assert await fetch_firmware_binary(url) == b'\x00\x01firmware'

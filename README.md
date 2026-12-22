@@ -102,17 +102,17 @@ body digest, prints the firmware distribution, and prints the update notice in t
 
 Flashing requires `--force`. With a `.bin` path the local file is flashed, and `--fw-version` is
 required for the `tandem` method. Without a path the firmware URL is read from the decrypted
-`info.xml` and the `.bin` is downloaded, so a key is required. Three transfer stacks match the app:
-`tandem` (over the MDR link), `csr` (CSR GAIA), and `mtk` (Airoha RACE). The transfer sequences
-follow the protocol documentation and the public `race-toolkit` packet formats, and are **unverified
-against hardware**, so flashing may damage the device.
+`info.xml` and the `.bin` is downloaded. A key is required for that path. Three transfer stacks match
+the app: `tandem` (over the MDR link), `csr` (CSR GAIA), and `mtk` (Airoha RACE). The transfer
+sequences follow the protocol documentation and the public `race-toolkit` packet formats, and are
+**unverified against hardware**. Flashing may damage the device.
 
 ### Configuration
 
 Settings can be stored in `config.toml` in the user configuration directory (the platform-specific
 path from `platformdirs`, such as `~/.config/mdrtool/config.toml` on Linux). The decryption key is
 an array of byte values or a hex string. The default category and service identifiers avoid the
-device read when both are set: a command-line `--category-id`/`--service-id` wins, then the
+device read when both are set. A command-line `--category-id`/`--service-id` wins, then the
 configuration file, then the value read from the headphones.
 
 ```toml

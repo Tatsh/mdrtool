@@ -7,7 +7,7 @@ identifies which firmware to fetch for a device, arrived at by a URL built from 
 from the headphones (the category and service identifiers, the two path segments of the URL). The
 payload of the container is not decrypted here. The body of ``info.xml`` is decrypted by
 :py:func:`decrypt_info_xml` with a key the user supplies, and :py:func:`parse_info_xml` reads the
-firmware distribution and the localized notices from it.
+firmware distribution and the localised notices from it.
 """
 from __future__ import annotations
 
@@ -171,7 +171,7 @@ class InformationFile(NamedTuple):
     descriptions: Mapping[str, str]
     """Notice text by Sony language name, such as ``English`` or ``Chinese(Simplified)``."""
     default_language: str
-    """Language name to fall back to when no localized notice matches."""
+    """Language name to fall back to when no localised notice matches."""
 
 
 def parse_container(data: bytes) -> FirmwareContainer:
@@ -539,7 +539,7 @@ def parse_info_xml(body: bytes) -> InformationFile:
     Returns
     -------
     InformationFile
-        The distributions and localized notices from every apply condition.
+        The distributions and localised notices from every apply condition.
 
     Raises
     ------

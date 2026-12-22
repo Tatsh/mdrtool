@@ -24,13 +24,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Firmware container header parsing and the update lookup, including the category and service
   identifiers and the `info.xml` URL.
 - Decryption of the `info.xml` body (AES and 3DES) with a user-supplied key, digest verification,
-  and parsing with `defusedxml` to read the firmware distribution and the localized update notices.
+  and parsing with `defusedxml` to read the firmware distribution and the localised update notices.
   The key comes from `-K/--key` as a hex string or from `config.toml` in the user configuration
-  directory. The configuration file also holds default `category-id` and `service-id` values that
+  directory. The configuration file also provides default `category-id` and `service-id` values that
   stand in for the device read.
 - Firmware flashing behind `--force` over three stacks: Tandem FOTA, CSR GAIA, and Airoha RACE. The
-  update command flashes a local `.bin`, or downloads the firmware named in the decrypted `info.xml`
-  when no file is provided. The transfer sequences are unverified against hardware.
+  update command flashes a local `.bin`, or downloads the firmware identified in the decrypted
+  `info.xml` when no file is provided. The transfer sequences are unverified against hardware.
 - Selection of the update notice for the current POSIX locale.
 
 ## [0.0.1] - 2026-00-00

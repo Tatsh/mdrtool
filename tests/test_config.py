@@ -34,6 +34,13 @@ def test_resolve_key_absent(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     assert resolve_key(None) is None
 
 
+def test_resolve_key_no_key_entry(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    config = tmp_path / 'config.toml'
+    config.write_text('category-id = "HP002"\n')
+    monkeypatch.setattr('mdrtool.config.config_path', lambda: config)
+    assert resolve_key(None) is None
+
+
 def test_resolve_key_invalid_type(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     config = tmp_path / 'config.toml'
     config.write_text('key = 5\n')
