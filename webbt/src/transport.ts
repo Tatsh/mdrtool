@@ -121,6 +121,11 @@ export function serial(): SerialLike | undefined {
 }
 
 let serialCount = 0;
+/**
+ * Pending close of each port. Opening a port before its close finishes fails, and several
+ * transports can wrap the same port (one per startup scan).
+ */
+const closing = new WeakMap<SerialPortLike, Promise<void>>();
 
 export class SerialTransport implements Transport {
   readonly id: string;
@@ -147,9 +152,13 @@ export class SerialTransport implements Transport {
     return `classic-${this.label}${this.ordinal > 1 ? `-${this.ordinal}` : ''}`;
   }
 
-  async close(): Promise<void> {
-    await this.reader?.cancel().catch(() => undefined);
-    await this.port.close().catch(() => undefined);
+  close(): Promise<void> {
+    const done = (async () => {
+      await this.reader?.cancel().catch(() => undefined);
+      await this.port.close().catch(() => undefined);
+    })();
+    closing.set(this.port, done);
+    return done;
   }
 
   async forget(): Promise<void> {
@@ -157,6 +166,7 @@ export class SerialTransport implements Transport {
   }
 
   async open(onData: (data: Uint8Array) => void, onClose: () => void): Promise<void> {
+    await closing.get(this.port);
     try {
       // The baud rate is required by the API and has no effect on RFCOMM.
       await this.port.open({ baudRate: 115200 });

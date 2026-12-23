@@ -49,6 +49,39 @@ test('classic route keys prefer the address, then number same-model ports', () =
   assert.equal(second.key, 'classic-AC:80:0A:1B:5A:09');
 });
 
+test('opening a port waits for its pending close, across transports', async () => {
+  const events: string[] = [];
+  let finishClose: () => void = () => undefined;
+  const port: SerialPortLike = {
+    close: () =>
+      new Promise<void>((resolve) => {
+        events.push('close');
+        finishClose = () => {
+          events.push('closed');
+          resolve();
+        };
+      }),
+    forget: () => Promise.resolve(),
+    getInfo: () => ({}),
+    open: () => {
+      events.push('open');
+      return Promise.resolve();
+    },
+    readable: new ReadableStream<Uint8Array>(),
+    writable: null,
+  };
+  const closing = new SerialTransport(port).close();
+  const opening = new SerialTransport(port).open(
+    () => undefined,
+    () => undefined,
+  );
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(events, ['close']);
+  finishClose();
+  await Promise.all([closing, opening]);
+  assert.deepEqual(events, ['close', 'closed', 'open']);
+});
+
 test('EQ parameter with the ULT layout under type 00', () => {
   assert.deepEqual(parseEQParam(Uint8Array.of(0x57, 0x00, 0x10, 0x01, 0x02, 0x05, 0x06)), {
     levels: [5, 6],
