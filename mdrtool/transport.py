@@ -35,6 +35,7 @@ from .constants import SERVICE_UUIDS
 from .sdp import protocol_descriptor_channel, rfcomm_channel, service_search_attribute_request
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from typing import Self
 
     from .typing import LinkProtocol
@@ -312,10 +313,17 @@ class IOBluetoothTransport(Transport):
     Asynchronous RFCOMM transport over the macOS IOBluetooth framework.
 
     This backend needs ``pyobjc-framework-IOBluetooth``. IOBluetooth delivers channel events through
-    the run loop of the thread that opened the channel. :py:meth:`recv` runs the current run loop
-    while it waits. Channel discovery reads the SDP records macOS cached when the device was paired.
+    the run loop of the thread that opened the channel. :py:meth:`recv` and :py:meth:`close` run the
+    current run loop while they wait. Channel discovery reads the SDP records macOS cached when the
+    device was paired.
     """
+    close_wait: ClassVar[float] = 2.0
+    """Seconds :py:meth:`close` waits for the channel closed callback."""
     name: ClassVar[str] = 'iobluetooth'
+    open_attempts: ClassVar[int] = 3
+    """Number of times :py:meth:`connect` tries to open the channel (at least one)."""
+    open_retry_delay: ClassVar[float] = 0.5
+    """Seconds between attempts to open the channel."""
     protocols: ClassVar[frozenset[LinkProtocol]] = frozenset({'rfcomm'})
 
     def __init__(self, channel: Any, delegate: Any) -> None:
@@ -329,13 +337,21 @@ class IOBluetoothTransport(Transport):
         delegate = _rfcomm_delegate_class().alloc().init()
         delegate.buffer = bytearray()
         delegate.closed = False
-        status, rfcomm = _macos_device(io_bluetooth,
-                                       address).openRFCOMMChannelSync_withChannelID_delegate_(
-                                           None, channel, delegate)
-        if status != _IO_RETURN_SUCCESS:
-            msg = f'Opening RFCOMM channel {channel} on {address} failed (IOReturn {status:#x}).'
-            raise ConnectionError(msg)
-        return cls(rfcomm, delegate)
+        device = _macos_device(io_bluetooth, address)
+        attempts = max(cls.open_attempts, 1)
+        for attempt in range(1, attempts + 1):
+            status, rfcomm = device.openRFCOMMChannelSync_withChannelID_delegate_(
+                None, channel, delegate)
+            if status == _IO_RETURN_SUCCESS:
+                return cls(rfcomm, delegate)
+            # Opening fails while the previous process using the channel is still closing it.
+            log.debug('Opening RFCOMM channel %d failed (attempt %d, IOReturn %s).', channel,
+                      attempt, _io_return(status))
+            if attempt < attempts:
+                await asyncio.sleep(cls.open_retry_delay)
+        msg = (f'Opening RFCOMM channel {channel} on {address} failed '
+               f'(IOReturn {_io_return(status)}).')
+        raise ConnectionError(msg)
 
     @classmethod
     @override
@@ -367,20 +383,15 @@ class IOBluetoothTransport(Transport):
     @override
     async def close(self) -> None:
         self._channel.closeChannel()
+        # closeChannel returns before the channel is released. Waiting for the
+        # rfcommChannelClosed_ delegate callback lets the next process open the channel.
+        await _run_loop_until(lambda: self._delegate.closed, self.close_wait)
 
     @override
     async def recv(self, size: int, wait: float | None = None) -> bytes:
-        foundation = importlib.import_module('Foundation')
-        loop = asyncio.get_running_loop()
-        deadline = None if wait is None else loop.time() + wait
-        # ponytail: pumps the run loop in 10 ms slices on the event loop thread; move IOBluetooth to
-        # a dedicated run loop thread if latency matters.
-        while not self._delegate.buffer and not self._delegate.closed:
-            if deadline is not None and loop.time() >= deadline:
-                return b''
-            foundation.NSRunLoop.currentRunLoop().runUntilDate_(
-                foundation.NSDate.dateWithTimeIntervalSinceNow_(_RUN_LOOP_SLICE))
-            await asyncio.sleep(0)
+        if not await _run_loop_until(lambda: bool(self._delegate.buffer) or self._delegate.closed,
+                                     wait):
+            return b''
         return _take(self._delegate.buffer, size)
 
     @override
@@ -389,7 +400,7 @@ class IOBluetoothTransport(Transport):
         for start in range(0, len(data), mtu):
             chunk = data[start:start + mtu]
             if (status := self._channel.writeSync_length_(chunk, len(chunk))) != _IO_RETURN_SUCCESS:
-                msg = f'RFCOMM write failed (IOReturn {status:#x}).'
+                msg = f'RFCOMM write failed (IOReturn {_io_return(status)}).'
                 raise ConnectionError(msg)
 
 
@@ -474,6 +485,26 @@ def _take(buffer: bytearray, size: int) -> bytes:
     data = bytes(buffer[:size])
     del buffer[:size]
     return data
+
+
+def _io_return(status: int) -> str:
+    # PyObjC returns IOReturn as a signed 32-bit value; IOKit headers define it as unsigned.
+    return f'{status & 0xFFFFFFFF:#010x}'
+
+
+async def _run_loop_until(done: Callable[[], bool], wait: float | None) -> bool:
+    foundation = importlib.import_module('Foundation')
+    loop = asyncio.get_running_loop()
+    deadline = None if wait is None else loop.time() + wait
+    # ponytail: pumps the run loop in 10 ms slices on the event loop thread; move IOBluetooth to a
+    # dedicated run loop thread if latency matters.
+    while not done():
+        if deadline is not None and loop.time() >= deadline:
+            return False
+        foundation.NSRunLoop.currentRunLoop().runUntilDate_(
+            foundation.NSDate.dateWithTimeIntervalSinceNow_(_RUN_LOOP_SLICE))
+        await asyncio.sleep(0)
+    return True
 
 
 def _sdp_uuid(io_bluetooth: Any, uuid: str) -> Any:

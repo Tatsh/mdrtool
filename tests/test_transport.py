@@ -322,24 +322,78 @@ async def test_iobluetooth_connect_and_io(mocker: MockerFixture) -> None:
     assert [c.args[1] for c in rfcomm.writeSync_length_.call_args_list] == [4, 2]
     delegate.rfcommChannelClosed_(None)
     assert await transport.recv(16) == b''
+    run_until = importlib.import_module('Foundation').NSRunLoop.currentRunLoop.return_value
+    run_until.runUntilDate_.reset_mock()
     await transport.close()
     rfcomm.closeChannel.assert_called_once_with()
+    run_until.runUntilDate_.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_iobluetooth_connect_retries_busy_channel(mocker: MockerFixture,
+                                                        monkeypatch: pytest.MonkeyPatch) -> None:
+    paired, rfcomm = _mock_iobluetooth(mocker)
+    paired.openRFCOMMChannelSync_withChannelID_delegate_.side_effect = [(-0x1FFFFD44, None),
+                                                                        (0, rfcomm)]
+    monkeypatch.setattr(IOBluetoothTransport, 'open_retry_delay', 0)
+    transport = await IOBluetoothTransport.connect('AA:BB:CC:DD:EE:FF', 9)
+    assert isinstance(transport, IOBluetoothTransport)
+    assert paired.openRFCOMMChannelSync_withChannelID_delegate_.call_count == 2
+
+
+@pytest.mark.asyncio
+async def test_iobluetooth_close_waits_for_callback(mocker: MockerFixture) -> None:
+    paired, rfcomm = _mock_iobluetooth(mocker)
+    transport = await IOBluetoothTransport.connect('AA:BB:CC:DD:EE:FF', 9)
+    delegate = paired.openRFCOMMChannelSync_withChannelID_delegate_.call_args.args[2]
+    foundation = importlib.import_module('Foundation')
+    foundation.NSRunLoop.currentRunLoop.return_value.runUntilDate_.side_effect = (
+        lambda _: delegate.rfcommChannelClosed_(None))
+    await transport.close()
+    rfcomm.closeChannel.assert_called_once_with()
+    assert delegate.closed
+    foundation.NSRunLoop.currentRunLoop.return_value.runUntilDate_.assert_called_once()
 
 
 @pytest.mark.asyncio
 async def test_iobluetooth_write_error(mocker: MockerFixture) -> None:
     _, rfcomm = _mock_iobluetooth(mocker)
-    rfcomm.writeSync_length_.return_value = 1
+    rfcomm.writeSync_length_.return_value = -0x1FFFFD44
     transport = await IOBluetoothTransport.connect('AA:BB:CC:DD:EE:FF', 9)
-    with pytest.raises(ConnectionError, match='write failed'):
+    with pytest.raises(ConnectionError, match=r'write failed \(IOReturn 0xe00002bc\)'):
         await transport.send(b'x')
 
 
 @pytest.mark.asyncio
-async def test_iobluetooth_connect_errors(mocker: MockerFixture) -> None:
-    _mock_iobluetooth(mocker, open_status=1)
+async def test_iobluetooth_close_times_out_without_callback(
+        mocker: MockerFixture, monkeypatch: pytest.MonkeyPatch) -> None:
+    _, rfcomm = _mock_iobluetooth(mocker)
+    monkeypatch.setattr(IOBluetoothTransport, 'close_wait', 0.02)
+    transport = await IOBluetoothTransport.connect('AA:BB:CC:DD:EE:FF', 9)
+    await transport.close()
+    rfcomm.closeChannel.assert_called_once_with()
+    importlib.import_module(
+        'Foundation').NSRunLoop.currentRunLoop.return_value.runUntilDate_.assert_called()
+
+
+@pytest.mark.asyncio
+async def test_iobluetooth_connect_tries_at_least_once(mocker: MockerFixture,
+                                                       monkeypatch: pytest.MonkeyPatch) -> None:
+    paired, _ = _mock_iobluetooth(mocker, open_status=1)
+    monkeypatch.setattr(IOBluetoothTransport, 'open_attempts', 0)
     with pytest.raises(ConnectionError, match='failed'):
         await IOBluetoothTransport.connect('AA:BB:CC:DD:EE:FF', 9)
+    paired.openRFCOMMChannelSync_withChannelID_delegate_.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_iobluetooth_connect_errors(mocker: MockerFixture,
+                                          monkeypatch: pytest.MonkeyPatch) -> None:
+    paired, _ = _mock_iobluetooth(mocker, open_status=-0x1FFFFD44)
+    monkeypatch.setattr(IOBluetoothTransport, 'open_retry_delay', 0)
+    with pytest.raises(ConnectionError, match=r'failed \(IOReturn 0xe00002bc\)'):
+        await IOBluetoothTransport.connect('AA:BB:CC:DD:EE:FF', 9)
+    assert paired.openRFCOMMChannelSync_withChannelID_delegate_.call_count == 3
     _mock_iobluetooth(mocker, device=False)
     with pytest.raises(ConnectionError, match='not a known'):
         await IOBluetoothTransport.connect('AA:BB:CC:DD:EE:FF', 9)
