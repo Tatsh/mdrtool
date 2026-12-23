@@ -380,8 +380,9 @@ async def test_iobluetooth_connect_errors(mocker: MockerFixture,
                                           monkeypatch: pytest.MonkeyPatch) -> None:
     paired, _ = _mock_iobluetooth(mocker, open_status=-0x1FFFFD44)
     monkeypatch.setattr(IOBluetoothTransport, 'open_retry_delay', 0)
-    with pytest.raises(ConnectionError,
-                       match=r'after 5 attempts in \d+\.\d s \(IOReturn 0xe00002bc\)'):
+    with pytest.raises(
+            ConnectionError,
+            match=r'after 5 attempts in \d+\.\d s \(IOReturn 0xe00002bc\)\. .*Sound Affix'):
         await IOBluetoothTransport.connect('AA:BB:CC:DD:EE:FF', 9)
     assert paired.openRFCOMMChannelSync_withChannelID_delegate_.call_count == 5
     _mock_iobluetooth(mocker, device=False)

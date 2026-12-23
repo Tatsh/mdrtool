@@ -17,7 +17,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `winrt` RFCOMM backend (Windows, WinRT) that has not been tested on real hardware.
   - `iobluetooth` tries to open the RFCOMM channel up to 5 times, 1 s apart, and closes a channel
     that a failed attempt opened. The error after the last attempt reports the number of attempts
-    and the elapsed time.
+    and the elapsed time, and suggests checking whether another program (a browser with Sound Affix
+    open, for example) is using the headphones.
 - A set of supported link protocols (`gatt`, `rfcomm`) for each backend. `mdrtool backends` prints
   the protocols next to each backend.
 - Device UUID support in `-a/--address`. The `bleak` backend on macOS identifies devices by

@@ -355,7 +355,9 @@ class IOBluetoothTransport(Transport):
                 # Running this thread's run loop lets IOBluetooth process the failed open.
                 await _run_loop_until(lambda: False, cls.open_retry_delay)
         msg = (f'Opening RFCOMM channel {channel} on {address} failed after {attempts} '
-               f'attempts in {clock() - start:.1f} s (IOReturn {_io_return(status)}).')
+               f'attempts in {clock() - start:.1f} s (IOReturn {_io_return(status)}). Check '
+               'that no other program (a browser with Sound Affix open, for example) is using '
+               'the headphones.')
         raise ConnectionError(msg)
 
     @classmethod
