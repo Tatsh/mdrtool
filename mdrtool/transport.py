@@ -275,7 +275,9 @@ class RFCOMMTransport(Transport):
     @classmethod
     @override
     def is_available(cls) -> bool:
-        return hasattr(socket, 'AF_BLUETOOTH') and hasattr(socket, 'BTPROTO_RFCOMM')
+        # Windows also defines AF_BLUETOOTH, but SDP over L2CAP and BlueZ exist on Linux only.
+        return (sys.platform == 'linux' and hasattr(socket, 'AF_BLUETOOTH')
+                and hasattr(socket, 'BTPROTO_RFCOMM'))
 
     @classmethod
     @override
@@ -313,16 +315,14 @@ class IOBluetoothTransport(Transport):
     Asynchronous RFCOMM transport over the macOS IOBluetooth framework.
 
     This backend needs ``pyobjc-framework-IOBluetooth``. IOBluetooth delivers channel events through
-    the run loop of the thread that opened the channel. :py:meth:`recv` and :py:meth:`close` run the
-    current run loop while they wait. Channel discovery reads the SDP records macOS cached when the
-    device was paired.
+    the run loop of the thread that opened the channel. :py:meth:`connect` and :py:meth:`recv` run
+    the current run loop while they wait. Channel discovery reads the SDP records macOS cached when
+    the device was paired.
     """
-    close_wait: ClassVar[float] = 2.0
-    """Seconds :py:meth:`close` waits for the channel closed callback."""
     name: ClassVar[str] = 'iobluetooth'
-    open_attempts: ClassVar[int] = 3
+    open_attempts: ClassVar[int] = 5
     """Number of times :py:meth:`connect` tries to open the channel (at least one)."""
-    open_retry_delay: ClassVar[float] = 0.5
+    open_retry_delay: ClassVar[float] = 1.0
     """Seconds between attempts to open the channel."""
     protocols: ClassVar[frozenset[LinkProtocol]] = frozenset({'rfcomm'})
 
@@ -339,6 +339,8 @@ class IOBluetoothTransport(Transport):
         delegate.closed = False
         device = _macos_device(io_bluetooth, address)
         attempts = max(cls.open_attempts, 1)
+        clock = asyncio.get_running_loop().time
+        start = clock()
         for attempt in range(1, attempts + 1):
             status, rfcomm = device.openRFCOMMChannelSync_withChannelID_delegate_(
                 None, channel, delegate)
@@ -347,10 +349,13 @@ class IOBluetoothTransport(Transport):
             # Opening fails while the previous process using the channel is still closing it.
             log.debug('Opening RFCOMM channel %d failed (attempt %d, IOReturn %s).', channel,
                       attempt, _io_return(status))
+            if rfcomm is not None:
+                rfcomm.closeChannel()
             if attempt < attempts:
-                await asyncio.sleep(cls.open_retry_delay)
-        msg = (f'Opening RFCOMM channel {channel} on {address} failed '
-               f'(IOReturn {_io_return(status)}).')
+                # Running this thread's run loop lets IOBluetooth process the failed open.
+                await _run_loop_until(lambda: False, cls.open_retry_delay)
+        msg = (f'Opening RFCOMM channel {channel} on {address} failed after {attempts} '
+               f'attempts in {clock() - start:.1f} s (IOReturn {_io_return(status)}).')
         raise ConnectionError(msg)
 
     @classmethod
@@ -383,9 +388,6 @@ class IOBluetoothTransport(Transport):
     @override
     async def close(self) -> None:
         self._channel.closeChannel()
-        # closeChannel returns before the channel is released. Waiting for the
-        # rfcommChannelClosed_ delegate callback lets the next process open the channel.
-        await _run_loop_until(lambda: self._delegate.closed, self.close_wait)
 
     @override
     async def recv(self, size: int, wait: float | None = None) -> bytes:

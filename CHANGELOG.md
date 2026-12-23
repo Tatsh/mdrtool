@@ -13,8 +13,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - A `bleak` backend that connects to headphones over the MDR over GATT service (headphones paired
   as LE Audio) on Linux, macOS, and Windows.
-- Draft `iobluetooth` (macOS, PyObjC IOBluetooth) and `winrt` (Windows, WinRT) RFCOMM backends.
-  Neither backend has been tested on real hardware.
+- An `iobluetooth` RFCOMM backend (macOS, PyObjC IOBluetooth), tested on macOS 13, and a draft
+  `winrt` RFCOMM backend (Windows, WinRT) that has not been tested on real hardware.
+  - `iobluetooth` tries to open the RFCOMM channel up to 5 times, 1 s apart, and closes a channel
+    that a failed attempt opened. The error after the last attempt reports the number of attempts
+    and the elapsed time.
 - A set of supported link protocols (`gatt`, `rfcomm`) for each backend. `mdrtool backends` prints
   the protocols next to each backend.
 - Device UUID support in `-a/--address`. The `bleak` backend on macOS identifies devices by
@@ -29,9 +32,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Detection runs only when a command connects to a device.
 - The default backend is the first available backend in registration order (`rfcomm`,
   `iobluetooth`, `winrt`, and `bleak`).
+- The `rfcomm` backend is available on Linux only. On Windows, `mdrtool backends` no longer lists
+  it, and `winrt` is the default backend.
 - `firmware update --method csr` and `firmware update --method mtk` report an error when the
   selected backend does not support RFCOMM.
 - Bluetooth connection errors from the `bleak` backend are reported as one-line errors.
+
+### Fixed
+
+- Sound Affix waits for a classic port to finish closing before it reopens the port. Connect no
+  longer fails right after Close.
 
 ## [0.0.1] - 2026-12-22
 

@@ -63,7 +63,7 @@ and `mtk` methods require RFCOMM.
 | Backend       | Platform              | Protocols | Notes                                                  |
 | ------------- | --------------------- | --------- | ------------------------------------------------------ |
 | `rfcomm`      | Linux                 | RFCOMM    | Standard library socket (Python built with Bluetooth). |
-| `iobluetooth` | macOS                 | RFCOMM    | IOBluetooth through PyObjC. Untested draft.            |
+| `iobluetooth` | macOS                 | RFCOMM    | IOBluetooth through PyObjC. Tested on macOS 13.        |
 | `winrt`       | Windows               | RFCOMM    | Windows Runtime through pywinrt. Untested draft.       |
 | `bleak`       | Linux, macOS, Windows | GATT      | On macOS, `-a` is the CoreBluetooth device UUID.       |
 
